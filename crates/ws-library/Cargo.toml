@@ -1,0 +1,23 @@
+[package]
+name = "ws-library"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ws-core = { path = "../ws-core" }
+ws-store = { path = "../ws-store" }
+serde.workspace = true
+sha2.workspace = true
+reqwest.workspace = true
+tokio = { workspace = true, features = ["net"] }
+futures-util.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+regex.workspace = true
+image.workspace = true
+rayon.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+axum.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net"] }

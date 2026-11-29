@@ -1,0 +1,12 @@
+[package]
+name = "ws-backup"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ws-store = { path = "../ws-store" }
+thiserror.workspace = true
+
+[dev-dependencies]
+ws-core = { path = "../ws-core" }
+tempfile.workspace = true

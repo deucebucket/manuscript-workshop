@@ -1,0 +1,10 @@
+--- page p1 ---
+Title line of the sample
+First line of the first page
+Second line of the first page
+--- page p2 ---
+First line of the second page
+Second line of the second page
+--- page p3 ---
+First line of the third page
+A line under the drawn circle

@@ -1,0 +1,19 @@
+# Build output
+/target/
+/addon-template/target/
+/addon-template/Cargo.lock
+/web/node_modules/
+/web/dist/
+
+# Local configuration and private terms for the privacy scanner: never commit
+/config/workshop.toml
+.private-terms
+*.private-terms
+
+# Local data (if you point data_dir inside the checkout)
+/data/
+/var/
+
+__pycache__/
+*.pyc
+.DS_Store

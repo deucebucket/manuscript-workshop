@@ -1,0 +1,4 @@
+page	n	text	x0	y0	x1	y1
+1r	1	line one	100	200	900	300
+1r	2	line two	100	400	900	500
+1v	1	line three	100	200	900	300

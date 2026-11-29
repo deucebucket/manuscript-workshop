@@ -1,0 +1,14 @@
+id = "counts"
+name = "Page counts"
+version = "0.1.0"
+api = 0
+entry = "counts.wasm"
+description = "Count configured features per page."
+
+[permissions]
+read = ["pages", "counts"]
+write = ["counts"]
+ui = ["panel"]
+
+[settings]
+fields = []

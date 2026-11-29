@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PcGts xmlns="http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15">
+  <Page imageFilename="page_a.png" imageWidth="1000" imageHeight="2000">
+    <TextRegion id="r1">
+      <TextLine id="l1"><Coords points="100,200 900,200 900,300 100,300"/><TextEquiv><Unicode>line one</Unicode></TextEquiv></TextLine>
+      <TextLine id="l2"><Coords points="100,400 900,400 900,500 100,500"/><TextEquiv><Unicode>line two</Unicode></TextEquiv></TextLine>
+      <TextEquiv><Unicode>region text not a line</Unicode></TextEquiv>
+    </TextRegion>
+  </Page>
+  <Page imageFilename="page_b.png" imageWidth="1000" imageHeight="2000">
+    <TextRegion id="r2">
+      <TextLine id="l3"><Coords points="100,200 900,200 900,300 100,300"/><TextEquiv><Unicode>line three</Unicode></TextEquiv></TextLine>
+    </TextRegion>
+  </Page>
+</PcGts>

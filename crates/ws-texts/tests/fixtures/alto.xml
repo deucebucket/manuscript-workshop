@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<alto xmlns="http://www.loc.gov/standards/alto/ns-v4#">
+  <Description><MeasurementUnit>pixel</MeasurementUnit></Description>
+  <Layout>
+    <Page ID="P1" WIDTH="1000" HEIGHT="2000"><PrintSpace>
+      <TextBlock><TextLine HPOS="100" VPOS="200" WIDTH="800" HEIGHT="100"><String CONTENT="line"/><SP/><String CONTENT="one"/></TextLine>
+      <TextLine HPOS="100" VPOS="400" WIDTH="800" HEIGHT="100"><String CONTENT="line"/><SP/><String CONTENT="two"/></TextLine></TextBlock>
+    </PrintSpace></Page>
+    <Page ID="P2" WIDTH="1000" HEIGHT="2000"><PrintSpace>
+      <TextBlock><TextLine HPOS="100" VPOS="200" WIDTH="800" HEIGHT="100"><String CONTENT="line"/><SP/><String CONTENT="three"/></TextLine></TextBlock>
+    </PrintSpace></Page>
+  </Layout>
+</alto>

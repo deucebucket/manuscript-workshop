@@ -1,0 +1,15 @@
+[package]
+name = "ws-texts"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ws-core = { path = "../ws-core" }
+ws-store = { path = "../ws-store" }
+quick-xml = "0.41"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

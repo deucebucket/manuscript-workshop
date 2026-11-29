@@ -1,0 +1,4 @@
+folio,line,transcription,x,y,w,h
+1r,1,line one,100,200,800,100
+1r,2,"line two, with comma",100,400,800,100
+1v,1,line three,100,200,800,100

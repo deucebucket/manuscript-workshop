@@ -1,0 +1,7 @@
+# IVTFF sample, generic content
+#=IVTFF Sample 2.0
+<f1r>      <! $Q=A $P=A>
+<f1r.1,@P0>      line.one {a comment}
+<f1r.2,+P0>      line.two <-> !
+<f1v>      <! $Q=A>
+<f1v.1,@P0>      line.three

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader><fileDesc><titleStmt><title>Sample</title></titleStmt></fileDesc></teiHeader>
+  <facsimile>
+    <surface xml:id="s1" ulx="0" uly="0" lrx="1000" lry="2000">
+      <graphic url="images/leaf_a.png"/>
+      <zone xml:id="z1" ulx="100" uly="200" lrx="900" lry="300"/>
+      <zone xml:id="z2" ulx="100" uly="400" lrx="900" lry="500"/>
+    </surface>
+    <surface xml:id="s2" ulx="0" uly="0" lrx="1000" lry="2000"><graphic url="images/leaf_b.png"/></surface>
+  </facsimile>
+  <text><body>
+    <pb n="1r" facs="#s1"/>
+    <lb n="1" facs="#z1"/>line <hi>one</hi><note>ignored note</note>
+    <lb n="2" facs="#z2"/>line <choice><sic>twoo</sic><corr>two</corr></choice>
+    <pb n="1v" facs="#s2"/>
+    <lb n="1"/>line three
+    <lb n="2"/>line four
+  </body></text>
+</TEI>

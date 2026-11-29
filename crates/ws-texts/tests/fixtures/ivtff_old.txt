@@ -1,0 +1,3 @@
+<f1r.1;H> line.one
+<f1r.1;C> other.reading
+<f1r.2;H> line.two

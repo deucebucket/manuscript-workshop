@@ -1,0 +1,568 @@
+{
+ "@context": [
+  "http://iiif.io/api/search/1/context.json",
+  "http://iiif.io/api/extension/navplace/context.json",
+  "http://iiif.io/api/presentation/3/context.json"
+ ],
+ "id": "https://collections.library.yale.edu/manifests/2002046",
+ "type": "Manifest",
+ "label": {
+  "none": [
+   "Cipher manuscript"
+  ]
+ },
+ "requiredStatement": {
+  "label": {
+   "en": [
+    "Provider"
+   ]
+  },
+  "value": {
+   "en": [
+    "Yale University Library"
+   ]
+  }
+ },
+ "viewingDirection": "left-to-right",
+ "items": [
+  {
+   "type": "Canvas",
+   "items": [
+    {
+     "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006074/page/1",
+     "type": "AnnotationPage",
+     "items": [
+      {
+       "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006074/image/1",
+       "type": "Annotation",
+       "motivation": "painting",
+       "target": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006074",
+       "body": {
+        "id": "https://collections.library.yale.edu/iiif/2/1006074/full/full/0/default.jpg",
+        "type": "Image",
+        "format": "image/jpeg",
+        "height": 3865,
+        "width": 2931,
+        "service": [
+         {
+          "@id": "https://collections.library.yale.edu/iiif/2/1006074",
+          "@type": "ImageService2",
+          "profile": "http://iiif.io/api/image/2/level2.json"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006074",
+   "label": {
+    "none": [
+     "[Front cover]"
+    ]
+   },
+   "height": 3865,
+   "width": 2931,
+   "metadata": [
+    {
+     "label": {
+      "en": [
+       "Image ID"
+      ]
+     },
+     "value": {
+      "none": [
+       "1006074"
+      ]
+     }
+    },
+    {
+     "label": {
+      "en": [
+       "Image Label"
+      ]
+     },
+     "value": {
+      "none": [
+       "[Front cover]"
+      ]
+     }
+    },
+    {
+     "label": {
+      "en": [
+       "Link to this Image"
+      ]
+     },
+     "value": {
+      "none": [
+       "<span><a href='https://collections.library.yale.edu/catalog/2002046?child_oid=1006074' aria-label='Link to this image'>https://collections.library.yale.edu/catalog/2002046?child_oid=1006074</a></span>"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "type": "Canvas",
+   "items": [
+    {
+     "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006075/page/1",
+     "type": "AnnotationPage",
+     "items": [
+      {
+       "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006075/image/1",
+       "type": "Annotation",
+       "motivation": "painting",
+       "target": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006075",
+       "body": {
+        "id": "https://collections.library.yale.edu/iiif/2/1006075/full/full/0/default.jpg",
+        "type": "Image",
+        "format": "image/jpeg",
+        "height": 3797,
+        "width": 2812,
+        "service": [
+         {
+          "@id": "https://collections.library.yale.edu/iiif/2/1006075",
+          "@type": "ImageService2",
+          "profile": "http://iiif.io/api/image/2/level2.json"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006075",
+   "label": {
+    "none": [
+     "[Inside front cover]"
+    ]
+   },
+   "height": 3797,
+   "width": 2812,
+   "metadata": [
+    {
+     "label": {
+      "en": [
+       "Image ID"
+      ]
+     },
+     "value": {
+      "none": [
+       "1006075"
+      ]
+     }
+    },
+    {
+     "label": {
+      "en": [
+       "Image Label"
+      ]
+     },
+     "value": {
+      "none": [
+       "[Inside front cover]"
+      ]
+     }
+    },
+    {
+     "label": {
+      "en": [
+       "Link to this Image"
+      ]
+     },
+     "value": {
+      "none": [
+       "<span><a href='https://collections.library.yale.edu/catalog/2002046?child_oid=1006075' aria-label='Link to this image'>https://collections.library.yale.edu/catalog/2002046?child_oid=1006075</a></span>"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "type": "Canvas",
+   "items": [
+    {
+     "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006076/page/1",
+     "type": "AnnotationPage",
+     "items": [
+      {
+       "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006076/image/1",
+       "type": "Annotation",
+       "motivation": "painting",
+       "target": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006076",
+       "body": {
+        "id": "https://collections.library.yale.edu/iiif/2/1006076/full/full/0/default.jpg",
+        "type": "Image",
+        "format": "image/jpeg",
+        "height": 3766,
+        "width": 2972,
+        "service": [
+         {
+          "@id": "https://collections.library.yale.edu/iiif/2/1006076",
+          "@type": "ImageService2",
+          "profile": "http://iiif.io/api/image/2/level2.json"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006076",
+   "label": {
+    "none": [
+     "1r"
+    ]
+   },
+   "height": 3766,
+   "width": 2972,
+   "metadata": [
+    {
+     "label": {
+      "en": [
+       "Image ID"
+      ]
+     },
+     "value": {
+      "none": [
+       "1006076"
+      ]
+     }
+    },
+    {
+     "label": {
+      "en": [
+       "Image Label"
+      ]
+     },
+     "value": {
+      "none": [
+       "1r"
+      ]
+     }
+    },
+    {
+     "label": {
+      "en": [
+       "Link to this Image"
+      ]
+     },
+     "value": {
+      "none": [
+       "<span><a href='https://collections.library.yale.edu/catalog/2002046?child_oid=1006076' aria-label='Link to this image'>https://collections.library.yale.edu/catalog/2002046?child_oid=1006076</a></span>"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "type": "Canvas",
+   "items": [
+    {
+     "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006077/page/1",
+     "type": "AnnotationPage",
+     "items": [
+      {
+       "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006077/image/1",
+       "type": "Annotation",
+       "motivation": "painting",
+       "target": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006077",
+       "body": {
+        "id": "https://collections.library.yale.edu/iiif/2/1006077/full/full/0/default.jpg",
+        "type": "Image",
+        "format": "image/jpeg",
+        "height": 3797,
+        "width": 2804,
+        "service": [
+         {
+          "@id": "https://collections.library.yale.edu/iiif/2/1006077",
+          "@type": "ImageService2",
+          "profile": "http://iiif.io/api/image/2/level2.json"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006077",
+   "label": {
+    "none": [
+     "1v"
+    ]
+   },
+   "height": 3797,
+   "width": 2804,
+   "metadata": [
+    {
+     "label": {
+      "en": [
+       "Image ID"
+      ]
+     },
+     "value": {
+      "none": [
+       "1006077"
+      ]
+     }
+    },
+    {
+     "label": {
+      "en": [
+       "Image Label"
+      ]
+     },
+     "value": {
+      "none": [
+       "1v"
+      ]
+     }
+    },
+    {
+     "label": {
+      "en": [
+       "Link to this Image"
+      ]
+     },
+     "value": {
+      "none": [
+       "<span><a href='https://collections.library.yale.edu/catalog/2002046?child_oid=1006077' aria-label='Link to this image'>https://collections.library.yale.edu/catalog/2002046?child_oid=1006077</a></span>"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "type": "Canvas",
+   "items": [
+    {
+     "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006078/page/1",
+     "type": "AnnotationPage",
+     "items": [
+      {
+       "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006078/image/1",
+       "type": "Annotation",
+       "motivation": "painting",
+       "target": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006078",
+       "body": {
+        "id": "https://collections.library.yale.edu/iiif/2/1006078/full/full/0/default.jpg",
+        "type": "Image",
+        "format": "image/jpeg",
+        "height": 3770,
+        "width": 2691,
+        "service": [
+         {
+          "@id": "https://collections.library.yale.edu/iiif/2/1006078",
+          "@type": "ImageService2",
+          "profile": "http://iiif.io/api/image/2/level2.json"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006078",
+   "label": {
+    "none": [
+     "2r"
+    ]
+   },
+   "height": 3770,
+   "width": 2691,
+   "metadata": [
+    {
+     "label": {
+      "en": [
+       "Image ID"
+      ]
+     },
+     "value": {
+      "none": [
+       "1006078"
+      ]
+     }
+    },
+    {
+     "label": {
+      "en": [
+       "Image Label"
+      ]
+     },
+     "value": {
+      "none": [
+       "2r"
+      ]
+     }
+    },
+    {
+     "label": {
+      "en": [
+       "Link to this Image"
+      ]
+     },
+     "value": {
+      "none": [
+       "<span><a href='https://collections.library.yale.edu/catalog/2002046?child_oid=1006078' aria-label='Link to this image'>https://collections.library.yale.edu/catalog/2002046?child_oid=1006078</a></span>"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "type": "Canvas",
+   "items": [
+    {
+     "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/11868210/page/1",
+     "type": "AnnotationPage",
+     "items": [
+      {
+       "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/11868210/image/1",
+       "type": "Annotation",
+       "motivation": "painting",
+       "target": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/11868210",
+       "body": {
+        "id": "https://collections.library.yale.edu/iiif/2/11868210/full/full/0/default.jpg",
+        "type": "Image",
+        "format": "image/jpeg",
+        "height": 3833,
+        "width": 1030,
+        "service": [
+         {
+          "@id": "https://collections.library.yale.edu/iiif/2/11868210",
+          "@type": "ImageService2",
+          "profile": "http://iiif.io/api/image/2/level2.json"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/11868210",
+   "label": {
+    "none": [
+     "[Spine]"
+    ]
+   },
+   "height": 3833,
+   "width": 1030,
+   "metadata": [
+    {
+     "label": {
+      "en": [
+       "Image ID"
+      ]
+     },
+     "value": {
+      "none": [
+       "11868210"
+      ]
+     }
+    },
+    {
+     "label": {
+      "en": [
+       "Image Label"
+      ]
+     },
+     "value": {
+      "none": [
+       "[Spine]"
+      ]
+     }
+    },
+    {
+     "label": {
+      "en": [
+       "Link to this Image"
+      ]
+     },
+     "value": {
+      "none": [
+       "<span><a href='https://collections.library.yale.edu/catalog/2002046?child_oid=11868210' aria-label='Link to this image'>https://collections.library.yale.edu/catalog/2002046?child_oid=11868210</a></span>"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "type": "Canvas",
+   "items": [
+    {
+     "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006279/page/1",
+     "type": "AnnotationPage",
+     "items": [
+      {
+       "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006279/image/1",
+       "type": "Annotation",
+       "motivation": "painting",
+       "target": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006279",
+       "body": {
+        "id": "https://collections.library.yale.edu/iiif/2/1006279/full/full/0/default.jpg",
+        "type": "Image",
+        "format": "image/jpeg",
+        "height": 3861,
+        "width": 2889,
+        "service": [
+         {
+          "@id": "https://collections.library.yale.edu/iiif/2/1006279",
+          "@type": "ImageService2",
+          "profile": "http://iiif.io/api/image/2/level2.json"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "id": "https://collections.library.yale.edu/manifests/oid/2002046/canvas/1006279",
+   "label": {
+    "none": [
+     "[Back cover]"
+    ]
+   },
+   "height": 3861,
+   "width": 2889,
+   "metadata": [
+    {
+     "label": {
+      "en": [
+       "Image ID"
+      ]
+     },
+     "value": {
+      "none": [
+       "1006279"
+      ]
+     }
+    },
+    {
+     "label": {
+      "en": [
+       "Image Label"
+      ]
+     },
+     "value": {
+      "none": [
+       "[Back cover]"
+      ]
+     }
+    },
+    {
+     "label": {
+      "en": [
+       "Link to this Image"
+      ]
+     },
+     "value": {
+      "none": [
+       "<span><a href='https://collections.library.yale.edu/catalog/2002046?child_oid=1006279' aria-label='Link to this image'>https://collections.library.yale.edu/catalog/2002046?child_oid=1006279</a></span>"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

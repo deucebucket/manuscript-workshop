@@ -1,0 +1,16 @@
+[package]
+name = "ws-store"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ws-core = { path = "../ws-core" }
+serde_json.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+rusqlite.workspace = true
+sha2.workspace = true
+rand.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

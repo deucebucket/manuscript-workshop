@@ -1,0 +1,9 @@
+[package]
+name = "ws-addon-sdk"
+version.workspace = true
+edition.workspace = true
+description = "Guest-side SDK for workshop add-ons (API v0): message types, traits and the WASM export macro."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

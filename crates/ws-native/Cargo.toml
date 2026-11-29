@@ -1,0 +1,30 @@
+[package]
+name = "ws-native"
+version.workspace = true
+edition.workspace = true
+description = "Native desktop client of the manuscript workshop (egui/wgpu), on the same core and caches as the server."
+
+[[bin]]
+name = "ws-native"
+path = "src/main.rs"
+
+[dependencies]
+ws-core = { path = "../ws-core" }
+ws-store = { path = "../ws-store" }
+ws-tiles = { path = "../ws-tiles" }
+ws-overlay = { path = "../ws-overlay" }
+ws-api = { path = "../ws-api" }
+ws-addon = { path = "../ws-addon" }
+ws-addon-sdk = { path = "../ws-addon-sdk" }
+addon-counts = { path = "../../addons/counts" }
+eframe = { version = "=0.35.0", default-features = false, features = ["wgpu", "wayland", "x11", "default_fonts"] }
+egui = "=0.35.0"
+image.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+clap.workspace = true
+
+[dev-dependencies]
+pollster = "0.4"
+tempfile.workspace = true

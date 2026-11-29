@@ -1,0 +1,23 @@
+[package]
+name = "addon-checklist"
+version = "0.1.0"
+edition = "2021"
+description = "Example add-on: a per-page checklist kept in the add-on's own records."
+license = "MIT"
+publish = false
+
+# A workspace of its own, so you can copy this directory anywhere and build it.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Inside this repository the SDK is a path dependency. If you copy the template
+# elsewhere, point this at your checkout of the workshop (or a git URL).
+ws-addon-sdk = { path = "../crates/ws-addon-sdk" }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = "s"
+lto = true

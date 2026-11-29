@@ -1,0 +1,4 @@
+{"manuscript":"sample-codex","set":"strokes-seed","tasks":[
+  {"id":"tr_f1r_0001","page":"f1r","box":[100,100,300,180],"hint":"Trace every pen stroke of the word."},
+  {"id":"tr_f1r_0002","page":"f1r","box":[400,220,600,300]}
+]}

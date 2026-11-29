@@ -1,0 +1,28 @@
+[package]
+name = "ws-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "ws"
+path = "src/main.rs"
+
+[dependencies]
+ws-core = { path = "../ws-core" }
+ws-store = { path = "../ws-store" }
+ws-library = { path = "../ws-library" }
+ws-api = { path = "../ws-api" }
+ws-backup = { path = "../ws-backup" }
+ws-addon = { path = "../ws-addon" }
+ws-texts = { path = "../ws-texts" }
+clap.workspace = true
+rayon.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "sync"] }
+
+[dev-dependencies]
+image.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

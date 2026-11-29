@@ -1,0 +1,20 @@
+[package]
+name = "ws-mcp"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+reqwest.workspace = true
+rmcp.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[dev-dependencies]
+axum.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["net", "sync"] }
+ws-api = { path = "../ws-api" }
+ws-core = { path = "../ws-core" }
+ws-store = { path = "../ws-store" }

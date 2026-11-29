@@ -1,0 +1,17 @@
+# Paths owned by this public repository. The exporter never writes or deletes
+# them; an export that would produce one of these paths fails.
+.github/
+.gitignore
+.gitattributes
+.private-terms
+README.md
+LICENSE
+CONTRIBUTING.md
+CODE_OF_CONDUCT.md
+SECURITY.md
+CHANGELOG.md
+config/
+docs/
+samples/
+tools/
+addon-template/

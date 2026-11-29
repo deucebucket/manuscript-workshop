@@ -1,0 +1,16 @@
+[package]
+name = "ws-tiles"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ws-core = { path = "../ws-core" }
+ws-library = { path = "../ws-library" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+image.workspace = true

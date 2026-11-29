@@ -1,0 +1,21 @@
+[package]
+name = "ws-addon"
+version.workspace = true
+edition.workspace = true
+description = "Host side of the workshop add-on API v0: manifests, capability-checked host calls, built-in and wasmtime loaders."
+
+[dependencies]
+ws-addon-sdk = { path = "../ws-addon-sdk" }
+ws-core = { path = "../ws-core" }
+ws-store = { path = "../ws-store" }
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+wasmtime = { version = "47", default-features = false, features = ["cranelift", "runtime", "std"] }
+
+[dev-dependencies]
+addon-counts = { path = "../../addons/counts" }
+tempfile.workspace = true
+wat = "1"

@@ -1,0 +1,17 @@
+# Add-on manifest (see docs/addons/manifest.md).
+id = "checklist"                 # 1-40 of a-z 0-9 -; also the folder name under <data_dir>/addons/
+name = "Page checklist"
+version = "0.1.0"                # the add-on's own version
+api = 0                          # the add-on API major version it was built for
+entry = "checklist.wasm"         # the compiled module, next to this file
+description = "Tick off what you have done on each page."
+
+[permissions]
+# Only what is listed here can be called; everything else answers an error.
+read = ["pages", "records:addon.checklist"]
+write = ["records:addon.checklist"]
+ui = ["panel"]
+
+[settings]
+# Sent to the add-on in its `init` event as `settings`.
+items = ["transcribed", "checked", "annotated"]

@@ -1,0 +1,22 @@
+# Reviewed lines that a soft rule flags (path, rule, sha256 prefix of the trimmed line, reason).
+# Hard rules (private terms, tokens, home paths, e-mail, GPS, image metadata) can never be listed here.
+crates/ws-api/tests/config.rs	ipv4	50fb5be737f326ae	test vector: a non-loopback bind address the config must refuse
+crates/ws-api/tests/hardening.rs	ipv4	54cff37203642ef2	test vector: a non-loopback bind address the config must refuse
+crates/ws-library/tests/net_policy.rs	ipv4	05e00b473e2fad6d	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv6	05e00b473e2fad6d	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv4	2fc111ccaed8e5c2	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv6	2fc111ccaed8e5c2	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv4	4b474620ad6a43e9	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv4	e425e32ee74cc063	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv4	360b86d899e15550	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv4	6c303ba5daa13a48	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv4	08b4cf0137834e59	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv4	d2d5421de598e619	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv6	4fc6a7b44d379952	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv4	789a050ba44bdf35	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv4	f749dcd6a140c238	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv6	f749dcd6a140c238	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv4	b11412503fae40a9	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv4	dbe105d64b5dbb74	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv4	e0050c4f60c909f3	network-policy test vector: address the downloader must refuse or allow
+crates/ws-library/tests/net_policy.rs	ipv4	85fb656555e192a9	network-policy test vector: address the downloader must refuse or allow

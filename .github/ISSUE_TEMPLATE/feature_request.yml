@@ -1,0 +1,22 @@
+name: Feature idea
+description: Suggest an improvement, an import format or an add-on idea.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the task you are trying to accomplish, not only the feature.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could the workshop help?
+  - type: checkboxes
+    id: agnostic
+    attributes:
+      label: Scope
+      options:
+        - label: This would be useful for manuscripts in general, not only one particular manuscript.
+          required: true

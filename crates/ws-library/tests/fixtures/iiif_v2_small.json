@@ -1,0 +1,19 @@
+{
+  "@context": "http://iiif.io/api/presentation/2/context.json",
+  "@id": "https://example.org/iiif/book1/manifest",
+  "@type": "sc:Manifest",
+  "label": "Test Codex",
+  "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "sequences": [{
+    "@type": "sc:Sequence",
+    "canvases": [
+      {"@id": "https://example.org/iiif/book1/canvas/1", "@type": "sc:Canvas", "label": "1r", "height": 1000, "width": 800,
+       "images": [{"@type": "oa:Annotation", "motivation": "sc:painting",
+         "resource": {"@id": "https://example.org/iiif/img1/full/full/0/default.jpg", "@type": "dctypes:Image", "height": 1000, "width": 800,
+           "service": {"@id": "https://example.org/iiif/img1"}}}]},
+      {"@id": "https://example.org/iiif/book1/canvas/2", "@type": "sc:Canvas", "label": "1v", "height": 1100, "width": 900,
+       "images": [{"@type": "oa:Annotation", "motivation": "sc:painting",
+         "resource": {"@id": "https://example.org/iiif/img2/full/full/0/default.jpg", "@type": "dctypes:Image", "height": 1100, "width": 900}}]}
+    ]
+  }]
+}

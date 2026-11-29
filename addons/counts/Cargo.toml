@@ -1,0 +1,12 @@
+[package]
+name = "addon-counts"
+version.workspace = true
+edition.workspace = true
+description = "First-party page counts add-on: one stepper per configured count field."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ws-addon-sdk = { path = "../../crates/ws-addon-sdk" }
+serde_json.workspace = true
