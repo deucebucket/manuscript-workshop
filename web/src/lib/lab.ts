@@ -1,5 +1,6 @@
-/** Symbol Lab: pure helpers for layers, snapping, history and export. */
+/** Symbol compositions: pure helpers for layers, snapping, history and export. */
 import type { Provenance } from './provenance';
+import { inkBBox, retargetSvg, workFrame, type ViewBox } from './repair';
 
 export interface Anchor { name: string; x: number; y: number }
 export interface SymbolItem {
@@ -21,85 +22,6 @@ export class LazyMap extends Map<string, string> {
     }
     return v;
   }
-}
-
-export type ViewBox = [number, number, number, number];
-
-/** Rough ink bounds [x0, y0, x1, y1] of an SVG's shapes (paths, rects, circles, polygons); transforms are ignored. */
-export function inkBBox(svg: string): [number, number, number, number] | null {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  const add = (x: number, y: number) => {
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-  };
-  const attr = (tag: string, name: string) => {
-    const m = new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)["']`).exec(tag);
-    return m ? m[1] : null;
-  };
-  const num = (tag: string, name: string) => Number(attr(tag, name) ?? 0) || 0;
-  for (const m of svg.matchAll(/<(path|rect|circle|ellipse|polygon|polyline|line)\b[^>]*>/g)) {
-    const tag = m[0], kind = m[1];
-    if (kind === 'path') {
-      const d = attr(tag, 'd');
-      if (d) pathPoints(d, add);
-    } else if (kind === 'rect') {
-      const x = num(tag, 'x'), y = num(tag, 'y');
-      add(x, y); add(x + num(tag, 'width'), y + num(tag, 'height'));
-    } else if (kind === 'circle' || kind === 'ellipse') {
-      const cx = num(tag, 'cx'), cy = num(tag, 'cy');
-      const rx = kind === 'circle' ? num(tag, 'r') : num(tag, 'rx'), ry = kind === 'circle' ? rx : num(tag, 'ry');
-      add(cx - rx, cy - ry); add(cx + rx, cy + ry);
-    } else if (kind === 'line') {
-      add(num(tag, 'x1'), num(tag, 'y1')); add(num(tag, 'x2'), num(tag, 'y2'));
-    } else {
-      const n = (attr(tag, 'points') ?? '').match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi)?.map(Number) ?? [];
-      for (let i = 0; i + 1 < n.length; i += 2) add(n[i], n[i + 1]);
-    }
-  }
-  return x1 >= x0 && y1 >= y0 ? [x0, y0, x1, y1] : null;
-}
-
-/** Visit the points of an SVG path (control points included; arcs by end point). */
-function pathPoints(d: string, add: (x: number, y: number) => void): void {
-  const arity: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
-  let cx = 0, cy = 0, sx = 0, sy = 0;
-  for (const seg of d.matchAll(/([MLHVCSQTAZmlhvcsqtaz])([^MLHVCSQTAZmlhvcsqtaz]*)/g)) {
-    const cmd = seg[1], up = cmd.toUpperCase(), rel = cmd !== up;
-    const a = (seg[2].match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? []).map(Number);
-    if (up === 'Z') { cx = sx; cy = sy; continue; }
-    const k = arity[up];
-    for (let i = 0; i + k <= a.length; i += k) {
-      const v = a.slice(i, i + k);
-      const ox = rel ? cx : 0, oy = rel ? cy : 0;
-      if (up === 'H') cx = v[0] + ox;
-      else if (up === 'V') cy = v[0] + oy;
-      else if (up === 'A') { cx = v[5] + ox; cy = v[6] + oy; }
-      else {
-        for (let j = 0; j + 1 < k; j += 2) add(v[j] + ox, v[j + 1] + oy);
-        cx = v[k - 2] + ox; cy = v[k - 1] + oy;
-      }
-      add(cx, cy);
-      if (up === 'M') { sx = cx; sy = cy; }
-    }
-  }
-}
-
-/** The SVG with a new viewBox (fixed width/height dropped so it scales to its box). */
-export function retargetSvg(svg: string, vb: ViewBox): string {
-  const box = vb.map((v) => Math.round(v * 100) / 100).join(' ');
-  return svg.replace(/<svg\b[^>]*>/, (tag) => {
-    let t = tag.replace(/\sviewBox\s*=\s*["'][^"']*["']/, '').replace(/\s(?:width|height)\s*=\s*["'][^"']*["']/g, '');
-    t = t.replace(/^<svg\b/, `<svg viewBox="${box}"`);
-    return t;
-  });
-}
-
-/** A frame around the ink with a margin (fraction of the larger side); the current viewBox when there is no ink. */
-export function workFrame(svg: string, margin = 0.12): ViewBox {
-  const b = inkBBox(svg);
-  if (!b) return viewBoxOf(svg) ?? [0, 0, 100, 100];
-  const w = Math.max(b[2] - b[0], 1), h = Math.max(b[3] - b[1], 1), pad = Math.max(w, h) * margin;
-  return [b[0] - pad, b[1] - pad, w + 2 * pad, h + 2 * pad];
 }
 
 /** Effective ink bounding box [x0, y0, x1, y1]: explicit it.bbox when present, else actual SVG path ink bounds. */
@@ -328,7 +250,7 @@ export function slugKey(name: string, taken: string[] = []): string {
   return k;
 }
 
-/** One term of a Symbol Lab equation. */
+/** One term of a symbol equation. */
 export interface Term {
   kind: 'symbol' | 'composition' | 'crop' | 'empty';
   ref: string | null;

@@ -1,0 +1,85 @@
+/* Global styles on the shared design tokens (tokens.css, generated from workshop/design/tokens.json).
+   Component styles use the short role names below; they map onto the --ws-* tokens so both themes
+   (and the native app) share one palette. */
+:root {
+  --bg: var(--ws-color-sunken);
+  --panel: var(--ws-color-surface);
+  --panel-2: var(--ws-color-raised);
+  --line: var(--ws-color-border);
+  --line-strong: var(--ws-color-border-strong);
+  --text: var(--ws-color-text);
+  --muted: var(--ws-color-text-muted);
+  --accent: var(--ws-color-accent);
+  --on-accent: var(--ws-color-on-accent);
+  --focus: var(--ws-color-focus);
+  --hover: var(--ws-color-hover);
+  --selection: var(--ws-color-selection);
+  --danger: var(--ws-color-danger);
+  --warning: var(--ws-color-warning);
+  --success: var(--ws-color-success);
+  /* Who wrote a note: marker colours. */
+  --human: var(--ws-author-5);
+  --agent: var(--ws-author-6);
+  --model: var(--ws-author-4);
+  --ring: var(--ws-color-text);
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+html, body {
+  margin: 0; height: 100%;
+  background: var(--ws-color-canvas); color: var(--ws-color-text);
+  font: var(--ws-type-body-weight) var(--ws-type-body-size) / var(--ws-type-body-line) var(--font-ui);
+  overscroll-behavior: none; overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+#app { height: 100%; overflow: hidden; }
+* { -webkit-tap-highlight-color: transparent; }
+button, input, select, textarea { font-family: inherit; }
+/* Phones zoom into fields under 16 px; keep text fields at 16 px on touch screens. */
+@media (pointer: coarse) { input, select, textarea { font-size: max(16px, 1em); } }
+
+/* One visible focus ring everywhere (components may move the offset inward). */
+:focus-visible { outline: var(--ws-focus-width) solid var(--ws-color-focus); outline-offset: var(--ws-focus-offset); }
+
+/* Long words and pasted text wrap instead of widening anything. */
+textarea { overflow-wrap: anywhere; word-break: break-word; }
+input, textarea, select { max-width: 100%; }
+p, li, dd, td, h1, h2, h3 { overflow-wrap: anywhere; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Buttons: one family. .ws-btn (text), .ws-icon (square icon button), .primary, .ghost. */
+.ws-btn, .ws-icon {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--ws-space-2);
+  min-height: 36px; padding: 0 var(--ws-space-3); border-radius: var(--ws-radius-md);
+  border: 1px solid var(--ws-color-border); background: var(--ws-color-raised); color: var(--ws-color-text);
+  font: var(--ws-type-label-weight) var(--ws-type-label-size) / var(--ws-type-label-line) var(--font-ui);
+  cursor: pointer; white-space: nowrap; position: relative;
+  transition: background var(--ws-motion-fast) var(--ws-easing-standard), border-color var(--ws-motion-fast) var(--ws-easing-standard);
+}
+.ws-icon { width: 36px; padding: 0; }
+.ws-btn.ghost, .ws-icon.ghost { background: transparent; border-color: transparent; }
+.ws-btn:hover, .ws-icon:hover { background: var(--ws-color-hover); }
+.ws-btn.primary { background: var(--ws-color-accent); border-color: var(--ws-color-accent); color: var(--ws-color-on-accent); font-weight: 600; }
+.ws-btn.primary:hover { filter: brightness(1.08); }
+.ws-btn[aria-pressed='true'], .ws-icon[aria-pressed='true'] { background: var(--ws-color-selection); border-color: var(--ws-color-accent); color: var(--ws-color-text); }
+/* Disabled reads as "not now", not as broken: muted text, no border, full opacity. */
+.ws-btn:disabled, .ws-icon:disabled, .ws-btn[aria-disabled='true'], .ws-icon[aria-disabled='true'] {
+  background: transparent; border-color: transparent; color: var(--ws-color-text-muted); cursor: not-allowed; filter: none;
+}
+@media (pointer: coarse) { .ws-btn, .ws-icon { min-height: var(--ws-size-touch); } .ws-icon { width: var(--ws-size-touch); } }
+.ws-badge {
+  position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+  border-radius: var(--ws-radius-full); background: var(--ws-color-accent); color: var(--ws-color-on-accent);
+  font: 600 10px/16px var(--font-ui); text-align: center;
+}
+kbd {
+  font: 500 var(--ws-type-caption-size) / 1 var(--font-mono); padding: 2px 6px; border-radius: var(--ws-radius-sm);
+  border: 1px solid var(--ws-color-border); background: var(--ws-color-sunken); color: var(--ws-color-text-muted);
+}
+
+/* Calm motion; none at all when the system asks for less. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

@@ -12,7 +12,7 @@ fn write(dir: &Path, text: &str) -> PathBuf {
     path
 }
 
-const DIRS: &str = "library_dir = \"lib\"\ndata_dir = \"var\"\nweb_dist = \"dist\"\n";
+const DIRS: &str = "library_dir = \"lib\"\ndata_dir = \"/abs/var\"\nweb_dist = \"dist\"\n";
 
 #[test]
 fn missing_config_names_the_example_file() {
@@ -24,43 +24,15 @@ fn missing_config_names_the_example_file() {
 }
 
 #[test]
-fn example_config_is_local_only_with_no_credentials() {
+fn example_config_loads_with_only_a_placeholder_login() {
     let cfg = Config::load(&example_path()).unwrap();
     assert_eq!(cfg.browser_bind, "127.0.0.1:8460".parse().unwrap());
     assert_eq!(cfg.agent_bind, "127.0.0.1:8461".parse().unwrap());
-    assert!(cfg.local_mode);
-    assert!(!cfg.agent_api, "the agent API is off by default");
-    assert!(cfg.proxy_login_header.is_none());
-    assert!(cfg.allow_logins.is_empty());
-    assert!(cfg.assistant.is_none() && cfg.kb.is_none() && cfg.layers.is_none());
-    assert_eq!(cfg.browser_hosts, ["127.0.0.1:8460", "localhost:8460"]);
-}
-
-#[test]
-fn defaults_without_any_keys_are_local_mode_with_the_agent_api_off() {
-    let dir = tempfile::tempdir().unwrap();
-    let cfg = Config::load(&write(dir.path(), "data_dir = \"var\"\n")).unwrap();
-    assert!(cfg.local_mode && !cfg.agent_api);
-    assert_eq!(cfg.local_user, "me");
-    let base = std::path::absolute(dir.path()).unwrap();
-    assert_eq!(cfg.library_dir, base.join("var").join("library"), "the library follows the data dir");
-}
-
-#[test]
-fn proxy_mode_needs_a_header_and_cannot_be_combined_with_local_mode() {
-    let dir = tempfile::tempdir().unwrap();
-    for (text, want) in [
-        (format!("{DIRS}proxy_login_header = \"X-Login\"\n"), "local_mode = false"),
-        (format!("{DIRS}local_mode = false\n"), "proxy_login_header"),
-        (format!("{DIRS}local_mode = false\nproxy_login_header = \"Authorization\"\n"), "header name"),
-        (format!("{DIRS}local_mode = false\nproxy_login_header = \"X Login\"\n"), "header name"),
-        (format!("{DIRS}local_user = \"agent:x\"\n"), "local_user"),
-    ] {
-        let err = Config::load(&write(dir.path(), &text)).unwrap_err().to_string();
-        assert!(err.contains(want), "{text}: {err}");
-    }
-    let ok = format!("{DIRS}local_mode = false\nproxy_login_header = \"X-Login\"\n[allow_logins]\n\"a@example.com\" = \"ana\"\n");
-    assert!(Config::load(&write(dir.path(), &ok)).is_ok());
+    let logins: Vec<_> = cfg.allow_logins.iter().collect();
+    assert_eq!(logins, [(&"your-login@example.com".to_string(), &"reader".to_string())]);
+    // The placeholder hosts are the loopback names and a made-up proxy host name.
+    let hosts = ["127.0.0.1:8460", "localhost:8460", "your-machine.example.org:8460", "your-machine.example.org"];
+    assert_eq!(cfg.browser_hosts, hosts);
 }
 
 #[test]
@@ -70,8 +42,8 @@ fn browser_hosts_default_to_the_loopback_names_and_are_lowercased() {
     assert_eq!(cfg.browser_hosts, ["127.0.0.1:9000", "localhost:9000"]);
     let cfg = Config::load(&write(dir.path(), &format!("{DIRS}browser_hosts = []\n"))).unwrap();
     assert_eq!(cfg.browser_hosts, ["127.0.0.1:8460", "localhost:8460"]);
-    let cfg = Config::load(&write(dir.path(), &format!("{DIRS}browser_hosts = [\"Box.Example.net:8460\"]\n"))).unwrap();
-    assert_eq!(cfg.browser_hosts, ["box.example.net:8460"]);
+    let cfg = Config::load(&write(dir.path(), &format!("{DIRS}browser_hosts = [\"Box.Example.org:8460\"]\n"))).unwrap();
+    assert_eq!(cfg.browser_hosts, ["box.example.org:8460"]);
 }
 
 #[test]
@@ -82,11 +54,7 @@ fn defaults_and_relative_dirs() {
     let base = std::path::absolute(dir.path()).unwrap();
     assert_eq!(cfg.library_dir, base.join("lib"));
     assert_eq!(cfg.web_dist, base.join("dist"));
-    assert_eq!(cfg.data_dir, base.join("var"));
-    let elsewhere = tempfile::tempdir().unwrap();
-    let abs = std::path::absolute(elsewhere.path()).unwrap();
-    let cfg2 = Config::load(&write(dir.path(), &format!("data_dir = {:?}\n", abs.to_str().unwrap()))).unwrap();
-    assert_eq!(cfg2.data_dir, abs, "an absolute data_dir is kept as it is");
+    assert_eq!(cfg.data_dir, Path::new("/abs/var"));
     assert_eq!(cfg.browser_bind, "127.0.0.1:8460".parse().unwrap());
     assert_eq!(cfg.agent_bind, "127.0.0.1:8461".parse().unwrap());
     assert!(cfg.allow_logins.is_empty());
@@ -107,15 +75,16 @@ fn rejects_non_loopback_binds() {
 fn rejects_bad_input() {
     let dir = tempfile::tempdir().unwrap();
     let cases = [
+        ("library_dir = \"lib\"\n".to_string(), "data_dir"),
         (format!("{DIRS}[allow_logins]\n\"a@example.com\" = \"agent:x\"\n"), "a@example.com"),
         (format!("{DIRS}[allow_logins]\n\"a@example.com\" = \"\"\n"), "a@example.com"),
         (format!("{DIRS}browser_bind = \"127.0.0.1:9000\"\nagent_bind = \"127.0.0.1:9000\"\n"), "same"),
         (format!("{DIRS}[allow_logins]\n\"\" = \"reader\"\n"), "empty login"),
         (format!("{DIRS}[allow_logins]\n\"  \" = \"reader\"\n"), "empty login"),
         (format!("{DIRS}browser_hosts = [\"\"]\n"), "browser_hosts"),
-        (format!("{DIRS}browser_hosts = [\"https://box.example.net\"]\n"), "browser_hosts"),
-        (format!("{DIRS}browser_hosts = [\"box.example.net/\"]\n"), "browser_hosts"),
-        (format!("{DIRS}browser_hosts = [\"user@box.example.net\"]\n"), "browser_hosts"),
+        (format!("{DIRS}browser_hosts = [\"https://box.example.org\"]\n"), "browser_hosts"),
+        (format!("{DIRS}browser_hosts = [\"box.example.org/\"]\n"), "browser_hosts"),
+        (format!("{DIRS}browser_hosts = [\"user@box.example.org\"]\n"), "browser_hosts"),
         (format!("{DIRS}browser_hosts = [\"box example\"]\n"), "browser_hosts"),
     ];
     for (text, needle) in cases {
@@ -129,14 +98,14 @@ fn backup_table_is_optional_and_its_root_is_resolved() {
     let dir = tempfile::tempdir().unwrap();
     let none = Config::load(&write(dir.path(), DIRS)).unwrap().backup;
     assert!(none.remote.is_none() && none.paths.is_empty());
-    assert!(none.root.starts_with(dir.path()), "root defaults to the config's directory without a table");
+    assert!(none.root.starts_with(dir.path()) && none.root.ends_with("../.."), "root defaults without a table");
     let text = format!("{DIRS}[backup]\nremote = \"r:dir\"\npaths = [\"a*\"]\n");
     let b = Config::load(&write(dir.path(), &text)).unwrap().backup;
     assert_eq!(b.remote.as_deref(), Some("r:dir"));
     assert_eq!(b.paths, ["a*"]);
-    assert!(b.root.starts_with(dir.path()));
+    assert!(b.root.starts_with(dir.path()) && b.root.ends_with("../.."));
     let example = Config::load(&example_path()).unwrap().backup;
-    assert!(example.remote.is_none(), "backups are off until you configure a remote");
+    assert_eq!(example.remote.as_deref(), Some("your-remote:backups/your-workshop"));
 }
 
 #[test]
@@ -166,7 +135,7 @@ fn layers_table_is_optional_validated_and_resolved() {
     assert!(l.workdir.unwrap().ends_with("../run"));
     assert!(cfg.layers_cache_dir().starts_with(dir.path()) && cfg.layers_cache_dir().ends_with("c"));
     let default = Config::load(&write(dir.path(), &format!("{DIRS}[layers]\ncommand = [\"x\"]\n"))).unwrap();
-    assert_eq!(default.layers_cache_dir(), std::path::absolute(dir.path()).unwrap().join("var").join("layers"));
+    assert_eq!(default.layers_cache_dir(), std::path::Path::new("/abs/var/layers"));
     for bad in [
         "command = []",
         "command = [\"\"]",
@@ -190,8 +159,10 @@ fn unknown_keys_are_reported_but_not_fatal() {
     assert_eq!(cfg.backup.remote.as_deref(), Some("r:b"));
     assert!(ws_api::unknown_keys(DIRS).is_empty());
     assert!(ws_api::unknown_keys(&std::fs::read_to_string(example_path()).unwrap()).is_empty());
-    // Wrong types are still errors (every key is optional).
-    assert!(Config::load(&write(dir.path(), "library_dir = 3\n")).is_err());
+    // The `[native]` table belongs to the native app: `ws` reads the same file without a warning.
+    assert!(ws_api::unknown_keys(&format!("{DIRS}[native]\nwindow = \"x\"\nfuture = 1\n")).is_empty());
+    // Wrong types and missing required keys are still errors.
+    assert!(Config::load(&write(dir.path(), "library_dir = \"lib\"\n")).is_err());
     assert!(Config::load(&write(dir.path(), &format!("{DIRS}[layers]\ncommand = \"x\"\n"))).is_err());
 }
 

@@ -96,12 +96,12 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { min-height: 38px; max-width: 100%; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: grab; font-size: 0.9rem; overflow-wrap: anywhere; text-align: left; }
   .chip.tpl { border-color: var(--agent); }
-  .chip.armed { background: var(--accent); color: #17120b; border-color: var(--accent); font-weight: 700; }
+  .chip.armed { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
   .ed { display: grid; gap: 4px; font-size: 0.85rem; }
   .ed small { color: var(--muted); }
   textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px; width: 100%; box-sizing: border-box; resize: vertical; }
   .mono { font-family: ui-monospace, monospace; font-size: 0.8rem; }
-  .primary { min-height: 44px; border-radius: 10px; border: 0; background: var(--accent); color: #17120b; font-weight: 700; cursor: pointer; }
+  .primary { min-height: 44px; border-radius: 10px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 700; cursor: pointer; }
   .error { background: #4a1d17; color: #ffd6cf; padding: 8px; border-radius: 8px; margin: 0; overflow-wrap: anywhere; }
   button:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 </style>

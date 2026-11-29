@@ -50,6 +50,8 @@ struct Open {
     info: Arc<PyramidInfo>,
     camera: Camera,
     fitted: bool,
+    /// The view size the page was last laid out in (a fitted page refits when it changes).
+    last_view: [f64; 2],
     opened: Instant,
     first_paint: Option<Duration>,
     full_view: Option<Duration>,
@@ -70,6 +72,15 @@ pub struct Viewer {
     pub mirror: bool,
     /// Whether everything wanted for the current view is drawn.
     settled: bool,
+    /// A zoom asked for by a command, applied on the next frame (about the view's centre).
+    zoom_request: Option<Zoom>,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Zoom {
+    By(f64),
+    /// One image pixel per physical screen pixel.
+    Actual,
 }
 
 impl Viewer {
@@ -83,13 +94,14 @@ impl Viewer {
             neighbours: Vec::new(),
             mirror: false,
             settled: false,
+            zoom_request: None,
         }
     }
 
     /// Show `page`; `neighbours` are the pyramids to keep ready for a quick page turn.
     pub fn open(&mut self, page: Page, info: Arc<PyramidInfo>, neighbours: Vec<Arc<PyramidInfo>>) {
         let camera = Camera::new([info.width as f64, info.height as f64]);
-        self.open = Some(Open { page, info, camera, fitted: false, opened: Instant::now(), first_paint: None, full_view: None });
+        self.open = Some(Open { page, info, camera, fitted: false, last_view: [0.0, 0.0], opened: Instant::now(), first_paint: None, full_view: None });
         self.neighbours = neighbours;
         self.settled = false;
     }
@@ -110,6 +122,16 @@ impl Viewer {
         if let Some(o) = &mut self.open {
             o.fitted = false;
         }
+    }
+
+    /// Zoom in (`factor` > 1) or out about the centre of the view.
+    pub fn zoom_by(&mut self, factor: f64) {
+        self.zoom_request = Some(Zoom::By(factor));
+    }
+
+    /// Show the page at one image pixel per screen pixel.
+    pub fn actual_pixels(&mut self) {
+        self.zoom_request = Some(Zoom::Actual);
     }
 
     /// (textures held, their bytes, tiles pending)
@@ -139,11 +161,26 @@ impl Viewer {
         self.textures.next_frame();
         let rect = ui.available_rect_before_wrap();
         let response = ui.allocate_rect(rect, Sense::click_and_drag());
+        let name = self.open.as_ref().map_or_else(|| "No page open".to_string(), |o| format!("Page image {}", o.page.label));
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, &name));
         let open = self.open.as_mut()?;
         let view = [rect.width() as f64, rect.height() as f64];
+        // A panel was resized, closed or torn off: a page shown whole stays whole.
+        let was_fit = (open.camera.zoom - open.camera.fit_zoom(open.last_view)).abs() < 1e-9;
+        if open.fitted && view != open.last_view && was_fit {
+            open.fitted = false;
+        }
+        open.last_view = view;
         if !open.fitted && view[0] > 1.0 && view[1] > 1.0 {
             open.camera.fit(view);
             open.fitted = true;
+        }
+        if let Some(z) = self.zoom_request.take() {
+            let factor = match z {
+                Zoom::By(f) => f,
+                Zoom::Actual => 1.0 / (ctx.pixels_per_point() as f64 * open.camera.zoom),
+            };
+            open.camera.zoom_about(factor, [view[0] / 2.0, view[1] / 2.0], view);
         }
         // Input: drag pans, wheel or pinch zooms about the pointer, double-click zooms in.
         let mirror_sign = if self.mirror { -1.0 } else { 1.0 };
@@ -173,7 +210,7 @@ impl Viewer {
         let target = pick_scale(&info.scale_factors, open.camera.image_px_per_screen_px(ppp));
         let vis = open.camera.visible(view);
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 0.0, Color32::from_gray(18));
+        painter.rect_filled(rect, 0.0, crate::theme::palette(ui).canvas.color());
         let mut wanted: Vec<Request> = Vec::new();
         let mut target_missing = 0;
         let mut drew_any = false;

@@ -21,7 +21,7 @@ export interface HasProvenance { provenance?: Provenance | null }
 export const DATE_MIN = -500;
 export const DATE_MAX = 2000;
 /** The one-tap range. Generic on purpose: change the numbers here to suit the collection. */
-export const PRESET = { from: 1200, to: 1500, label: 'Years 1200–1500' };
+export const PRESET = { from: 1350, to: 1450, label: 'Around 1350–1450' };
 
 export interface Span { start: number; end: number }
 

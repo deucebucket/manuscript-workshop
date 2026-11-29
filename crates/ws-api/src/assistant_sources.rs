@@ -85,20 +85,20 @@ mod tests {
     use std::os::unix::fs::symlink;
 
     fn patterns() -> Vec<String> {
-        ["REPORT*.md", "scripts*/REPORT*.md", "docs/history/*.md", "docs/HANDOFF.md"].map(String::from).to_vec()
+        ["REPORT*.md", "notes*/REPORT*.md", "docs/history/*.md", "docs/INDEX.md"].map(String::from).to_vec()
     }
 
     fn tree() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path();
-        for d in ["scripts19", "docs/history"] {
+        for d in ["notes1", "docs/history"] {
             std::fs::create_dir_all(p.join(d)).unwrap();
         }
-        std::fs::write(p.join("scripts19/REPORT_TEST.md"), "report").unwrap();
-        std::fs::write(p.join("scripts19/other.md"), "other").unwrap();
+        std::fs::write(p.join("notes1/REPORT_TEST.md"), "report").unwrap();
+        std::fs::write(p.join("notes1/other.md"), "other").unwrap();
         std::fs::write(p.join("docs/history/INDEX.md"), "index").unwrap();
         std::fs::write(p.join("docs/history/notes.txt"), "no").unwrap();
-        std::fs::write(p.join("docs/HANDOFF.md"), "handoff").unwrap();
+        std::fs::write(p.join("docs/INDEX.md"), "handoff").unwrap();
         dir
     }
 
@@ -106,14 +106,14 @@ mod tests {
     fn patterns_list_matching_files_only() {
         let dir = tree();
         let got = list(dir.path(), &patterns()).unwrap();
-        assert_eq!(got, ["docs/HANDOFF.md", "docs/history/INDEX.md", "scripts19/REPORT_TEST.md"]);
+        assert_eq!(got, ["docs/INDEX.md", "docs/history/INDEX.md", "notes1/REPORT_TEST.md"]);
     }
 
     #[test]
     fn plain_paths_validate_and_bad_ones_do_not() {
         let dir = tree();
         assert!(validate(dir.path(), &patterns(), "docs/history/INDEX.md").is_ok());
-        for bad in ["../REPORT_TEST.md", "/etc/passwd", "scripts19/other.md", "scripts19/../scripts19/REPORT_TEST.md", "", "./docs/HANDOFF.md"] {
+        for bad in ["../REPORT_TEST.md", "/etc/passwd", "notes1/other.md", "notes1/../notes1/REPORT_TEST.md", "", "./docs/INDEX.md"] {
             assert!(validate(dir.path(), &patterns(), bad).is_err(), "accepted {bad}");
         }
     }
@@ -124,7 +124,7 @@ mod tests {
         let outside = tempfile::tempdir().unwrap();
         std::fs::write(outside.path().join("secret.md"), "secret").unwrap();
         symlink(outside.path().join("secret.md"), dir.path().join("REPORT_LINK.md")).unwrap();
-        symlink(dir.path().join("docs/HANDOFF.md"), dir.path().join("docs/history/LINK.md")).unwrap();
+        symlink(dir.path().join("docs/INDEX.md"), dir.path().join("docs/history/LINK.md")).unwrap();
         assert!(!list(dir.path(), &patterns()).unwrap().iter().any(|s| s.contains("LINK")));
         assert!(validate(dir.path(), &patterns(), "REPORT_LINK.md").is_err());
         assert!(validate(dir.path(), &patterns(), "docs/history/LINK.md").is_err());
@@ -135,17 +135,17 @@ mod tests {
         let dir = tree();
         let outside = tempfile::tempdir().unwrap();
         std::fs::write(outside.path().join("REPORT_OUT.md"), "secret").unwrap();
-        symlink(outside.path(), dir.path().join("scripts99")).unwrap();
-        assert!(!list(dir.path(), &patterns()).unwrap().iter().any(|s| s.starts_with("scripts99")));
-        assert!(validate(dir.path(), &patterns(), "scripts99/REPORT_OUT.md").is_err());
+        symlink(outside.path(), dir.path().join("notes9")).unwrap();
+        assert!(!list(dir.path(), &patterns()).unwrap().iter().any(|s| s.starts_with("notes9")));
+        assert!(validate(dir.path(), &patterns(), "notes9/REPORT_OUT.md").is_err());
     }
 
     #[test]
     fn a_symlink_to_the_root_itself_is_not_an_escape_either() {
         // Even a link that stays inside the root is refused: nothing is read through a link.
         let dir = tree();
-        symlink(dir.path().join("scripts19"), dir.path().join("scripts20")).unwrap();
-        assert!(validate(dir.path(), &patterns(), "scripts20/REPORT_TEST.md").is_err());
+        symlink(dir.path().join("notes1"), dir.path().join("notes2")).unwrap();
+        assert!(validate(dir.path(), &patterns(), "notes2/REPORT_TEST.md").is_err());
     }
 
     #[test]
@@ -158,7 +158,7 @@ mod tests {
         }
         // An allowlisted name that is a link out of the root.
         let root = tempfile::tempdir().unwrap();
-        symlink(dir.path().join("REPORT_SIBLING.md"), root.path().join("HANDOFF.md")).unwrap();
-        assert!(validate(root.path(), &["HANDOFF.md".to_string()], "HANDOFF.md").is_err());
+        symlink(dir.path().join("REPORT_SIBLING.md"), root.path().join("NOTES.md")).unwrap();
+        assert!(validate(root.path(), &["NOTES.md".to_string()], "NOTES.md").is_err());
     }
 }

@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { feat } from '../lib/featurestore.svelte';
+  import { chatLabel } from '../lib/features';
+  import Icon from './ui/Icon.svelte';
+  import { readLastManuscript } from '../lib/route';
   import { onMount, tick } from 'svelte';
   import { api, ApiError, type ChatConversation, type ChatJob, type ChatMessage } from '../lib/api';
   import { CHAT_CHANNEL, newConversationId, openChatStream, queuePosition, type ChatSync } from '../lib/chat';
@@ -6,14 +10,15 @@
   import { autogrow } from '../lib/autogrow';
   import IdeaCheck from './IdeaCheck.svelte';
   import { kb, startKb } from '../lib/kb.svelte';
-  import { assistantCrop } from '../lib/assistantcrop.svelte';
+  import { assistantState } from '../lib/assistantcrop.svelte';
+  import { extras, type SearchHit } from '../lib/extras';
   import { normalizeSymbolSvg, svgUrl, thumbSvg, type SymbolItem } from '../lib/lab';
 
   let { pageId = null, popout = false, onClose, onPopOut, composition = null, equation = null }: {
     pageId?: string | null; popout?: boolean; onClose?: () => void; onPopOut?: () => void;
-    /** `manuscript/key` of a Symbol Lab composition that can be attached. */
+    /** `manuscript/key` of a symbol composition that can be attached. */
     composition?: string | null;
-    /** `manuscript/key` of a Symbol Lab equation that can be attached. */
+    /** `manuscript/key` of a symbol equation that can be attached. */
     equation?: string | null;
   } = $props();
   let mode = $state<'chat' | 'idea' | 'search'>('chat');
@@ -22,26 +27,31 @@
   let attachComp = $state(true);
   let attachCrop = $state(true);
 
-  // ---- In-browser symbol and text search
+  // ---- In-browser search: symbols, this page's transcription, and what an extra adds
   let searchQuery = $state('');
   let searchBusy = $state(false);
   let searchResults = $state<{
     symbols: SymbolItem[];
+    groups: SearchHit[];
     lines: { page: string; n: string; text: string }[];
-  }>({ symbols: [], lines: [] });
+  }>({ symbols: [], groups: [], lines: [] });
 
   async function runInBrowserSearch() {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return;
-    const ms = page?.split('/')[0];
-    if (!ms) return;
     searchBusy = true;
+    const ms = (page ?? '').split('/')[0] || readLastManuscript() || '';
     try {
-      const sets = await api.symbols(ms).catch(() => []);
+      let sets = assistantState.symbolCache.get(ms);
+      if (!sets) {
+        sets = await api.symbols(ms).catch(() => []);
+        if (sets.length) assistantState.symbolCache.set(ms, sets);
+      }
       const symbols = sets
         .flatMap((s) => s.items)
         .filter((it) => `${it.id} ${it.name} ${it.key} ${(it.tags ?? []).join(' ')}`.toLowerCase().includes(q))
         .slice(0, 24);
+      const groups = extras.search ? await extras.search.run(ms, q).catch(() => []) : [];
       const lines: { page: string; n: string; text: string }[] = [];
       if (page) {
         const [m0, p0] = page.split('/');
@@ -54,7 +64,7 @@
           }
         }
       }
-      searchResults = { symbols, lines: lines.slice(0, 15) };
+      searchResults = { symbols, groups, lines: lines.slice(0, 15) };
     } finally {
       searchBusy = false;
     }
@@ -116,7 +126,7 @@
     if (!t || busy) return;
     error = null; notice = null;
     let payloadText = t;
-    const ac = assistantCrop.crop;
+    const ac = assistantState.aiCrop;
     if (ac && attachCrop) {
       const boxPct = `${Math.round(ac.box.x * 100)}%,${Math.round(ac.box.y * 100)}% (${Math.round(ac.box.w * 100)}%x${Math.round(ac.box.h * 100)}%)`;
       const orient = [
@@ -127,8 +137,9 @@
         `filter=${ac.filter}`,
         `contrast=${ac.contrast.toFixed(1)}x`,
       ].filter(Boolean).join(', ');
+      const glyphStr = ac.glyphs.length ? `Located glyphs in crop: ${ac.glyphs.join(', ')}` : 'Located glyphs in crop: none indexed';
       const lineStr = ac.lines.length ? `Overlapping transcription lines:\n${ac.lines.join('\n')}` : '';
-      payloadText = `[User Attached Oriented Page Crop: page=${ac.m}/${ac.page}, box=${boxPct}, view=(${orient})]\n${lineStr}\n\n${t}`.trim();
+      payloadText = `[User Attached Oriented Page Crop: page=${ac.m}/${ac.page}, box=${boxPct}, view=(${orient})]\n${glyphStr}\n${lineStr}\n\n${t}`.trim();
     }
     try {
       const r = await api.chatSend(conv, { text: payloadText, page_id: page, attach_page: attachPage && !!page, source: source || null,
@@ -158,7 +169,7 @@
   }
 
   onMount(() => {
-    api.assistantSources().then((s) => (sources = s), () => {});
+    api.chatSources().then((s) => (sources = s), () => {});
     refresh(); refreshList();
     api.chatStatus().then((s) => (queue = s.queue), () => {});
     try {
@@ -213,8 +224,8 @@
   </header>
 
   <div class="modes" role="tablist" aria-label="Assistant mode">
-    <button type="button" role="tab" aria-selected={mode === 'chat'} class:on={mode === 'chat'} onclick={() => (mode = 'chat')}>Chat</button>
-    <button type="button" role="tab" data-test="chat-tab-search" aria-selected={mode === 'search'} class:on={mode === 'search'} onclick={() => (mode = 'search')}>🔍 Search symbols &amp; text</button>
+    <button type="button" role="tab" aria-selected={mode === 'chat'} class:on={mode === 'chat'} onclick={() => (mode = 'chat')}>Chat ({chatLabel(feat.f)})</button>
+    <button type="button" role="tab" data-test="chat-tab-search" aria-selected={mode === 'search'} class:on={mode === 'search'} onclick={() => (mode = 'search')}>🔍 Search Glyphs &amp; Book</button>
     {#if kb.enabled}
       <button type="button" role="tab" aria-selected={mode === 'idea'} class:on={mode === 'idea'} onclick={() => (mode = 'idea')}>Check idea</button>
     {/if}
@@ -224,11 +235,11 @@
   {:else if mode === 'search'}
     <div class="log search-log" data-test="chat-search-pane">
       <form class="sform" onsubmit={(e) => { e.preventDefault(); runInBrowserSearch(); }}>
-        <input type="search" data-test="chat-search-input" placeholder="Search symbols and transcription text…" bind:value={searchQuery} />
+        <input type="search" data-test="chat-search-input" placeholder={extras.search ? `Search symbols, ${extras.search.title.toLowerCase()}, words…` : 'Search symbols and words…'} bind:value={searchQuery} />
         <button type="submit" disabled={searchBusy}>{searchBusy ? '…' : 'Search'}</button>
       </form>
-      {#if !searchResults.symbols.length && !searchResults.lines.length}
-        <p class="muted">Search every symbol set and the transcription of the current page.</p>
+      {#if !searchResults.symbols.length && !searchResults.groups.length && !searchResults.lines.length}
+        <p class="muted">Search the manuscript's symbol sets{extras.search ? `, ${extras.search.title.toLowerCase()}` : ''} and this page's transcription.</p>
       {/if}
       {#if searchResults.symbols.length}
         <h4>Symbols ({searchResults.symbols.length})</h4>
@@ -241,7 +252,26 @@
                 <small class="muted">{sym.key}</small>
               </div>
               <div class="sacts">
-                <button type="button" title="Ask the assistant about this symbol" onclick={() => { mode = 'chat'; text = `Tell me everything in the database and the research findings about the symbol ${sym.name} (${sym.key}).`; }}>🤖</button>
+                {#if extras.repair}<button type="button" title="Repair in place" onclick={() => extras.repair?.open({ m: (page ?? '').split('/')[0] || readLastManuscript() || '', key: sym.key, glyph: sym.id, label: sym.name, svg: sym.svg })}>✏</button>{/if}
+                <button type="button" title={`Ask ${chatLabel(feat.f)} about this glyph`} onclick={() => { mode = 'chat'; text = `Tell me what the records and research findings say about the symbol ${sym.name} (${sym.key}).`; }}><Icon name="chat-circle-text" size={16} /></button>
+              </div>
+            </div>
+          {/each}
+        </div>
+      {/if}
+      {#if searchResults.groups.length}
+        <h4>{extras.search?.title} ({searchResults.groups.length})</h4>
+        <div class="sgrid">
+          {#each searchResults.groups as grp (grp.key)}
+            <div class="scard">
+              {#if grp.crop}<img src={grp.crop} alt={grp.label} width="44" height="44" />{/if}
+              <div class="smeta">
+                <strong>{grp.label}</strong>
+                <small class="muted">{grp.detail}</small>
+              </div>
+              <div class="sacts">
+                {#if extras.repair}<button type="button" title="Repair in place" onclick={() => extras.repair?.open({ m: (page ?? '').split('/')[0] || readLastManuscript() || '', glyph: grp.glyph, label: grp.label, cropUrl: grp.crop })}>✏</button>{/if}
+                <button type="button" title={`Ask ${chatLabel(feat.f)}`} onclick={() => { mode = 'chat'; text = grp.ask; }}><Icon name="chat-circle-text" size={16} /></button>
               </div>
             </div>
           {/each}
@@ -306,21 +336,23 @@
   {#if notice}<p class="ok" role="status">{notice}</p>{/if}
 
   <form onsubmit={(e) => { e.preventDefault(); send(); }}>
-    {#if assistantCrop.crop}
-      {@const ac = assistantCrop.crop}
+    {#if assistantState.aiCrop}
+      {@const ac = assistantState.aiCrop}
       <div class="aicrop-card" data-test="ai-crop-card">
         <div class="aicrop-top">
           {#if ac.dataUrl}<img class="aicrop-img" src={ac.dataUrl} alt="Oriented page crop" />{/if}
           <div class="aicrop-info">
             <strong>📐 Oriented View Crop · {ac.page}</strong>
             <small class="muted">Rot {ac.rotation}°{ac.mirror ? ' · Mirror H' : ''}{ac.flipV ? ' · Flip V' : ''}{ac.invert ? ' · Inverted' : ''} · Filter: {ac.filter}</small>
-            <label class="check"><input type="checkbox" bind:checked={attachCrop} /> Send this oriented crop to the assistant</label>
+            {#if ac.glyphs.length}<small class="aicrop-glyphs">Glyphs in crop: {ac.glyphs.slice(0, 12).join(', ')}</small>{/if}
+            <label class="check"><input type="checkbox" bind:checked={attachCrop} /> Send this crop (as shown) and its glyphs to {chatLabel(feat.f)}</label>
           </div>
-          <button type="button" class="hbtn tiny" aria-label="Remove crop" onclick={() => (assistantCrop.crop = null)}>✕</button>
+          <button type="button" class="hbtn tiny" aria-label="Remove crop" onclick={() => (assistantState.aiCrop = null)}>✕</button>
         </div>
         <div class="aicrop-prompts">
-          <button type="button" onclick={() => { text = 'Describe the marks and any unusual features in this oriented crop.'; send(); }}>Describe this crop</button>
-          <button type="button" onclick={() => { text = 'Find similar marks elsewhere in the manuscript matching what is in this crop.'; send(); }}>Find similar marks</button>
+          <button type="button" onclick={() => { text = 'Analyze the glyphs, stroke primitives, and any unusual morphology in this oriented crop.'; send(); }}>Analyze glyphs in crop</button>
+          <button type="button" onclick={() => { text = 'Find similar glyphs elsewhere in the manuscript that match the glyphs in this crop.'; send(); }}>Find similar glyphs</button>
+          {#if extras.repair}<button type="button" onclick={() => extras.repair?.open({ m: ac.m, glyph: ac.glyphs[0]?.replace(/\s*\(.*\)/, '') || 'crop', label: `Crop from ${ac.page}`, cropUrl: ac.dataUrl, page: ac.page })}>✏ Trace / Repair crop</button>{/if}
         </div>
       </div>
     {/if}
@@ -347,11 +379,11 @@
 <style>
   .modes { display: flex; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
   .modes button { flex: 1; min-height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 0.82rem; cursor: pointer; padding: 0 6px; }
-  .modes button.on { background: var(--accent); color: #17120b; border-color: var(--accent); font-weight: 700; }
+  .modes button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
   .idea-log, .search-log { padding: 10px; display: grid; gap: 10px; align-content: start; }
   .sform { display: flex; gap: 6px; }
   .sform input { flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); padding: 0 10px; font: inherit; min-width: 0; }
-  .sform button { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 0; background: var(--accent); color: #17120b; font-weight: 700; cursor: pointer; }
+  .sform button { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 700; cursor: pointer; }
   .sgrid { display: grid; gap: 6px; }
   .scard { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); }
   .scard img { width: 42px; height: 42px; object-fit: contain; background: #fbf6ea; border-radius: 6px; flex: none; }
@@ -364,6 +396,7 @@
   .aicrop-top { display: flex; gap: 8px; align-items: flex-start; }
   .aicrop-img { width: 72px; height: 72px; object-fit: contain; background: #14100c; border-radius: 8px; border: 1px solid var(--line); flex: none; }
   .aicrop-info { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 0.8rem; }
+  .aicrop-glyphs { color: var(--accent); font-weight: 600; }
   .aicrop-prompts { display: flex; gap: 4px; flex-wrap: wrap; }
   .aicrop-prompts button { min-height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 0.75rem; cursor: pointer; }
   .hbtn.tiny { width: 28px; height: 28px; font-size: 0.9rem; }
@@ -408,7 +441,7 @@
   .quick { min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--accent); background: none; color: var(--accent); font-size: 0.8rem; cursor: pointer; }
   .quick:disabled { opacity: 0.4; cursor: default; }
   textarea { flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; resize: none; min-height: 48px; overflow-wrap: anywhere; }
-  .send { min-width: 72px; border-radius: 10px; border: 0; background: var(--accent); color: #17120b; font-weight: 700; cursor: pointer; }
+  .send { min-width: 72px; border-radius: 10px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 700; cursor: pointer; }
   .send:disabled { opacity: 0.5; cursor: default; }
   .foot { font-size: 0.72rem; margin: 0; }
   .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -2px; margin-right: 6px; }

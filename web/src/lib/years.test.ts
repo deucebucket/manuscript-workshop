@@ -6,7 +6,7 @@ const r = (t: string) => { const y = parseYears(t); return y && [y.min, y.max]; 
 describe('date parser', () => {
   it('reads years, ranges and centuries', () => {
     expect(r('1253 (deed/seal date per Hudd; pre-1450: yes)')).toEqual([1253, 1253]);
-    expect(r('1310-1342')).toEqual([1310, 1342]);
+    expect(r('1404-1438')).toEqual([1404, 1438]);
     expect(r('c. 150-800 CE (Elder Futhark) [pre1450: yes]')).toEqual([150, 800]);
     expect(r('c. 700 CE [pre1450: yes]')).toEqual([700, 700]);
     expect(r('c. 13th-15th c. [pre1450: yes]')).toEqual([1200, 1499]);
@@ -24,16 +24,16 @@ describe('date parser', () => {
     expect(r('Gothisch (gothic) (style period as headed on plate; no calendar date) [pre1450: unverified]')).toBeNull();
   });
   it('prefers a normalised year tag', () => {
-    expect(yearsOfTags(['meaning: x', 'years: 1310-1342', 'date: 15th c.'])).toMatchObject({ min: 1310, max: 1342 });
+    expect(yearsOfTags(['meaning: x', 'years: 1404-1438', 'date: 15th c.'])).toMatchObject({ min: 1404, max: 1438 });
     expect(yearsOfTags(['date: 1381'])).toMatchObject({ min: 1381, max: 1381, label: '1381' });
     expect(yearsOfTags(['meaning: x'])).toBeNull();
   });
   it('filters before / after years', () => {
     const y = (min: number | null, max: number | null) => ({ min, max, label: '' });
-    expect(passes(y(1310, 1342), 1450, null, false)).toBe(true);
-    expect(passes(y(1310, 1342), 1310, null, false)).toBe(false);
+    expect(passes(y(1404, 1438), 1450, null, false)).toBe(true);
+    expect(passes(y(1404, 1438), 1404, null, false)).toBe(false);
     expect(passes(y(null, 1449), 1450, null, false)).toBe(true);    // flagged pre-1450
-    expect(passes(y(null, 1449), 1310, null, false)).toBe(false);   // not known to be before 1310
+    expect(passes(y(null, 1449), 1404, null, false)).toBe(false);   // not known to be before 1404
     expect(passes(y(1450, null), 1450, null, false)).toBe(false);
     expect(passes(null, 1450, null, false)).toBe(false);
     expect(passes(null, 1450, null, true)).toBe(true);

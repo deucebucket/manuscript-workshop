@@ -181,10 +181,10 @@ export function hitTest(items: OverlayItem[], bb: Float32Array, x: number, y: nu
 }
 
 /**
- * A reference to a Symbol Lab item written as "<set>:<item>" in an item's `info.symbol`, as the API keys it:
+ * A reference to a symbol-set item written as "<set>:<item>" in an item's `info.symbol`, as the API keys it:
  * the set id and the item key `<set>:<item id>`. The item part is cleaned the way the sync tool cleans item ids
  * (runs of characters outside A-Z a-z 0-9 . _ - become "-", trimmed of "-", at most 100), so
- * "sample_set:p1_004" is the item `p1_004` of set `sample_set`. Null when it is not one.
+ * "drawn_objects:p2_004" is the item `p2_004` of set `drawn_objects`. Null when it is not one.
  */
 export function symbolRef(v: unknown): { set: string; id: string; key: string } | null {
   if (typeof v !== 'string') return null;

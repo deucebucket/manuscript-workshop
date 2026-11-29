@@ -41,6 +41,17 @@ impl ApiError {
     }
 }
 
+impl ApiError {
+    /// The message a client is shown.
+    pub(crate) fn message(&self) -> String {
+        match self {
+            ApiError::NotFound(m) | ApiError::BadRequest(m) | ApiError::Forbidden(m) | ApiError::Conflict(m) => m.clone(),
+            ApiError::PayloadTooLarge => "request body too large".into(),
+            other => format!("{other:?}"),
+        }
+    }
+}
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let (status, message) = match self {

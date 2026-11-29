@@ -66,6 +66,8 @@ struct Data {
     api: HostApi,
     limits: StoreLimits,
     max_message: usize,
+    /// The wall-clock budget of one dispatch, in epoch ticks.
+    deadline_ticks: u64,
 }
 
 /// `data[ptr..ptr+len]` if it is in bounds and `len` is within `cap`.
@@ -106,6 +108,7 @@ impl WasmInstance {
                 .instances(1)
                 .build(),
             max_message,
+            deadline_ticks: ticks(&limits),
         };
         let mut store = Store::new(engine, data);
         store.limiter(|d| &mut d.limits);
@@ -124,6 +127,10 @@ impl WasmInstance {
             store,
             limits,
         })
+    }
+
+    pub fn api_mut(&mut self) -> &mut HostApi {
+        &mut self.store.data_mut().api
     }
 
     pub fn dispatch(&mut self, event: &Event, ctx: Ctx) -> Result<Reply, String> {
@@ -150,8 +157,12 @@ impl WasmInstance {
 
 fn arm(store: &mut Store<Data>, limits: &Limits) -> Result<(), String> {
     store.set_fuel(limits.fuel).map_err(err)?;
-    store.set_epoch_deadline((limits.deadline.as_millis() / TICK.as_millis()).max(1) as u64);
+    store.set_epoch_deadline(ticks(limits));
     Ok(())
+}
+
+fn ticks(limits: &Limits) -> u64 {
+    (limits.deadline.as_millis() / TICK.as_millis()).max(1) as u64
 }
 
 /// The `ws.call` import: read the request, run it, write the reply with the guest's allocator.
@@ -161,7 +172,16 @@ fn host_call(mut caller: Caller<'_, Data>, ptr: u32, len: u32) -> wasmtime::Resu
     // A bad (ptr, len) traps the guest: it is misbehaving, not merely wrong.
     let req = window(mem.data(&caller), ptr, len, cap).map_err(|e| wasmtime::format_err!("{e}"))?.to_vec();
     let reply: HostReply = match serde_json::from_slice::<HostRequest>(&req) {
-        Ok(r) => caller.data_mut().api.call(&r.func, r.args).into(),
+        Ok(r) => {
+            let slow = r.func.starts_with("import.") || r.func.starts_with("discover.");
+            let reply = caller.data_mut().api.call(&r.func, r.args).into();
+            if slow {
+                // The wait for the network is the host's time, not the add-on's.
+                let ticks = caller.data().deadline_ticks;
+                wasmtime::AsContextMut::as_context_mut(&mut caller).set_epoch_deadline(ticks);
+            }
+            reply
+        }
         Err(e) => HostReply::Err(format!("bad request: {e}")),
     };
     let mut out = serde_json::to_vec(&reply)?;

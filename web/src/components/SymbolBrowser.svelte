@@ -1,9 +1,10 @@
 <script lang="ts">
   // The symbol library: set picker (grouped by category), search, date / verification / archive filters,
-  // a virtualised symbol grid and the source-and-provenance panel. Shared by Symbol Lab and the page reader,
+  // a virtualised symbol grid and the source-and-provenance panel. Shared by the lab view and the page reader,
   // so both show exactly the same library. The owner loads the sets and decides what a pick does.
   import { untrack } from 'svelte';
   import { LazyMap, svgUrl, thumbSvg, type SymbolItem, type SymbolSet } from '../lib/lab';
+  import { extras } from '../lib/extras';
   import { gridWindow } from '../lib/virtual';
   import { DATE_MAX, DATE_MIN, PRESET, compareByDate, dateBadge, isFaulty, passesFilter, rangeOf, safeUrl } from '../lib/provenance';
   import { matchSymbolScore } from '../lib/symbol-picker';
@@ -27,14 +28,15 @@
   let setFilter = $state('');
   let showArchived = $state(store.get('ws-lab-archived') === '1');
   $effect(() => { store.set('ws-lab-archived', showArchived ? '1' : '0'); });
-  // The set opened last (shared with Symbol Lab), else the first set with symbols.
+  // The set opened last (shared with the lab view), else the set an extra prefers, else the first set with symbols.
   $effect(() => {
     const got = sets;
     untrack(() => {
       if (setFilter && got.some((s) => s.id === setFilter)) return;
-      const last = store.get(`ws-lab-set:${m}`);
+      const last = store.get(`ws-lab-set-v3:${m}`);
       setFilter =
         got.find((s) => s.id === last && !s.archived)?.id ??
+        preferredSet(got)?.id ??
         got.find((s) => s.items.length && !s.archived)?.id ?? '';
     });
   });
@@ -67,12 +69,17 @@
   const archivedCount = $derived(sets.filter((s) => s.archived).length);
   const totalShownCount = $derived(shownSets.reduce((n, s) => n + s.items.length, 0));
   const currentSet = $derived(shownSets.find((s) => s.id === setFilter) ?? null);
+  // Headings of the set list: an extra may group sets its own way; otherwise your own sets, then the rest.
+  const MINE = 'Your symbols', SETS = 'Symbol sets';
   function setCategory(s: SymbolSet): string {
-    if (s.id === 'user') return 'Workspace & drawings';
-    if (s.archived) return 'Archived';
-    return 'Symbol sets';
+    return extras.symbolSets?.category(s) ?? (s.id === 'user' ? MINE : SETS);
   }
-  const CAT_ORDER = ['Symbol sets', 'Workspace & drawings', 'Archived'];
+  const CAT_ORDER = extras.symbolSets?.order ?? [MINE, SETS];
+  function preferredSet(got: SymbolSet[]): SymbolSet | undefined {
+    const rank = extras.symbolSets?.preferred;
+    if (!rank) return undefined;
+    return got.filter((s) => s.items.length && !s.archived && rank(s) > 0).sort((a, b) => rank(b) - rank(a))[0];
+  }
   const groupedSets = $derived.by(() => {
     const q = setQuery.trim().toLowerCase();
     const list = q ? shownSets.filter((s) => `${s.name} ${s.id} ${setCategory(s)}`.toLowerCase().includes(q)) : shownSets;
@@ -161,7 +168,7 @@
   const win = $derived(gridWindow(matches.length, gridW - 12, TILE_W, ROW_H, gridTop, gridH));
   const shownItems = $derived(matches.slice(win.first, win.last));
   $effect(() => { void setFilter; void filter; void fromText; void toText; void includeUndated; void verifiedOnly; void showFaulty; void sortByDate; symActive = 0; if (gridEl) gridEl.scrollTop = 0; gridTop = 0; });
-  $effect(() => { if (setFilter) store.set(`ws-lab-set:${m}`, setFilter); });
+  $effect(() => { if (setFilter) store.set(`ws-lab-set-v3:${m}`, setFilter); });
   $effect(() => {
     const el = gridEl;
     if (!el) return;
@@ -169,8 +176,7 @@
     ro.observe(el);
     return () => ro.disconnect();
   });
-  const shortName = (s: string) => s
-    .replace(/\s*\(.*$/, '').replace(/:.*$/, '');
+  const shortName = (s: string) => (extras.symbolSets?.shortName?.(s) ?? s).replace(/\s*\(.*$/, '').replace(/:.*$/, '');
   const dragStart = (e: DragEvent, key: string) => { e.dataTransfer?.setData('application/x-ws-symbol', key); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy'; };
 </script>
 
@@ -183,6 +189,7 @@
     <div class="infohead">
       <img src={thumbs.get(info.key)} alt="" width="56" height="56" />
       <div><strong>{info.name}</strong><div class="muted">{infoSet}</div></div>
+      {#if extras.repair}<button type="button" class="chip" data-test="info-quick-repair" onclick={() => { const it = info!; infoKey = null; extras.repair?.open({ m, key: it.key, glyph: it.id, label: it.name, svg: it.svg }); }}>✏ Repair / Edit</button>{/if}
       <button type="button" class="chip" onclick={() => { onPick(info!.key); infoKey = null; }}>{pickLabel}</button>
       <button type="button" class="chip" aria-label="Close details" onclick={() => (infoKey = null)}>✕</button>
     </div>
@@ -237,7 +244,7 @@
         <button type="button" class="setscrim" aria-label="Close set menu" onclick={() => (setMenuOpen = false)}></button>
         <div class="setmenu" role="listbox" aria-label="Symbol sets" data-test="set-picker-menu">
           <div class="setsearch">
-            <input bind:this={setSearchEl} type="search" bind:value={setQuery} placeholder="Filter sets by name" aria-label="Filter symbol sets" onkeydown={onSetSearchKey} />
+            <input bind:this={setSearchEl} type="search" bind:value={setQuery} placeholder="Filter sets (v3, hand, cipher, alch…)" aria-label="Filter symbol sets" onkeydown={onSetSearchKey} />
             {#if setQuery}<button type="button" class="clrbtn" aria-label="Clear set filter" onclick={() => (setQuery = '')}>✕</button>{/if}
           </div>
           <div class="setlist">
@@ -300,7 +307,7 @@
               <span class="nm">{it.name}</span>
               {#if bd}<small class="yr">{bd}</small>{:else if !setFilter}<small class="setname">{setNames.get(it.key)}</small>{/if}
             </button>
-            <button type="button" class="info" aria-label={`Details and source of ${it.name}`} title="Source and provenance" onclick={() => (infoKey = it.key)}><span>i</span></button>
+            <button type="button" class="info" aria-label={`Details and source of ${it.name}`} title="Source, provenance & repair" onclick={() => (infoKey = it.key)}><span>i</span></button>
           </div>
         {/each}
       </div>
@@ -309,7 +316,7 @@
 </div>
 
 <style>
-  .sb { --paper: #fbf7ec; --on-accent: #17120b; height: 100%; min-height: 0; display: flex; flex-direction: column; color: var(--text); background: var(--panel); }
+  .sb { --paper: #fbf7ec; height: 100%; min-height: 0; display: flex; flex-direction: column; color: var(--text); background: var(--panel); }
   .sb :global(input) { color: var(--text); }
   .ibtn { min-width: 44px; min-height: 44px; padding: 0; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 1.05rem; cursor: pointer; flex: none; }
   .infopanel { --paper: #fbf7ec; }
@@ -366,7 +373,7 @@
   .sym .nm { font-size: 0.7rem; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
   .sym .yr { position: absolute; left: 3px; top: 3px; font-size: 0.56rem; background: rgba(251, 247, 236, 0.9); color: #5e5140; padding: 0 3px; border-radius: 4px; line-height: 1.25; pointer-events: none; }
   .sym .setname { position: absolute; left: 3px; top: 3px; max-width: calc(100% - 24px); font-size: 0.55rem; background: rgba(251, 247, 236, 0.9); color: #7a6a52; padding: 0 3px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; pointer-events: none; }
-  /* Compact corner provenance trigger */
+  /* Compact corner provenance/repair trigger */
   .info { position: absolute; top: 0; right: 0; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; touch-action: manipulation; opacity: 0.65; }
   .cell:hover .info, .info:focus-visible { opacity: 1; }
   .info span { width: 16px; height: 16px; border-radius: 50%; background: rgba(94, 81, 64, 0.22); color: #5e5140; font: italic 700 0.7rem/16px Georgia, serif; text-align: center; }

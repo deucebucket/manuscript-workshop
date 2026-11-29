@@ -238,7 +238,7 @@
   }
   .sp-badge.ok { background: rgba(74, 175, 98, 0.2); color: #8ee5a4; }
   .sp-badge.bad { background: rgba(216, 86, 62, 0.22); color: #ffb2a3; }
-  .sp-badge.accent { background: var(--accent); color: #17120b; }
+  .sp-badge.accent { background: var(--accent); color: var(--on-accent); }
   .sp-foot {
     flex: none; display: flex; justify-content: space-between; gap: 8px;
     padding: 4px 8px; border-top: 1px solid var(--line); background: var(--panel-2);

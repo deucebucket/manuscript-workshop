@@ -23,8 +23,8 @@ impl Env {
             &config,
             format!(
                 "library_dir = \"library\"\ndata_dir = \"var\"\nweb_dist = \"dist\"\n\
-                 browser_bind = \"{browser}\"\nagent_bind = \"{agent}\"\nagent_api = true\n\
-                 local_mode = false\nproxy_login_header = \"X-Test-Login\"\n\
+                 browser_bind = \"{browser}\"\nagent_bind = \"{agent}\"\n\
+                 local_mode = false\nproxy_login_header = \"X-Workshop-Login\"\nagent_api = true\n\
                  [allow_logins]\n\"reader@example.com\" = \"reader\"\n"
             ),
         )
@@ -124,10 +124,8 @@ fn tiles_for_an_unknown_slug_fails() {
 
 #[test]
 fn missing_config_names_the_example() {
-    let dir = tempfile::tempdir().unwrap();
     let o = Command::new(env!("CARGO_BIN_EXE_ws"))
-        .args(["tiles", "--slug", "x", "--config"])
-        .arg(dir.path().join("missing").join("workshop.toml"))
+        .args(["tiles", "--slug", "x", "--config", "/nonexistent/workshop.toml"])
         .output()
         .unwrap();
     assert!(!o.status.success());
@@ -264,8 +262,7 @@ fn ws_rclone(env: &Env, rc: &Path, args: &[&str]) -> Output {
 fn backup_includes_the_library_with_no_backup_table_and_restores_to_a_fresh_dir() {
     let env = Env::new();
     let rc = rclone_env(&env);
-    // The default backup root is the config's directory (the temp root), so the library and the
-    // data dir keep their paths under it on the remote.
+    // Config dir is the temp root, so the default backup root (../..) is above it: the library is outside it.
     let lib = env.root().join("library/manuscripts/m");
     std::fs::create_dir_all(&lib).unwrap();
     std::fs::write(lib.join("page.txt"), "page").unwrap();
@@ -276,7 +273,7 @@ fn backup_includes_the_library_with_no_backup_table_and_restores_to_a_fresh_dir(
     let o = ws_rclone(&env, &rc, &["restore", "--from", &remote, "--to", to.to_str().unwrap()]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     assert_eq!(std::fs::read_to_string(to.join("library/manuscripts/m/page.txt")).unwrap(), "page");
-    assert_eq!(count_files(&to.join("var").join("snapshots")), 1, "the database snapshot");
+    assert_eq!(count_files(&to.join("snapshots")), 1, "the database snapshot");
     // Without a remote anywhere, the command says so instead of guessing.
     let o = ws_rclone(&env, &rc, &["backup"]);
     assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("no remote"));
@@ -347,7 +344,7 @@ fn import_text_dry_run_writes_nothing_and_second_run_is_unchanged() {
 
     let dry = env.ws(&["import-text", "sample", f, "--dry-run"]);
     assert!(dry.status.success(), "{}", String::from_utf8_lossy(&dry.stderr));
-    assert!(out(&dry).contains("format csv: 2 page(s), 3 line(s); aligned by Label: 2 matched"), "{}", out(&dry));
+    assert!(out(&dry).contains("format csv: 2 page(s), 3 line(s); aligned by page label: 2 matched"), "{}", out(&dry));
     assert!(!out(&dry).contains("written"));
 
     let first = env.ws(&["import-text", "sample", f, "--layer", "notes"]);
@@ -361,28 +358,56 @@ fn import_text_dry_run_writes_nothing_and_second_run_is_unchanged() {
 }
 
 #[test]
-fn serve_in_local_mode_answers_a_loopback_browser_without_a_login() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
-    let browser = free_addr();
-    let config = root.join("workshop.toml");
-    std::fs::write(&config, format!("data_dir = \"var\"\nweb_dist = \"dist\"\nbrowser_bind = \"{browser}\"\n")).unwrap();
-    let child = Command::new(env!("CARGO_BIN_EXE_ws"))
-        .args(["serve", "--config"])
-        .arg(&config)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    let _server = Server(child);
-    let deadline = Instant::now() + Duration::from_secs(20);
-    let line = loop {
-        if let Some(l) = status_line(browser) {
-            break l;
-        }
-        assert!(Instant::now() < deadline, "{browser} never answered");
-        std::thread::sleep(Duration::from_millis(100));
-    };
-    assert_eq!(line, "HTTP/1.1 200 OK");
-    // The agent API is off by default: nothing listens on its default port for this server.
+fn import_text_aligns_by_order_or_map_and_refuses_binary() {
+    let env = Env::new();
+    let dir = folder_with_pages(&env); // pages p1, p2
+    assert!(import(&env, &dir).status.success());
+    // Plain text without markers and a different page count: no label matches.
+    let file = env.root().join("plain.txt");
+    std::fs::write(&file, "alpha\nbeta\n\x0cgamma\n\x0cdelta\n").unwrap();
+    let f = file.to_str().unwrap();
+    let none = env.ws(&["import-text", "sample", f]);
+    assert!(!none.status.success());
+    let all = format!("{}{}", out(&none), String::from_utf8_lossy(&none.stderr));
+    assert!(all.contains("--align order --start"), "the way out is named: {all}");
+
+    let ord = env.ws(&["import-text", "sample", f, "--align", "order", "--start", "p2", "--dry-run"]);
+    assert!(ord.status.success(), "{}", String::from_utf8_lossy(&ord.stderr));
+    assert!(out(&ord).contains("aligned by order, starting at p2: 1 matched"), "{}", out(&ord));
+    assert!(out(&ord).contains("only 1 manuscript page"), "{}", out(&ord));
+
+    let map = env.root().join("map.csv");
+    std::fs::write(&map, "parsed,page\n#1,p2\n#3,p1\n").unwrap();
+    let done = env.ws(&["import-text", "sample", f, "--map", map.to_str().unwrap(), "--layer", "mapped"]);
+    assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+    assert!(out(&done).contains("by the given map (2 pair(s))") && out(&done).contains("2 page(s) written"), "{}", out(&done));
+
+    let bin = env.root().join("pic.txt");
+    std::fs::write(&bin, b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR").unwrap();
+    let refused = env.ws(&["import-text", "sample", bin.to_str().unwrap()]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("not a text file"), "{}", String::from_utf8_lossy(&refused.stderr));
+}
+
+#[test]
+fn import_accepts_one_image_file_and_lists_no_interrupted_imports() {
+    let env = Env::new();
+    let dir = folder_with_pages(&env);
+    let one = dir.join("p1.png");
+    let r = env.ws(&["import", one.to_str().unwrap(), "--title", "One leaf", "--progress"]);
+    assert!(r.status.success(), "{}{}", out(&r), String::from_utf8_lossy(&r.stderr));
+    assert!(out(&r).contains("one-leaf: Done, 1 page(s)"), "{}", out(&r));
+    // The old spelling of --progress still works.
+    let again = env.ws(&["import", one.to_str().unwrap(), "--slug", "second", "--allow-duplicate", "--wait"]);
+    assert!(again.status.success(), "{}", String::from_utf8_lossy(&again.stderr));
+    // Without --allow-duplicate the refusal names the flag, not an API field.
+    let dup = env.ws(&["import", one.to_str().unwrap()]);
+    assert!(!dup.status.success());
+    let err = String::from_utf8_lossy(&dup.stderr).into_owned();
+    assert!(err.contains("--allow-duplicate") && !err.contains("allow_duplicate"), "{err}");
+    let list = env.ws(&["import", "--resume"]);
+    assert!(list.status.success());
+    assert!(out(&list).contains("no interrupted imports"), "{}", out(&list));
+    let help = out(&env.ws(&["import", "--help"]));
+    assert!(help.contains("Short name for the manuscript's folder") && help.contains("--pick") && help.contains("--resume"), "{help}");
 }

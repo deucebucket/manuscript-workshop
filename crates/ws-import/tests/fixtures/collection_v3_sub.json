@@ -1,0 +1,9 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "{BASE}/collection/v3-sub",
+  "type": "Collection",
+  "label": {"en": ["Nested"]},
+  "items": [
+    {"id": "{BASE}/v3/manifest-nested", "type": "Manifest", "label": {"en": ["Nested manuscript"]}}
+  ]
+}

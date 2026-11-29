@@ -12,12 +12,14 @@ use ws_api::{AppState, Config};
 use ws_core::{Event, ImageVersion, Manuscript, Page, Source};
 use ws_store::Store;
 
-pub const LOGIN_HEADER: &str = "X-Test-Login";
+pub mod import;
+
+pub const LOGIN_HEADER: &str = "X-Workshop-Login";
 pub const LOGIN: &str = "reader@example.com";
 /// A name the machine could have behind an authenticating proxy.
-pub const PROXY_HOST: &str = "workshop.example.net";
+pub const PROXY_HOST: &str = "workshop.example.org";
 pub const BROWSER_HOSTS: [&str; 4] =
-    ["127.0.0.1:8460", "localhost:8460", "workshop.example.net:8460", "workshop.example.net"];
+    ["127.0.0.1:8460", "localhost:8460", "workshop.example.org:8460", "workshop.example.org"];
 /// Sent by [`send`] unless the caller gives a `Host`; fine on both listeners.
 pub const DEFAULT_HOST: &str = "127.0.0.1:8460";
 pub const MS: &str = "sample-codex";
@@ -91,18 +93,22 @@ impl Fixture {
             browser_bind: "127.0.0.1:8460".parse().unwrap(),
             agent_bind: "127.0.0.1:8461".parse().unwrap(),
             browser_hosts: BROWSER_HOSTS.iter().map(|h| h.to_string()).collect(),
+            allow_logins: [(LOGIN.to_string(), "alice".to_string())].into(),
             local_mode: false,
             local_user: "me".into(),
             proxy_login_header: Some(LOGIN_HEADER.to_string()),
-            allow_logins: [(LOGIN.to_string(), "reader".to_string())].into(),
             agent_api: true,
+            views: Default::default(),
             backup: Default::default(),
             assistant: None,
             layers: None,
             kb: None,
+            discover: ws_discover::DiscoverConfig { enabled: vec![], ..Default::default() },
+            import: Default::default(),
             counts: ws_api::CountsConfig { fields: vec!["figures".into(), "initials".into(), "ornaments".into()], ..Default::default() },
         };
-        let (bus, bus_rx) = broadcast::channel(16);
+        // Large enough that an import's progress events never push the ones a test waits for out.
+        let (bus, bus_rx) = broadcast::channel(1024);
         Fixture { dir, state: AppState::new(store, cfg, bus), token, bus_rx }
     }
 
@@ -159,7 +165,7 @@ pub async fn send_request(router: Router, req: Request<Body>) -> Reply {
     let status = res.status();
     let content_type =
         res.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
-    let body = axum::body::to_bytes(res.into_body(), 1 << 20).await.unwrap().to_vec();
+    let body = axum::body::to_bytes(res.into_body(), 16 << 20).await.unwrap().to_vec();
     Reply { status, content_type, body }
 }
 

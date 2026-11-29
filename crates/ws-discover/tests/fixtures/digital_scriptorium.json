@@ -1,0 +1,109 @@
+{
+ "head": {
+  "vars": [
+   "rec",
+   "title",
+   "inst",
+   "shelf",
+   "link",
+   "manifest",
+   "date",
+   "start",
+   "end"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "rec": {
+     "type": "uri",
+     "value": "https://catalog.digital-scriptorium.org/entity/Q3846"
+    },
+    "manifest": {
+     "type": "uri",
+     "value": "https://digitalrepository.library.upenn.edu/iiif/2/items/item-0001/manifest"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Herbal ... [etc."
+    },
+    "inst": {
+     "type": "literal",
+     "value": "University of Pennsylvania"
+    },
+    "shelf": {
+     "type": "literal",
+     "value": "LJS 46"
+    },
+    "link": {
+     "type": "uri",
+     "value": "https://find.library.upenn.edu/catalog/9948497683503681"
+    },
+    "date": {
+     "type": "literal",
+     "value": "1520, ca. 1600?"
+    }
+   },
+   {
+    "rec": {
+     "type": "uri",
+     "value": "https://catalog.digital-scriptorium.org/entity/Q3966"
+    },
+    "manifest": {
+     "type": "uri",
+     "value": "https://digitalrepository.library.upenn.edu/iiif/2/items/item-0002/manifest"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Herbal in the tradition of Dioscorides"
+    },
+    "inst": {
+     "type": "literal",
+     "value": "University of Pennsylvania"
+    },
+    "shelf": {
+     "type": "literal",
+     "value": "LJS 62"
+    },
+    "link": {
+     "type": "uri",
+     "value": "https://find.library.upenn.edu/catalog/9948546323503681"
+    },
+    "date": {
+     "type": "literal",
+     "value": "14--"
+    }
+   },
+   {
+    "rec": {
+     "type": "uri",
+     "value": "https://catalog.digital-scriptorium.org/entity/Q43869"
+    },
+    "manifest": {
+     "type": "uri",
+     "value": "https://cdm16003.contentdm.oclc.org/iiif/p15150coll7:49521/manifest.json"
+    },
+    "title": {
+     "type": "literal",
+     "value": "Herbal and medical tracts"
+    },
+    "inst": {
+     "type": "literal",
+     "value": "The Huntington Library, Art Museum, and Botanical Gardens"
+    },
+    "shelf": {
+     "type": "literal",
+     "value": "mssHM 26053"
+    },
+    "link": {
+     "type": "uri",
+     "value": "https://catalog.huntington.org/record=b1862187"
+    },
+    "date": {
+     "type": "literal",
+     "value": "between 1450 and 1499"
+    }
+   }
+  ]
+ }
+}

@@ -52,7 +52,7 @@ impl Addon for Hello {
             _ => "Open a page".into(),
         };
         let _ = host.call("log", serde_json::json!({"msg": "hello"}));
-        Reply { panel: Some(UiNode::Label { text }), log: vec![] }
+        Reply { panel: Some(UiNode::Label { text }), ..Reply::default() }
     }
 }
 

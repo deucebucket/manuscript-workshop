@@ -5,8 +5,13 @@
   import { svgUrl } from '../lib/lab';
   import { api, type Annotation, type LineBox, type Page, type PageDetail, type Palette, type Region, type TextLayer, tilesBase } from '../lib/api';
   import { parseLayers, type FilterLayer } from '../lib/layers';
-  import { assistantCrop } from '../lib/assistantcrop.svelte';
+  import { assistantState } from '../lib/assistantcrop.svelte';
+  import { extras, extraView } from '../lib/extras';
+  import { viewEnabled } from '../lib/features';
   import { autogrow } from '../lib/autogrow';
+  import { vt } from '../lib/viewtools.svelte';
+  import { feat } from '../lib/featurestore.svelte';
+  import { allowedLayers, chatLabel } from '../lib/features';
   import { fieldRows, templateFor } from '../lib/palette';
   import { fromNormalized, toNormalized, type Pt } from '../lib/coords';
   import { classifyPress, DRIFT_PX, LONG_PRESS_MS, type PressPoint } from '../lib/gestures';
@@ -24,7 +29,7 @@
 
   let { detail, annotations, selectedId, focus, onSelect, onLongPress,
         textLayer = null, overlay = false, opacity = 0.75, highlight = null, onLine = () => {}, fontFamily = null, fontCov = null, fontBorrowed = new Set<number>(),
-        contrast = $bindable(1), mirror = $bindable(false), placing = false, onPlace = () => {}, popup = null, canEdit = false,
+        placing = false, onPlace = () => {}, popup = null, canEdit = false,
         onPopupClose = () => {}, onOpenThread = () => {}, onEdit = async () => {}, onDelete = async () => {},
         onCopy = () => {}, quietPlacing = false, palette = null, onPreset = () => {}, onDropTag = () => {},
         cropping = false, onCropDone = () => {},
@@ -32,12 +37,12 @@
         selectedItemKey = null, onSelectItem = () => {}, onSaveItem = async () => {}, onUpdateItem = async () => {},
         onCreateLink = async () => {}, onDeleteLink = async () => {}, onGoPage = () => {}, onCompare = () => {},
         overlays = [], overlayPrefs = {}, onOverlayInfo = () => {}, onMarkWrong = async () => {},
-        onOpenChat = () => {} }: {
+        cropHint = null, onOpenChat = () => {} }: {
     detail: PageDetail; annotations: Annotation[]; selectedId: number | null;
     focus: { region: Region | null; nonce: number } | null;
     onSelect: (id: number) => void; onLongPress: (pt: Pt) => void;
     textLayer?: TextLayer | null; overlay?: boolean; opacity?: number; highlight?: string | null;
-    onLine?: (n: string) => void; fontFamily?: string | null; fontCov?: Set<number> | null; fontBorrowed?: Set<number>; contrast?: number; mirror?: boolean;
+    onLine?: (n: string) => void; fontFamily?: string | null; fontCov?: Set<number> | null; fontBorrowed?: Set<number>;
     placing?: boolean; onPlace?: (pt: Pt) => void;
     popup?: Annotation | null; canEdit?: boolean; onPopupClose?: () => void; onOpenThread?: (id: number) => void;
     onEdit?: (id: number, body: string) => Promise<void>; onDelete?: (id: number) => Promise<void>;
@@ -46,6 +51,8 @@
     onDropTag?: (tag: string, template: string | null, pt: Pt) => void;
     overlays?: OverlayMeta[]; overlayPrefs?: Record<string, OverlayPref>; onOverlayInfo?: (layer: string, info: OverlayInfo) => void;
     onMarkWrong?: (a: Correction) => Promise<void>;
+    /** Hint shown while dragging the page crop that opens in a view (`cropping`). */
+    cropHint?: string | null;
     cropping?: boolean; onCropDone?: (box: { x: number; y: number; w: number; h: number } | null) => void;
     itemCropping?: boolean; pageItems?: SavedItemRec[]; allItems?: SavedItemRec[]; allLinks?: ItemLinkRec[]; pages?: Page[];
     selectedItemKey?: string | null; onSelectItem?: (key: string | null) => void;
@@ -223,7 +230,7 @@
     };
   });
 
-  $effect(() => { viewer?.viewport.setFlip(mirror); });
+  $effect(() => { viewer?.viewport.setFlip(vt.mirror); });
 
   // The popup bubble rides on the marker: an OSD overlay above the point (or the top of a box).
   $effect(() => {
@@ -285,7 +292,6 @@
   // Crop mode: drag a box on the page (the image does not pan meanwhile).
   let cropStart = $state<{ x: number; y: number } | null>(null);
   let cropNow = $state<{ x: number; y: number } | null>(null);
-  let aiCropping = $state(false);
 
   // Reading connections: pending cropped item draft + on-page item connection popup
   let itemDraft = $state<{
@@ -340,7 +346,7 @@
     if (!g) return null;
     g.fillStyle = '#14100c';
     g.fillRect(0, 0, out.width, out.height);
-    const srcY = flipV ? (r.height - sy0 - sh) * dpr : sy0 * dpr;
+    const srcY = vt.flipV ? (r.height - sy0 - sh) * dpr : sy0 * dpr;
     g.drawImage(srcCanvas, sx0 * dpr, srcY, sw * dpr, sh * dpr, 0, 0, out.width, out.height);
     try { return out.toDataURL('image/jpeg', 0.86); } catch { return null; }
   }
@@ -366,7 +372,7 @@
   async function submitItemDraft() {
     if (!itemDraft) return;
     const d = itemDraft;
-    // Include any typed-but-unsubmitted tag in customTag automatically so the user does not have to press Enter twice
+    // Include any typed-but-unsubmitted tag in customTag automatically so the reader does not have to press Enter twice
     const tags = [...d.tags];
     if (d.customTag.trim() && !tags.some((x) => x.toLowerCase() === d.customTag.trim().toLowerCase())) {
       tags.push(d.customTag.trim());
@@ -445,46 +451,43 @@
     }
   });
 
-  // ---- Professional Viewer HUD: 360° rotation, flipV, invert, persistent book-wide filter, loupe magnifying glass, and vms-spatial cone
-  const loadPref = (k: string, def: string) => { try { return localStorage.getItem(k) ?? def; } catch { return def; } };
-  const savePref = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* no storage */ } };
-  let rotation = $state(Number(loadPref('ws-view-rot', '0')) || 0);
-  let flipV = $state(loadPref('ws-view-flipv', '0') === '1');
-  let invert = $state(loadPref('ws-view-invert', '0') === '1');
-  let browseFilter = $state(loadPref('ws-browse-filter', 'normal'));
-  let showAngleSlider = $state(false);
+  // The image tools (rotation, flips, live filter, loupe, crop modes) live in the shared view-tools
+  // state; the docked viewer toolbar changes them.
   let serverLayers = $state<FilterLayer[]>([]);
   let activeTileSource = $state('');
-
-  // Mouse magnifying glass (Loupe)
-  let loupeOn = $state(false);
-  let loupeZoom = $state<2 | 3 | 4 | 6>(3);
-  let loupeLensFilter = $state<'match' | 'ink-boost' | 'invert'>('match');
   let loupeCanvas: HTMLCanvasElement | undefined = $state();
-  let loupePos = $state<{ x: number; y: number; nx: number; ny: number } | null>(null);
-
-  // vms-spatial 45° upstream viewing cone inspector (3 word-widths left, 8 lines up at 45°)
-  let spatialConeOn = $state(false);
+  let loupePos = $state<{ x: number; y: number; nx: number; ny: number; glyph: string | null } | null>(null);
+  // Context cone: the words above and to the left of the pointer (needs positioned text lines).
   let spatialTarget = $state<{ x: number; y: number; nx: number; ny: number; line: string; wordsInCone: string[] } | null>(null);
-
-  $effect(() => { savePref('ws-view-rot', String(rotation)); viewer?.viewport?.setRotation?.(rotation); });
-  $effect(() => { savePref('ws-view-flipv', flipV ? '1' : '0'); });
-  $effect(() => { savePref('ws-view-invert', invert ? '1' : '0'); });
-  $effect(() => { savePref('ws-browse-filter', browseFilter); });
+  $effect(() => { viewer?.viewport?.setRotation?.(vt.rotation); });
+  // The filter layers the server renders for this page, for the viewer toolbar's filter menu.
+  $effect(() => { vt.serverLayers = serverLayers.map((l) => ({ id: l.id, label: l.label })); });
+  // Zoom, fit and "send the view" come from the toolbar and the command palette.
+  let lastRequest = 0;
+  $effect(() => {
+    const r = vt.request;
+    if (!r || r.nonce === lastRequest || !viewer) return;
+    lastRequest = r.nonce;
+    if (r.name === 'zoom-in') zoomBy(1.6);
+    else if (r.name === 'zoom-out') zoomBy(1 / 1.6);
+    else if (r.name === 'fit') home();
+    else if (r.name === 'send-view') captureOrientedCropToAi({ x: 0, y: 0, w: 1, h: 1 });
+  });
 
   // Load server-side filter tile layers for the current page so book-wide filter browsing can use pre-rendered layers too.
   $effect(() => {
     const mm = detail.manuscript, pp = detail.page;
+    if (!feat.f.views.filters) { serverLayers = []; return; }
     api.pageLayers(mm, pp, false).then((raw) => {
       const parsed = parseLayers(raw, mm, pp);
-      serverLayers = parsed.layers;
+      serverLayers = allowedLayers(feat.f, parsed.layers);
     }).catch(() => { serverLayers = []; });
   });
 
-  // Switch OpenSeadragon tileSource when browseFilter selects a server layer (e.g. server:erasure, server:clahe2.5, server:inkonly)
+  // Switch OpenSeadragon tileSource when the browse filter selects a server layer (e.g. server:erasure, server:clahe2.5, server:inkonly)
   $effect(() => {
     const v = viewer;
-    const bf = browseFilter;
+    const bf = vt.browseFilter;
     const layers = serverLayers;
     if (!v || !ready) return;
     let targetTiles = `${tilesBase(detail)}/info.json`;
@@ -496,7 +499,7 @@
       } else {
         // Trigger background render on demand
         api.pageLayers(detail.manuscript, detail.page, true).then((raw) => {
-          serverLayers = parseLayers(raw, detail.manuscript, detail.page).layers;
+          serverLayers = allowedLayers(feat.f, parseLayers(raw, detail.manuscript, detail.page).layers);
         }).catch(() => {});
       }
     }
@@ -505,7 +508,7 @@
       activeTileSource = targetTiles;
       v.open(targetTiles);
       v.addOnceHandler('open', () => {
-        try { v.viewport.fitBounds(bounds, true); v.viewport.setRotation(rotation); v.viewport.setFlip(mirror); } catch { /* ok */ }
+        try { v.viewport.fitBounds(bounds, true); v.viewport.setRotation(vt.rotation); v.viewport.setFlip(vt.mirror); } catch { /* ok */ }
       });
     } else if (!activeTileSource) {
       activeTileSource = targetTiles;
@@ -514,35 +517,30 @@
 
   const computedCssFilter = $derived.by(() => {
     const parts: string[] = [];
-    let c = contrast;
-    let inv = invert;
-    if (browseFilter === 'invert') inv = !inv;
-    else if (browseFilter === 'ink-boost') { c = Math.max(1.85, c * 1.75); parts.push('brightness(0.93)', 'saturate(1.35)'); }
-    else if (browseFilter === 'high-contrast') { c = Math.max(2.4, c * 2.2); parts.push('grayscale(1)'); }
-    else if (browseFilter === 'relief') { c = Math.max(1.85, c * 1.6); parts.push('sepia(0.35)', 'saturate(0.6)', 'brightness(1.04)'); }
-    else if (browseFilter === 'uv-blue') { c = Math.max(1.65, c * 1.5); parts.push('hue-rotate(195deg)', 'saturate(2.2)'); }
-    else if (browseFilter === 'red-free') { c = Math.max(1.55, c * 1.4); parts.push('hue-rotate(95deg)', 'saturate(1.8)'); }
-    else if (browseFilter === 'binarize') { c = Math.max(4.2, c * 3.5); parts.push('grayscale(1)', 'brightness(1.12)'); }
+    let c = vt.contrast;
+    let inv = vt.invert;
+    if (vt.browseFilter === 'invert') inv = !inv;
+    else if (vt.browseFilter === 'ink-boost') { c = Math.max(1.85, c * 1.75); parts.push('brightness(0.93)', 'saturate(1.35)'); }
+    else if (vt.browseFilter === 'high-contrast') { c = Math.max(2.4, c * 2.2); parts.push('grayscale(1)'); }
+    else if (vt.browseFilter === 'relief') { c = Math.max(1.85, c * 1.6); parts.push('sepia(0.35)', 'saturate(0.6)', 'brightness(1.04)'); }
+    else if (vt.browseFilter === 'uv-blue') { c = Math.max(1.65, c * 1.5); parts.push('hue-rotate(195deg)', 'saturate(2.2)'); }
+    else if (vt.browseFilter === 'red-free') { c = Math.max(1.55, c * 1.4); parts.push('hue-rotate(95deg)', 'saturate(1.8)'); }
+    else if (vt.browseFilter === 'binarize') { c = Math.max(4.2, c * 3.5); parts.push('grayscale(1)', 'brightness(1.12)'); }
     if (c !== 1) parts.unshift(`contrast(${c.toFixed(2)})`);
     if (inv) parts.push('invert(1)');
     return parts.length ? parts.join(' ') : null;
   });
 
-  function setRot(deg: number) {
-    rotation = ((deg % 360) + 540) % 360 - 180;
-  }
-  function resetTransforms() {
-    rotation = 0; flipV = false; invert = false; mirror = false; contrast = 1; browseFilter = 'normal';
-  }
 
   function updateLoupeAndSpatial(e: PointerEvent | MouseEvent) {
-    if ((!loupeOn && !spatialConeOn) || !host || !viewer || !ready) return;
+    if ((!vt.loupeOn && !vt.coneOn) || !host || !viewer || !ready) return;
     const r = host.getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
     if (x < 0 || y < 0 || x > r.width || y > r.height) { loupePos = null; return; }
     const norm = pointerToNormalized(e.clientX, e.clientY);
-    if (loupeOn) {
-      loupePos = { x, y, nx: norm.x, ny: norm.y };
+    const nearGlyph: string | null = extras.glyphsIn?.({ x: norm.x, y: norm.y, w: 0, h: 0 })[0] ?? null;
+    if (vt.loupeOn) {
+      loupePos = { x, y, nx: norm.x, ny: norm.y, glyph: nearGlyph };
       queueMicrotask(() => {
         if (!loupeCanvas || !host) return;
         const srcCanvas = host.querySelector<HTMLCanvasElement>('.openseadragon-canvas canvas');
@@ -550,21 +548,21 @@
         const g = loupeCanvas.getContext('2d');
         if (!g) return;
         const dpr = srcCanvas.width / Math.max(1, r.width);
-        const sx = (flipV ? x : x) * dpr;
-        const sy = (flipV ? r.height - y : y) * dpr;
-        const span = (loupeCanvas.width / loupeZoom) * dpr;
+        const sx = (vt.flipV ? x : x) * dpr;
+        const sy = (vt.flipV ? r.height - y : y) * dpr;
+        const span = (loupeCanvas.width / vt.loupeZoom) * dpr;
         g.save();
         g.clearRect(0, 0, loupeCanvas.width, loupeCanvas.height);
         g.fillStyle = '#14100c';
         g.fillRect(0, 0, loupeCanvas.width, loupeCanvas.height);
         const lFilter =
-          loupeLensFilter === 'invert'
+          vt.loupeLens === 'invert'
             ? `${computedCssFilter ?? ''} invert(1) contrast(1.4)`.trim()
-            : loupeLensFilter === 'ink-boost'
+            : vt.loupeLens === 'ink-boost'
               ? 'contrast(2.3) brightness(0.92) saturate(1.4)'
               : (computedCssFilter ?? 'none');
         g.filter = lFilter;
-        if (flipV) {
+        if (vt.flipV) {
           g.translate(0, loupeCanvas.height);
           g.scale(1, -1);
         }
@@ -590,8 +588,8 @@
         g.stroke();
       });
     }
-    if (spatialConeOn && textLayer?.lines?.length) {
-      // Find words in vms-spatial 45° upstream viewing cone (3 word widths left ~0.18, 8 lines up ~0.22 at 45°)
+    if (vt.coneOn && textLayer?.lines?.length) {
+      // Words in the 45° context cone above the pointer (3 word widths left ~0.18, 8 lines up ~0.22 at 45°)
       let curLine = '';
       const wordsInCone: string[] = [];
       for (const l of textLayer.lines) {
@@ -617,7 +615,7 @@
     }
   }
 
-  /** Capture an oriented, mirrored, flipped, inverted, filtered PNG crop and send it straight to the assistant chat. */
+  /** Capture an oriented, mirrored, flipped, inverted, filtered PNG crop and send it to the assistant chat. */
   function captureOrientedCropToAi(
     normBox: { x: number; y: number; w: number; h: number },
     screenRect?: { left: number; top: number; width: number; height: number },
@@ -641,16 +639,17 @@
         g.fillStyle = '#14100c';
         g.fillRect(0, 0, out.width, out.height);
         if (computedCssFilter) g.filter = computedCssFilter;
-        if (flipV) {
+        if (vt.flipV) {
           g.translate(0, out.height);
           g.scale(1, -1);
         }
-        const srcY = flipV ? (r.height - sy0 - sh) * dpr : sy0 * dpr;
+        const srcY = vt.flipV ? (r.height - sy0 - sh) * dpr : sy0 * dpr;
         g.drawImage(srcCanvas, sx0 * dpr, srcY, sw * dpr, sh * dpr, 0, 0, out.width, out.height);
         dataUrl = out.toDataURL('image/png');
       }
     }
     const x1 = normBox.x + normBox.w, y1 = normBox.y + normBox.h;
+    const glyphs: string[] = extras.glyphsIn?.(normBox) ?? [];
     const lines: string[] = [];
     if (textLayer?.lines?.length) {
       for (const l of textLayer.lines) {
@@ -660,30 +659,29 @@
         if (ox > 0 && oy > 0) lines.push(`${l.n}: ${l.text}`);
       }
     }
-    assistantCrop.crop = {
+    assistantState.aiCrop = {
       m: detail.manuscript,
       page: detail.page,
       dataUrl,
       box: normBox,
-      rotation,
-      mirror,
-      flipV,
-      invert,
-      filter: browseFilter,
-      contrast,
+      rotation: vt.rotation,
+      mirror: vt.mirror,
+      flipV: vt.flipV,
+      invert: vt.invert,
+      filter: vt.browseFilter,
+      contrast: vt.contrast,
+      glyphs: [...new Set(glyphs)].slice(0, 32),
       lines: lines.slice(0, 12),
     };
     onOpenChat();
   }
 
   // The symbol library while reading, and symbols placed on this page (PageSymbols).
-  let symDockOpen = $state((() => { try { return localStorage.getItem('ws-symdock-open') === '1'; } catch { return false; } })());
-  let symPlaced = $state(0);
   let symInset = $state({ left: 0, right: 0 });
-  // room taken by a docked symbol library
   let pageSyms: PageSymbols | undefined = $state();
 
-  // Symbol Lab overlay on any manuscript page: drag, resize, rotate, and draw over the folio.
+  const labView = $derived(viewEnabled(feat.f, 'lab') ? extraView('lab') ?? null : null);
+  // A symbol overlaid on any manuscript page: drag, resize, rotate, and draw over the page.
   let symOvl = $state<{
     svg: string; name: string; x: number; y: number; size: number; rotation: number;
     opacity: number; flipX: boolean; drawMode: boolean; strokes: [number, number][][];
@@ -743,15 +741,15 @@
   function cropDown(e: PointerEvent) { (e.currentTarget as Element).setPointerCapture(e.pointerId); cropStart = { x: e.clientX, y: e.clientY }; cropNow = cropStart; }
   function cropMove(e: PointerEvent) { if (cropStart) cropNow = { x: e.clientX, y: e.clientY }; }
   function cropUp() {
-    if (!cropStart || !cropNow || !viewer) { cropStart = null; aiCropping = false; itemCropping = false; return; }
+    if (!cropStart || !cropNow || !viewer) { cropStart = null; vt.aiCropping = false; itemCropping = false; return; }
     const rect = cropRect;
     const a = pointerToNormalized(cropStart.x, cropStart.y), b = pointerToNormalized(cropNow.x, cropNow.y);
     cropStart = null; cropNow = null;
     const clamp = (v: number) => Math.min(1, Math.max(0, v));
     const x0 = clamp(Math.min(a.x, b.x)), y0 = clamp(Math.min(a.y, b.y)), x1 = clamp(Math.max(a.x, b.x)), y1 = clamp(Math.max(a.y, b.y));
     const box = x1 - x0 > 0.003 && y1 - y0 > 0.003 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
-    if (aiCropping) {
-      aiCropping = false;
+    if (vt.aiCropping) {
+      vt.aiCropping = false;
       if (box) captureOrientedCropToAi(box, rect ?? undefined);
       return;
     }
@@ -819,31 +817,34 @@
        e.preventDefault();
        onDropTag(text.tag.trim(), text.template, pointerToNormalized(e.clientX, e.clientY));
      }}>
-  <div class="osd" style:left={symInset.left ? `${symInset.left}px` : null} style:right={symInset.right ? `${symInset.right}px` : null} style:filter={computedCssFilter} style:transform={flipV ? 'scaleY(-1)' : null} bind:this={host} role="application" aria-label="Page image. Pinch or scroll to zoom, drag to pan. Press and hold to add a note."></div>
+  <div class="osd" style:left={symInset.left ? `${symInset.left}px` : null} style:right={symInset.right ? `${symInset.right}px` : null} style:filter={computedCssFilter} style:transform={vt.flipV ? 'scaleY(-1)' : null} bind:this={host} role="application" aria-label="Page image. Pinch or scroll to zoom, drag to pan. Press and hold to add a note."></div>
   {#if viewer}
     <NoteMarkers {viewer} imageW={imgW} imageH={imgH} {annotations} {selectedId} {onSelect} />
     <ItemMarkers {viewer} imageW={imgW} imageH={imgH} items={pageItems} links={allLinks} {selectedItemKey} onSelectItem={(k) => onSelectItem(selectedItemKey === k ? null : k)} />
     <OverlayLayers {viewer} imageW={imgW} imageH={imgH} m={detail.manuscript} p={detail.page} metas={overlays} prefs={overlayPrefs}
-                   {mirror} {placing} onInfo={onOverlayInfo} {onMarkWrong} />
-    <PageSymbols bind:this={pageSyms} {viewer} m={detail.manuscript} page={detail.page} imageW={imgW} imageH={imgH} bind:open={symDockOpen} bind:count={symPlaced} bind:inset={symInset} />
+                   mirror={vt.mirror} {placing} onInfo={onOverlayInfo} {onMarkWrong} />
+    <PageSymbols bind:this={pageSyms} {viewer} m={detail.manuscript} page={detail.page} imageW={imgW} imageH={imgH} bind:open={vt.symbolsOpen} bind:count={vt.symbolsPlaced} bind:inset={symInset} />
+    {#each extras.pageTools as tool (tool.id)}
+      {#await tool.load() then { default: T }}<T {viewer} imageW={imgW} imageH={imgH} m={detail.manuscript} page={detail.page} {pages} inset={symInset} />{/await}
+    {/each}
   {/if}
-  {#if hint && viewer && !placing}<p class="hint" aria-hidden="true">Tap a marker to read. Press + then tap a spot to pin a note (or press and hold).</p>{/if}
-  {#if cropping || aiCropping || itemCropping}
+  {#if hint && viewer && !placing}<p class="hint" aria-hidden="true">{matchMedia('(pointer: coarse)').matches ? 'Tap a marker to read it. Press and hold to add a note.' : 'Click a marker to read it. Press N, then click, to add a note.'}</p>{/if}
+  {#if cropping || vt.aiCropping || itemCropping}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="cropper" data-test={itemCropping ? 'item-cropper' : aiCropping ? 'ai-cropper' : 'lab-cropper'} onpointerdown={cropDown} onpointermove={cropMove} onpointerup={cropUp} onpointercancel={() => { cropStart = null; aiCropping = false; itemCropping = false; }}>
-      <p class="hint placing">{itemCropping ? '📌 Drag a box around the motif/object to crop, tag & shelve it. Esc to cancel.' : aiCropping ? '🤖 Drag a box around what you want the assistant to inspect (with your rotation & filter). Esc to cancel.' : 'Drag a box around what you want in the Symbol Lab. Esc to cancel.'}</p>
+    <div class="cropper" data-test={itemCropping ? 'item-cropper' : vt.aiCropping ? 'ai-cropper' : 'page-cropper'} onpointerdown={cropDown} onpointermove={cropMove} onpointerup={cropUp} onpointercancel={() => { cropStart = null; vt.aiCropping = false; itemCropping = false; }}>
+      <p class="hint placing">{itemCropping ? 'Drag a box around the object to crop it, tag it and keep it on your shelf. Esc cancels.' : vt.aiCropping ? `Drag a box around what you want to ask ${chatLabel(feat.f)} about (as shown: rotation and filter included). Esc cancels.` : cropHint ?? 'Drag a box around the region. Esc cancels.'}</p>
       {#if cropRect}<div class="cropbox" style:left={`${cropRect.left}px`} style:top={`${cropRect.top}px`} style:width={`${cropRect.width}px`} style:height={`${cropRect.height}px`}></div>{/if}
     </div>
   {/if}
-  {#if loupeOn && loupePos}
+  {#if vt.loupeOn && loupePos}
     <div class="loupe-lens" data-test="viewer-loupe-lens"
          style:left={`${Math.max(115, Math.min((host?.clientWidth ?? 400) - 115, loupePos.x))}px`}
          style:top={`${Math.max(115, Math.min((host?.clientHeight ?? 400) - 115, loupePos.y))}px`}>
       <canvas bind:this={loupeCanvas} width="220" height="220"></canvas>
-      <span class="loupe-badge">{loupeZoom}× · {Math.round(loupePos.nx * 100)}%,{Math.round(loupePos.ny * 100)}%</span>
+      <span class="loupe-badge">{vt.loupeZoom}× · {Math.round(loupePos.nx * 100)}%,{Math.round(loupePos.ny * 100)}%{loupePos.glyph ? ` · ${loupePos.glyph}` : ''}</span>
     </div>
   {/if}
-  {#if spatialConeOn && spatialTarget}
+  {#if vt.coneOn && spatialTarget}
     <svg class="spatial-cone-svg" data-test="spatial-cone-overlay" aria-hidden="true">
       <polygon points={`${spatialTarget.x},${spatialTarget.y} ${Math.max(0, spatialTarget.x - 190)},${Math.max(0, spatialTarget.y - 190)} ${Math.min(host?.clientWidth ?? 1200, spatialTarget.x + 190)},${Math.max(0, spatialTarget.y - 190)}`}
                fill="rgba(70, 214, 200, 0.14)" stroke="#46d6c8" stroke-width="1.5" stroke-dasharray="5 3" />
@@ -851,11 +852,11 @@
             fill="rgba(232, 176, 75, 0.16)" stroke="#e8b04b" stroke-width="1.5" stroke-dasharray="4 3" rx="4" />
     </svg>
     <div class="spatial-card" data-test="spatial-cone-card">
-      <strong>📐 vms-spatial 45° Upstream Cone · {spatialTarget.line}</strong>
-      <small>{spatialTarget.wordsInCone.length ? `Words in view (3 left, 8 lines up): ${spatialTarget.wordsInCone.join(' · ')}` : 'Move over boxed transcription lines to inspect upstream spatial pool'}</small>
+      <strong>Context cone · {spatialTarget.line}</strong>
+      <small>{spatialTarget.wordsInCone.length ? `Words in view (3 left, 8 lines up): ${spatialTarget.wordsInCone.join(' · ')}` : 'Move over positioned text lines to list the words above and to the left'}</small>
     </div>
   {/if}
-  {#if placing && !quietPlacing}<p class="hint placing" role="status">Tap the spot on the page for your note. Esc or + again to cancel.</p>{/if}
+  {#if placing && !quietPlacing}<p class="hint placing" role="status">Tap the spot on the page for your note. Esc cancels.</p>{/if}
   {#if symOvl}
     {#if symOvl.strokes.length || symOvl.drawMode}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -893,73 +894,11 @@
       {/if}
       <input type="range" min="0.15" max="1" step="0.05" aria-label="Symbol opacity" value={symOvl.opacity}
              oninput={(e) => { if (symOvl) symOvl = { ...symOvl, opacity: Number(e.currentTarget.value) }; }} />
-      <a class="sym-back" href={`#/m/${encodeURIComponent(detail.manuscript)}/lab`}>Symbol Lab</a>
+      {#if extras.repair}<button type="button" title="Repair this symbol in place" data-test="page-symbol-repair" onclick={() => symOvl && extras.repair?.open({ m: detail.manuscript, label: symOvl.name, svg: symOvl.svg, page: detail.page })}>✏ Repair</button>{/if}
+      {#if labView}<a class="sym-back" href={`#/m/${encodeURIComponent(detail.manuscript)}/lab`}>{labView.label}</a>{/if}
       <button type="button" aria-label="Close symbol overlay" data-test="page-symbol-close" onclick={clearSymOverlay}>✕</button>
     </div>
   {/if}
-  <!-- Hovering Professional HUD Toolbar -->
-  <div class="viewer-hud" role="toolbar" aria-label="Viewer controls" data-test="viewer-hud"
-       style:left={symInset.left || symInset.right ? `calc(50% + ${(symInset.left - symInset.right) / 2}px)` : null}
-       style:max-width={symInset.left || symInset.right ? `calc(100% - ${140 + symInset.left + symInset.right}px)` : null}>
-    <button type="button" class="hud-btn" class:on={loupeOn} data-test="hud-loupe" title="Magnifying glass mouse cursor (Loupe)"
-            onclick={() => { loupeOn = !loupeOn; if (!loupeOn) loupePos = null; }}>🔍 Loupe</button>
-    {#if loupeOn}
-      <button type="button" class="hud-btn tiny" data-test="hud-loupe-zoom" title="Cycle magnifying glass zoom (2x..6x)"
-              onclick={() => (loupeZoom = loupeZoom === 2 ? 3 : loupeZoom === 3 ? 4 : loupeZoom === 4 ? 6 : 2)}>{loupeZoom}×</button>
-      <button type="button" class="hud-btn tiny" data-test="hud-loupe-filter" title="Lens filter mode"
-              onclick={() => (loupeLensFilter = loupeLensFilter === 'match' ? 'ink-boost' : loupeLensFilter === 'ink-boost' ? 'invert' : 'match')}>{loupeLensFilter === 'match' ? 'Lens: Match' : loupeLensFilter === 'ink-boost' ? 'Lens: Ink' : 'Lens: Inv'}</button>
-    {/if}
-    <span class="hud-sep"></span>
-    <button type="button" class="hud-btn" data-test="hud-rot-left" title="Rotate 90° counter-clockwise" onclick={() => setRot(rotation - 90)}>↺ −90°</button>
-    <button type="button" class="hud-btn" data-test="hud-rot-right" title="Rotate 90° clockwise" onclick={() => setRot(rotation + 90)}>↻ +90°</button>
-    <button type="button" class="hud-btn" class:on={Math.abs(rotation) === 180} data-test="hud-rot-180" title="Flip upside-down (180°)" onclick={() => setRot(Math.abs(rotation) === 180 ? 0 : 180)}>180°</button>
-    <button type="button" class="hud-btn tiny" class:on={showAngleSlider || (rotation !== 0 && rotation % 90 !== 0)} data-test="hud-angle-toggle" title="Free rotation angle slider"
-            onclick={() => (showAngleSlider = !showAngleSlider)}>{rotation}°</button>
-    {#if showAngleSlider}
-      <input class="hud-range" type="range" min="-180" max="180" step="1" aria-label="Rotation angle" bind:value={rotation} />
-    {/if}
-    <button type="button" class="hud-btn" class:on={mirror} data-test="hud-mirror" title="Mirror horizontal (flip left-right)" onclick={() => (mirror = !mirror)}>⇋ Mirror</button>
-    <button type="button" class="hud-btn" class:on={flipV} data-test="hud-flipv" title="Flip vertical (top-bottom)" onclick={() => (flipV = !flipV)}>⇅ Flip V</button>
-    <button type="button" class="hud-btn" class:on={invert || browseFilter === 'invert'} data-test="hud-invert" title="Invert image colours" onclick={() => (invert = !invert)}>◑ Invert</button>
-    <span class="hud-sep"></span>
-    <select class="hud-sel" aria-label="Browse book in filter" data-test="hud-filter-select" bind:value={browseFilter} title="Pick a filter to browse the entire book in">
-      <optgroup label="Instant Live Filters">
-        <option value="normal">◐ Filter: Original</option>
-        <option value="ink-boost">◐ Ink Boost</option>
-        <option value="high-contrast">◐ High Contrast B&amp;W</option>
-        <option value="invert">◐ Inverted</option>
-        <option value="relief">◐ Parchment Relief</option>
-        <option value="uv-blue">◐ UV / Blue Ink</option>
-        <option value="red-free">◐ Red-Free Ink</option>
-        <option value="binarize">◐ Binarized Ink</option>
-      </optgroup>
-      <optgroup label="Server filters">
-        <option value="server:redfree">✦ Red-free high contrast</option>
-        <option value="server:erasure">✦ Erasure / Faint Ink</option>
-        <option value="server:clahe2.5">✦ CLAHE 2.5</option>
-        <option value="server:inkprob">✦ Ink Probability</option>
-        <option value="server:inkonly">✦ Ink Only</option>
-        <option value="server:gamma4">✦ Gamma 4</option>
-        <option value="server:gamma2">✦ Gamma 2</option>
-        <option value="server:gamma6">✦ Gamma 6</option>
-        <option value="server:inverted">✦ Server Inverted</option>
-      </optgroup>
-    </select>
-    <button type="button" class="hud-btn" class:on={spatialConeOn} data-test="hud-spatial" title="Toggle vms-spatial 45° upstream viewing cone"
-            onclick={() => { spatialConeOn = !spatialConeOn; if (!spatialConeOn) spatialTarget = null; }}>📐 Cone</button>
-    <span class="hud-sep"></span>
-    <button type="button" class="hud-btn" class:on={symDockOpen} data-test="hud-symbols" title="Symbol library: browse every symbol set and place symbols on this page"
-            onclick={() => (symDockOpen = !symDockOpen)}>🔣 Symbols{symPlaced ? ` · ${symPlaced}` : ''}</button>
-    <button type="button" class="hud-btn item-btn" class:on={itemCropping} data-test="hud-crop-item" title="Crop & save a persistent item to your shelf (tag, rotate, link across pages)"
-            onclick={() => { itemCropping = !itemCropping; aiCropping = false; placing = false; }}>📌 Crop Item</button>
-    <button type="button" class="hud-btn ai" class:on={aiCropping} data-test="hud-crop-ai" title="Drag a crop box (with your rotation & filter) and send it to the assistant chat"
-            onclick={() => { aiCropping = !aiCropping; itemCropping = false; placing = false; }}>🤖 Crop to AI</button>
-    <button type="button" class="hud-btn ai" data-test="hud-view-ai" title="Send current oriented/filtered view to the assistant chat"
-            onclick={() => captureOrientedCropToAi({ x: 0, y: 0, w: 1, h: 1 })}>🤖 Send View</button>
-    {#if rotation !== 0 || mirror || flipV || invert || browseFilter !== 'normal' || contrast !== 1}
-      <button type="button" class="hud-btn tiny" data-test="hud-reset" title="Reset rotation, mirror, flip and filter" onclick={resetTransforms}>Reset</button>
-    {/if}
-  </div>
   <div class="popup-host">
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
     <div class="popup" bind:this={popupEl} role="dialog" aria-label="Note" tabindex="-1" class:hidden={!popup}
@@ -998,7 +937,7 @@
     <div class="imodal-scrim" role="presentation" onclick={() => !itemDraft?.saving && (itemDraft = null)}></div>
     <div class="imodal" role="dialog" aria-modal="true" aria-label="Save cropped item" data-test="save-item-modal">
       <header class="im-head">
-        <strong>📌 Save Cropped Item · {pageLabel(detail.page)}</strong>
+        <strong>Save cropped item · {pageLabel(detail.page)}</strong>
         <button type="button" class="im-x" aria-label="Cancel" onclick={() => (itemDraft = null)}>&times;</button>
       </header>
       <div class="im-body">
@@ -1008,7 +947,7 @@
           {/if}
           <div class="im-fields">
             <label>Title
-              <input type="text" bind:value={itemDraft.title} placeholder="e.g. Nymph held pod" data-test="save-item-title"
+              <input type="text" bind:value={itemDraft.title} placeholder="e.g. Figure holding a leaf" data-test="save-item-title"
                      onkeydown={(e) => e.key === 'Enter' && submitItemDraft()} />
             </label>
             <label>Notes <small>(optional)</small>
@@ -1071,7 +1010,7 @@
       <footer class="im-foot">
         <button type="button" class="im-sm" onclick={() => (itemDraft = null)}>Cancel</button>
         <button type="button" class="im-primary" disabled={itemDraft.saving} data-test="save-item-submit" onclick={submitItemDraft}>
-          {itemDraft.saving ? 'Saving…' : '📌 Save to Shelf'}
+          {itemDraft.saving ? 'Saving…' : 'Save to shelf'}
         </button>
       </footer>
     </div>
@@ -1081,7 +1020,7 @@
     <div class="ipop" role="dialog" aria-label={`Item ${selectedItem.data.title}`} data-test="item-connection-popup"
          style:left={`${itemPopupPos.left}px`} style:top={`${itemPopupPos.top}px`}>
       <header class="ip-head">
-        <strong>📌 {selectedItem.data.title}</strong>
+        <strong>{selectedItem.data.title}</strong>
         <button type="button" class="im-x" aria-label="Close item popup" onclick={() => onSelectItem(null)}>&times;</button>
       </header>
       <div class="ip-top">
@@ -1200,68 +1139,29 @@
     </div>
   {/if}
 
-  <div class="zoom" role="group" aria-label="Zoom">
-    <button type="button" aria-label="Zoom in" onclick={() => zoomBy(1.6)}>+</button>
-    <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1 / 1.6)}>&minus;</button>
-    <button type="button" aria-label="Fit page to screen" onclick={home}>&#x2B1C;</button>
-  </div>
 </div>
 
 <style>
   .wrap { position: relative; width: 100%; height: 100%; min-height: 0; }
-  .osd { position: absolute; inset: 0; background: #0c0a08; touch-action: none; }
+  .osd { position: absolute; inset: 0; background: var(--ws-color-sunken); touch-action: none; }
   .hint {
     position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; padding: 8px 14px;
-    background: rgba(12, 10, 8, 0.85); color: var(--text); border-radius: 999px; font-size: 0.85rem;
+    background: var(--ws-color-overlay); color: var(--ws-color-text); border: 1px solid var(--ws-color-border); box-shadow: var(--ws-elevation-2);
+    border-radius: var(--ws-radius-full); font-size: var(--ws-type-label-size);
     pointer-events: none; max-width: calc(100% - 100px); text-align: center;
   }
-  .zoom { position: absolute; right: 12px; top: 12px; display: grid; gap: 8px; }
   .cropper { position: absolute; inset: 0; z-index: 3; cursor: crosshair; touch-action: none; }
   .cropbox { position: absolute; border: 2px dashed var(--accent); background: rgba(232, 176, 75, 0.15); pointer-events: none; }
   .sym-draw-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6; pointer-events: none; }
   .sym-draw-layer.active { pointer-events: all; cursor: crosshair; touch-action: none; }
   .sym-ovl-item { position: absolute; z-index: 7; transform: translate(-50%, -50%); border: 2px dashed var(--accent); border-radius: 10px; background: rgba(251, 246, 233, 0.18); cursor: move; touch-action: none; user-select: none; display: grid; place-items: center; box-sizing: border-box; }
   .sym-ovl-item img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-  .sym-corner { position: absolute; right: -12px; bottom: -12px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #17120b; font-weight: 700; font-size: 0.85rem; display: grid; place-items: center; cursor: nwse-resize; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+  .sym-corner { position: absolute; right: -12px; bottom: -12px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 0.85rem; display: grid; place-items: center; cursor: nwse-resize; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
   .sym-ovl-bar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 8; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 20px); background: rgba(26, 22, 18, 0.94); color: var(--text); border: 1px solid var(--accent); border-radius: 14px; padding: 6px 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.6); }
   .sym-title { font-size: 0.8rem; max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sym-ovl-bar button, .sym-back { min-height: 36px; min-width: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 0.82rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
-  .sym-ovl-bar button.on { background: var(--accent); color: #17120b; border-color: var(--accent); font-weight: 700; }
+  .sym-ovl-bar button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
   .sym-ovl-bar input[type='range'] { width: 72px; accent-color: var(--accent); }
-  .viewer-hud {
-    position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-    z-index: 9; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: center;
-    max-width: calc(100% - 140px); padding: 6px 10px; border-radius: 18px;
-    background: rgba(20, 16, 12, 0.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(232, 176, 75, 0.45); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
-  }
-  .hud-btn, .hud-sel {
-    min-height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line);
-    background: rgba(38, 32, 25, 0.92); color: var(--text); font: 600 0.78rem system-ui, sans-serif;
-    cursor: pointer; white-space: nowrap; transition: border-color 0.12s, background-color 0.12s;
-  }
-  .hud-btn:hover, .hud-sel:hover { border-color: var(--accent); }
-  .hud-btn.on { background: var(--accent); color: #17120b; border-color: var(--accent); font-weight: 700; }
-  .hud-btn.ai { border-color: var(--agent, #46d6c8); color: var(--agent, #46d6c8); }
-  .hud-btn.ai.on, .hud-btn.ai:hover { background: var(--agent, #46d6c8); color: #111; }
-  .hud-btn.item-btn { border-color: var(--accent); color: var(--accent); }
-  .hud-btn.item-btn.on, .hud-btn.item-btn:hover { background: var(--accent); color: #17120b; }
-  .hud-btn.tiny { padding: 0 7px; min-width: 34px; font-size: 0.74rem; }
-  .hud-sel { max-width: 175px; text-overflow: ellipsis; }
-  .hud-range { width: 90px; accent-color: var(--accent); }
-  .hud-sep { width: 1px; height: 22px; background: var(--line); margin: 0 2px; }
-  @media (max-width: 640px) {
-    .viewer-hud {
-      left: 6px; right: 6px; bottom: max(50px, calc(46px + env(safe-area-inset-bottom)));
-      transform: none; max-width: none; flex-wrap: nowrap; justify-content: flex-start;
-      overflow-x: auto; scrollbar-width: none; padding: 5px 7px; border-radius: 14px;
-    }
-    .viewer-hud::-webkit-scrollbar { display: none; }
-    .hud-btn, .hud-sel { min-height: 32px; padding: 0 8px; font-size: 0.74rem; flex: none; }
-    .zoom { right: 8px; top: 8px; gap: 5px; }
-    .zoom button { width: 38px; height: 38px; font-size: 1.15rem; border-radius: 10px; }
-  }
-
   /* Save-Item Modal & On-Page Connection Popup */
   .imodal-scrim { position: fixed; inset: 0; z-index: 44; background: rgba(0, 0, 0, 0.55); }
   .imodal {
@@ -1289,12 +1189,12 @@
   .im-lkrow select:last-child { flex: 1; min-width: 0; }
   .im-chips { display: flex; flex-wrap: wrap; gap: 4px; max-height: 82px; overflow-y: auto; }
   .im-chip { min-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 600 0.74rem system-ui, sans-serif; cursor: pointer; }
-  .im-chip.on { background: var(--accent); color: #17120b; border-color: var(--accent); }
+  .im-chip.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .im-err { margin: 0; padding: 6px 8px; border-radius: 8px; background: #4a1d17; color: #ffd6cf; font-size: 0.8rem; }
   .im-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--panel-2); }
   .im-sm { min-height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 600 0.8rem system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
   .im-sm.xs { min-height: 26px; padding: 0 7px; font-size: 0.73rem; }
-  .im-primary { min-height: 36px; padding: 0 14px; border-radius: 8px; border: 0; background: var(--accent); color: #17120b; font: 700 0.84rem system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+  .im-primary { min-height: 36px; padding: 0 14px; border-radius: 8px; border: 0; background: var(--accent); color: var(--on-accent); font: 700 0.84rem system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
   .im-primary.sm { min-height: 32px; padding: 0 10px; font-size: 0.8rem; }
   .im-primary.xs { min-height: 26px; padding: 0 8px; font-size: 0.73rem; }
 
@@ -1313,7 +1213,7 @@
   .ip-tf { color: var(--accent); font-size: 0.73rem; font-weight: 600; }
   .ip-tfbtns { display: flex; gap: 4px; flex-wrap: wrap; }
   .ip-tfbtns button { min-height: 28px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 600 0.75rem system-ui, sans-serif; cursor: pointer; }
-  .ip-tfbtns button.on { background: var(--accent); color: #17120b; border-color: var(--accent); }
+  .ip-tfbtns button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .ip-tagbox { padding: 7px 10px; border-bottom: 1px solid var(--line); display: grid; gap: 5px; }
   .ip-conns { padding: 8px 10px; overflow-y: auto; display: grid; gap: 6px; min-height: 0; }
   .ip-chead { display: flex; align-items: center; justify-content: space-between; font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -1342,12 +1242,12 @@
   .spatial-cone-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
   .spatial-card {
     position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 8;
-    background: rgba(18, 22, 24, 0.92); color: #e8f7f5; border: 1px solid #46d6c8; border-radius: 12px;
+    background: var(--ws-color-overlay); color: var(--ws-color-text); border: 1px solid var(--ws-color-border); border-radius: var(--ws-radius-lg);
     padding: 6px 12px; display: grid; gap: 2px; max-width: min(560px, calc(100% - 120px)); pointer-events: none;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); font-size: 0.78rem;
+    box-shadow: var(--ws-elevation-2); font-size: var(--ws-type-caption-size);
   }
-  .spatial-card small { color: #a7dbd6; overflow-wrap: anywhere; }
-  .hint.placing { background: var(--accent); color: #17120b; font-weight: 700; top: 12px; bottom: auto; pointer-events: none; }
+  .spatial-card small { color: var(--ws-color-text-muted); overflow-wrap: anywhere; }
+  .hint.placing { background: var(--ws-color-accent); color: var(--ws-color-on-accent); border-color: var(--ws-color-accent); font-weight: 600; top: 12px; bottom: auto; pointer-events: none; }
   .popup-host { display: none; }
   .popup { padding-bottom: 22px; pointer-events: auto; cursor: auto; }
   .popup.hidden { display: none; }
@@ -1365,12 +1265,6 @@
   .pbtns .danger { color: #9b2414; }
   .pbtns .pcopy { background: var(--accent); border-color: var(--accent); font-weight: 700; }
   .bubble textarea { width: 100%; box-sizing: border-box; font: inherit; border-radius: 8px; border: 1px solid #c9b88f; padding: 6px; }
-  .zoom button {
-    width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel);
-    color: var(--text); font-size: 1.4rem; cursor: pointer;
-  }
-  .zoom button:hover { background: var(--panel-2); }
-  .zoom button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   :global(.pulse) {
     border: 3px solid var(--focus); border-radius: 8px; pointer-events: none;
     box-shadow: 0 0 0 2px #000, 0 0 18px 4px var(--focus); animation: pulse 1.1s ease-in-out 3;

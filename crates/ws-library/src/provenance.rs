@@ -30,7 +30,7 @@ pub enum ImportError {
 }
 pub type Result<T> = std::result::Result<T, ImportError>;
 
-pub(crate) fn io_err(path: &Path) -> impl FnOnce(io::Error) -> ImportError + '_ {
+pub fn io_err(path: &Path) -> impl FnOnce(io::Error) -> ImportError + '_ {
     move |source| ImportError::Io { path: path.to_path_buf(), source }
 }
 
@@ -44,6 +44,24 @@ pub struct Provenance {
     /// When the latest import ran.
     pub fetched_ms: i64,
     pub pages: Vec<PageProvenance>,
+    /// Descriptive metadata the import recorded (title, licence, attribution, ...).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<SourceMetadata>,
+}
+
+/// What the source says about the manuscript. Licence and attribution are
+/// always carried through, never dropped.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SourceMetadata {
+    pub title: Option<String>,
+    pub shelfmark: Option<String>,
+    pub institution: Option<String>,
+    pub date: Option<String>,
+    pub licence: Option<String>,
+    pub attribution: Option<String>,
+    pub source_url: Option<String>,
+    /// The IIIF manifest's own identifier.
+    pub manifest_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -96,7 +114,7 @@ impl Provenance {
 }
 
 /// `x.jpg` → `x.jpg.part`: where a file is written until it is verified.
-pub(crate) fn part_path(dest: &Path) -> PathBuf {
+pub fn part_path(dest: &Path) -> PathBuf {
     let mut name = dest.file_name().unwrap_or_default().to_os_string();
     name.push(".part");
     dest.with_file_name(name)
@@ -104,7 +122,7 @@ pub(crate) fn part_path(dest: &Path) -> PathBuf {
 
 /// Where one manuscript lives under the library root.
 #[derive(Debug, Clone)]
-pub(crate) struct Layout {
+pub struct Layout {
     pub slug: String,
     pub manuscript_dir: PathBuf,
     pub source_dir: PathBuf,
@@ -128,14 +146,14 @@ impl Layout {
     }
 
     /// Path of an original relative to the library root, as stored in `ImageVersion`.
-    fn rel_path(&self, file: &str) -> String {
+    pub fn rel_path(&self, file: &str) -> String {
         format!("manuscripts/{}/source/{file}", self.slug)
     }
 }
 
 /// One page an import wants to have on disk.
 #[derive(Debug, Clone)]
-pub(crate) struct PageSpec {
+pub struct PageSpec {
     pub order: u32,
     pub page: String,
     pub label: String,
@@ -148,32 +166,59 @@ pub(crate) struct PageSpec {
 
 /// What a file on disk actually is.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct FileFacts {
+pub struct FileFacts {
     pub bytes: u64,
     pub sha256: String,
     pub width: u32,
     pub height: u32,
 }
 
-pub(crate) fn hex(bytes: &[u8]) -> String {
+pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Whether an image file that starts with `head` and ends with `tail` was cut short. Only
+/// formats with a closing marker can be told (JPEG: end-of-image `FF D9`; PNG: the `IEND` chunk);
+/// anything else passes here and is left to the decoder.
+pub fn truncation(head: &[u8], tail: &[u8]) -> Option<&'static str> {
+    if head.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        let ended = tail.windows(2).any(|w| w == [0xFF, 0xD9]);
+        return (!ended).then_some("the JPEG is cut short (it has no end-of-image marker): the file is incomplete or damaged");
+    }
+    if head.starts_with(b"\x89PNG\r\n\x1a\n") {
+        let ended = tail.len() >= 8 && &tail[tail.len() - 8..tail.len() - 4] == b"IEND";
+        return (!ended).then_some("the PNG is cut short (it has no IEND chunk): the file is incomplete or damaged");
+    }
+    None
+}
+
 /// Hash a file and read its pixel size from the image header. A file
-/// whose header does not decode is not an image, whatever its name says.
-pub(crate) fn inspect(path: &Path) -> std::result::Result<FileFacts, String> {
+/// whose header does not decode is not an image, whatever its name says,
+/// and a JPEG or PNG that was cut short is refused rather than stored.
+pub fn inspect(path: &Path) -> std::result::Result<FileFacts, String> {
     let io = |e: io::Error| format!("{}: {e}", path.display());
     let mut file = std::fs::File::open(path).map_err(io)?;
     let mut hasher = Sha256::new();
     let mut bytes = 0u64;
     let mut buf = vec![0u8; 64 * 1024];
+    let mut head = Vec::new();
+    let mut tail: Vec<u8> = Vec::new();
     loop {
         let n = file.read(&mut buf).map_err(io)?;
         if n == 0 {
             break;
         }
         hasher.update(&buf[..n]);
+        if head.len() < 16 {
+            head.extend_from_slice(&buf[..n.min(16 - head.len())]);
+        }
+        tail.extend_from_slice(&buf[..n]);
+        let keep = tail.len().saturating_sub(64);
+        tail.drain(..keep);
         bytes += n as u64;
+    }
+    if let Some(why) = truncation(&head, &tail) {
+        return Err(format!("{}: {why}", path.display()));
     }
     let (width, height) = image::ImageReader::open(path)
         .and_then(|r| r.with_guessed_format())
@@ -186,7 +231,7 @@ pub(crate) fn inspect(path: &Path) -> std::result::Result<FileFacts, String> {
 /// Verify a finished `.part` file and move it into place. It must hash to
 /// `expected_sha256` (what was sent, or the file it was copied from) and
 /// decode as an image. On any failure the `.part` file is removed.
-pub(crate) fn install(part: &Path, dest: &Path, expected_sha256: &str) -> std::result::Result<FileFacts, String> {
+pub fn install(part: &Path, dest: &Path, expected_sha256: &str) -> std::result::Result<FileFacts, String> {
     let verified = inspect(part).and_then(|facts| {
         if facts.sha256 != expected_sha256 {
             return Err(format!("hash mismatch after write: expected {expected_sha256}, file has {}", facts.sha256));
@@ -207,7 +252,7 @@ pub(crate) fn install(part: &Path, dest: &Path, expected_sha256: &str) -> std::r
 /// the page is fetched again. If that fetch then fails, nothing is left
 /// under the final name, so a file found there without a record can only
 /// be one `install` verified.
-pub(crate) fn existing(layout: &Layout, prior: Option<&Provenance>, spec: &PageSpec) -> Result<Option<PageProvenance>> {
+pub fn existing(layout: &Layout, prior: Option<&Provenance>, spec: &PageSpec) -> Result<Option<PageProvenance>> {
     let dest = layout.source_dir.join(&spec.file);
     if !dest.is_file() {
         return Ok(None);
@@ -229,7 +274,7 @@ fn modified_ms(path: &Path) -> Option<i64> {
     i64::try_from(since.as_millis()).ok()
 }
 
-pub(crate) fn record(spec: &PageSpec, facts: &FileFacts, fetched_ms: i64) -> PageProvenance {
+pub fn record(spec: &PageSpec, facts: &FileFacts, fetched_ms: i64) -> PageProvenance {
     let mut notes = Vec::new();
     if let Some((w, h)) = spec.declared {
         if (w, h) != (facts.width, facts.height) {
@@ -259,7 +304,7 @@ pub(crate) fn record(spec: &PageSpec, facts: &FileFacts, fetched_ms: i64) -> Pag
 /// Events are authored `agent:importer`: an import runs from the
 /// operator's CLI, under no user or agent credential.
 /// TODO: take the author from the caller once the CLI has one to pass.
-pub(crate) fn commit(
+pub fn commit(
     store: &Store,
     layout: &Layout,
     manuscript: &Manuscript,
@@ -272,34 +317,42 @@ pub(crate) fn commit(
         manifest,
         fetched_ms: manuscript.imported_ms,
         pages,
+        metadata: None,
     };
     provenance.save(&layout.manuscript_dir)?;
 
     store.upsert_manuscript(manuscript)?;
-    let author = Author::Agent("importer".to_string());
     for r in &provenance.pages {
-        let page = Page {
-            manuscript: layout.slug.clone(),
-            page: r.page.clone(),
-            label: r.label.clone(),
-            order: r.order,
-            image: ImageVersion {
-                sha256: r.sha256.clone(),
-                width: r.width,
-                height: r.height,
-                rel_path: layout.rel_path(&r.file),
-            },
-        };
-        let payload = json!({
-            "manuscript": page.manuscript,
-            "page": page.page,
-            "label": page.label,
-            "order": page.order,
-            "sha256": page.image.sha256,
-            "width": page.image.width,
-            "height": page.image.height,
-        });
-        store.upsert_page_with_event(&page, &author, payload)?;
+        store_page(store, layout, r)?;
     }
     Ok(())
+}
+
+/// Upsert one page row (and its `manuscript.imported` event when it is new
+/// or changed). The manuscript row must exist. Returns the stored page.
+pub fn store_page(store: &Store, layout: &Layout, r: &PageProvenance) -> Result<Page> {
+    let author = Author::Agent("importer".to_string());
+    let page = Page {
+        manuscript: layout.slug.clone(),
+        page: r.page.clone(),
+        label: r.label.clone(),
+        order: r.order,
+        image: ImageVersion {
+            sha256: r.sha256.clone(),
+            width: r.width,
+            height: r.height,
+            rel_path: layout.rel_path(&r.file),
+        },
+    };
+    let payload = json!({
+        "manuscript": page.manuscript,
+        "page": page.page,
+        "label": page.label,
+        "order": page.order,
+        "sha256": page.image.sha256,
+        "width": page.image.width,
+        "height": page.image.height,
+    });
+    store.upsert_page_with_event(&page, &author, payload)?;
+    Ok(page)
 }

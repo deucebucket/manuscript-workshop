@@ -30,20 +30,22 @@ fn with_kb(fx: &mut Fixture) {
 }
 
 #[tokio::test]
-async fn routes_are_404_without_a_kb() {
+async fn without_a_kb_status_says_disabled_and_the_rest_is_404() {
     let fx = Fixture::new();
     let r = browser_get(&fx, "/api/kb/status").await;
-    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json(), serde_json::json!({"enabled": false}));
+    assert_eq!(browser_get(&fx, "/api/kb/search?q=x").await.status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
 async fn search_passes_query_after_double_dash() {
     let mut fx = Fixture::new();
     with_kb(&mut fx);
-    let r = browser_get(&fx, "/api/kb/search?q=--root%3D%2Fetc%20sample&k=99&page=f1r&type=report,finding").await;
+    let r = browser_get(&fx, "/api/kb/search?q=--root%3D%2Fetc%20daiin&k=99&page=f1r&type=report,finding").await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", String::from_utf8_lossy(&r.body));
     let args: Vec<String> = serde_json::from_value(r.json()["args"].clone()).unwrap();
-    assert_eq!(args, ["search", "--json", "-k", "30", "--type=report,finding", "--page=f1r", "--", "--root=/etc sample"]);
+    assert_eq!(args, ["search", "--json", "-k", "30", "--type=report,finding", "--page=f1r", "--", "--root=/etc daiin"]);
 }
 
 #[tokio::test]
@@ -64,9 +66,9 @@ async fn idea_is_posted_and_can_skip_the_model() {
     with_kb(&mut fx);
     let r = send(fx.browser(), Method::POST, "/api/kb/idea",
         &[(LOGIN_HEADER, LOGIN), ("Origin", "http://127.0.0.1:8460"), ("Content-Type", "application/json")],
-        Some(json!({"text": "the marks are page numbers", "summarise": false}))).await;
+        Some(json!({"text": "the tall letters are page numbers", "summarise": false}))).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", String::from_utf8_lossy(&r.body));
-    assert_eq!(r.json()["args"], json!(["idea", "--json", "--no-llm", "--", "the marks are page numbers"]));
+    assert_eq!(r.json()["args"], json!(["idea", "--json", "--no-llm", "--", "the tall letters are page numbers"]));
 }
 
 #[tokio::test]

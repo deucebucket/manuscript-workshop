@@ -38,7 +38,7 @@ def main():
     png(os.path.join(out, "inverted.png"), w, h, lambda x, y: 255 - x)
     if mode == "symlink":
         os.remove(os.path.join(out, "inverted.png"))
-        os.symlink(os.path.abspath(__file__), os.path.join(out, "inverted.png"))
+        os.symlink("/etc/hostname", os.path.join(out, "inverted.png"))
     layers = [
         {"id": "gray", "label": "Gray", "group": "stub", "info": "Test layer.", "file": "gray.png"},
         {"id": "inverted", "label": "Inverted", "group": "stub", "info": "Test layer.", "file": "inverted.png"},

@@ -106,7 +106,7 @@
   </div>
 
   {#if comps.length}
-    <h3>Your Symbol Lab builds</h3>
+    <h3>Your symbol builds</h3>
     <ul class="builds">
       {#each comps as c (c.key)}<li><a href={`#/m/${encodeURIComponent(m)}/lab/${encodeURIComponent(c.key)}`}>{c.data.name}</a> <span class="meta">{c.data.layers.length} parts{c.data.crop ? ` · vs ${c.data.crop.page}` : ''} · {ago(c.ts_ms)}</span></li>{/each}
     </ul>

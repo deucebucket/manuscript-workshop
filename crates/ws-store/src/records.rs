@@ -196,6 +196,19 @@ impl Store {
         Ok(best)
     }
 
+    /// Whether any manuscript has ever had a record written in one of `collections` (deletions
+    /// are not looked at): a cheap "does this feature have data" check.
+    pub fn any_records(&self, collections: &[&str]) -> Result<bool> {
+        let conn = self.conn();
+        let mut st = conn.prepare("SELECT EXISTS(SELECT 1 FROM records WHERE collection = ?1 AND deleted = 0)")?;
+        for c in collections {
+            if st.query_row(params![c], |r| r.get::<_, bool>(0))? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// Current, undeleted records of a collection, optionally only those on `page`, by key.
     pub fn list_records(&self, collection: &str, manuscript: &str, page: Option<&str>) -> Result<Vec<Record>> {
         let conn = self.conn();

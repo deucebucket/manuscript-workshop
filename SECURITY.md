@@ -24,6 +24,50 @@ config or data directories (see the [security model](docs/security-model.md)).
 Only the latest release and the `main` branch receive fixes while the project
 is at version 0.x.
 
+## Safe defaults
+
+A fresh install (`ws init`, or the native app's first run) is local-first:
+
+- both listeners bind loopback addresses only, and `Config::load` refuses any
+  other bind address;
+- *local mode*: a browser on this computer, reaching a loopback name with no
+  proxy headers, is the single local user, with no login; a request that came
+  through a proxy (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`) is refused;
+- every request's `Host` must be one of `browser_hosts` and every write's
+  `Origin` must match (DNS-rebinding and cross-site defence);
+- the agent API (bearer tokens for scripts, MCP and AI agents) is off;
+- the assistant, image-filter and knowledge-base programs are off until a
+  config section names them;
+- no account, default password, telemetry or update check exists.
+
+Proxy mode (`local_mode = false`) is for reaching the workshop from other
+devices through an authenticating reverse proxy. It needs
+`proxy_login_header`, the header your proxy sets, and trusts only the logins
+listed in `[allow_logins]`. The proxy must strip any copy of that header a
+client sends. Never expose the listener, or a proxy without authentication, to
+a network you do not control.
+
+## Configuration trust
+
+A config file can name programs to run, so the workshop only reads one that is
+yours:
+
+- the current directory is never searched for a config (`--dev` is the one
+  developer exception, and it ignores every key except `[counts]`);
+- on Linux and macOS a config is refused when it is a symlink, is owned by
+  another user, is writable by group or others, or sits in a directory others
+  can write to;
+- programs (`[assistant]`, `[layers]`, `[kb]`, `[import] pdf_renderer`) are
+  argument lists run without a shell, with a timeout and a working directory
+  you choose;
+- `ws init` writes the config owner-only (mode 600);
+- `approvals.toml` (add-on approvals) lives next to the config file that was
+  actually loaded and gets the same checks.
+
+Treat the config directory, the data directory and the add-ons directory like
+your shell profile: anyone who can write to them can make the workshop run code
+as you.
+
 ## Add-on sandbox threat model
 
 Add-ons are code you did not write. The design assumes an add-on may be
@@ -57,7 +101,9 @@ Every host function needs a permission ([list](docs/addons/permissions.md)).
 A manifest only **requests** permissions; it never grants them.
 
 - An add-on found in the add-ons directory is **not run** until you approve it
-  with `ws addon approve <id>` or in the native viewer's approval card.
+  with `ws addon approve <id>` or on its approval card in the native app, which
+  lists every permission it asks for; you can approve a subset
+  (`--only read:pages,ui:panel`).
   The approval records the add-on's id, the sha256 of its `.wasm` and the
   permissions you allowed, in `approvals.toml` next to your config.
 - Effective permissions are always *requested ∩ approved*. A new version that
@@ -74,6 +120,8 @@ A manifest only **requests** permissions; it never grants them.
   as the write).
 - An add-on writes only its own record collection (`addon.<id>`) and the
   counts, never notes or other add-ons' data.
+- Commands an add-on offers (`ui:tool`) appear in the palette and toolbars
+  labelled as add-on commands; running one only sends that add-on an event.
 - Every add-on write is authored `agent:addon-<id>`, never as you; when it was
   triggered by your action it is marked `on_behalf_of` you. Writes land in the
   append-only history and can be inspected and reverted.

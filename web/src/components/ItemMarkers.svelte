@@ -43,7 +43,7 @@
       pill.className = 'im-pill';
       pill.setAttribute('aria-hidden', 'true');
       const short = it.data.tags[0] ? `#${it.data.tags[0]}` : it.data.title.slice(0, 14);
-      pill.textContent = nLinks > 0 ? `📌 ${short} · 🔗${nLinks}` : `📌 ${short}`;
+      pill.textContent = nLinks > 0 ? `${short} · ${nLinks} link${nLinks === 1 ? '' : 's'}` : short;
       el.appendChild(pill);
 
       const tracker = new OpenSeadragon.MouseTracker({
@@ -84,10 +84,10 @@
   }
   :global(.item-marker:hover) {
     background: rgba(70, 214, 200, 0.26);
-    border-color: #e8b04b;
+    border-color: var(--accent);
   }
   :global(.item-marker.selected) {
-    border-color: #e8b04b;
+    border-color: var(--accent);
     border-width: 3px;
     background: rgba(232, 176, 75, 0.24);
     box-shadow: 0 0 0 2px #000, 0 0 12px rgba(232, 176, 75, 0.65);
@@ -114,8 +114,8 @@
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
   }
   :global(.item-marker.selected .im-pill) {
-    background: #e8b04b;
-    color: #17120b;
+    background: var(--accent);
+    color: var(--on-accent);
     border-color: #17120b;
   }
 </style>

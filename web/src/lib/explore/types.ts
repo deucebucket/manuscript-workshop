@@ -4,7 +4,7 @@ import type { RecordView } from '../api';
 /** A box on one page, as fractions 0..1 of the page image. */
 export interface Crop { page: string; x: number; y: number; w: number; h: number }
 
-export type TaskKind = 'spot' | 'count' | 'compare' | 'build' | 'trace' | 'check';
+export type TaskKind = 'spot' | 'count' | 'compare' | 'build' | 'trace' | 'check' | 'pick';
 
 /** A cited statement shown after an answer. */
 export interface Known { text: string; source?: string | null }
@@ -13,6 +13,10 @@ export interface Known { text: string; source?: string | null }
 export interface CheckReading { label: string; text: string }
 export interface CheckItem { id: string; region: Crop; readings: CheckReading[]; context?: CheckReading[]; note?: string | null; line?: string | null; j?: number | null }
 export interface CheckData { question?: string | null; options?: string[] | null; items: CheckItem[] }
+
+/** One glyph to name in a `pick` task ("Which symbol is this?"): a crop, the machine's guess and alternatives (type keys). */
+export interface PickItem { id: string; region: Crop; line?: string | null; guess?: string | null; alts?: string[] | null; readings?: CheckReading[] | null; note?: string | null }
+export interface PickData { question?: string | null; items: PickItem[] }
 
 export interface TaskReveal {
   /** A fixed reference answer, e.g. `{value: 9, label: 'leaves in the reference count'}`. */
@@ -48,6 +52,8 @@ export interface TaskData {
   trace?: { set: string; id: string; page: string; box: [number, number, number, number]; hint?: string | null; owned?: { line: string; strokes: number[][] } | null } | null;
   /** Check the reading: a queue of items, each answered by choosing which reading matches the ink. */
   check?: CheckData | null;
+  /** Which symbol is this: a queue of glyphs, each answered by tapping a type; answers are atlas labels. */
+  pick?: PickData | null;
   reveal?: TaskReveal;
   known?: Known[];
   /** Words to look up in the knowledge base after answering. */

@@ -176,8 +176,8 @@
   const HIDDEN_INFO = new Set(['symbol', 'fill']);
   const infoRows = $derived(sel?.item ? Object.entries(sel.item.info ?? {}).filter(([k]) => !HIDDEN_INFO.has(k)) : []);
 
-  // A Symbol Lab image for the tapped item (info.symbol "<set>:<item>"). The Lab sets are listed once per
-  // manuscript and kept; the SVG is shown as an <img> data URL like the Lab page does, so it cannot run script.
+  // A symbol image for the tapped item (info.symbol "<set>:<item>"). The symbol sets are listed once per
+  // manuscript and kept; the SVG is shown as an <img> data URL, so it cannot run script.
   let sets: Promise<SymbolSet[]> | null = null;
   let symUrl = $state<string | null>(null);
   $effect(() => {

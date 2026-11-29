@@ -1,24 +1,32 @@
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Dev: `npm run dev` proxies the API and tiles to a running `ws serve`.
-// The server refuses writes with a foreign Origin, so the proxy rewrites it to the
-// loopback listener. See README.md.
-const target = 'http://127.0.0.1:8460';
+// The server refuses writes with a foreign Origin and any unknown Host, so the
+// proxy rewrites both to the loopback listener. See README.md.
+// WS_DEV_TARGET=http://127.0.0.1:<port> points the proxy at another `ws serve` (a scratch library).
+const target = process.env.WS_DEV_TARGET ?? 'http://127.0.0.1:8460';
+// Against a proxy-mode server, stand in for the identity header the authenticating proxy adds:
+// WS_DEV_LOGIN_HEADER=<the config's proxy_login_header> WS_DEV_LOGIN=<allowlisted login> npm run dev
+const login = process.env.WS_DEV_LOGIN;
+const loginHeader = process.env.WS_DEV_LOGIN_HEADER;
 const proxied = {
   target,
   changeOrigin: true,
   configure(proxy: any) {
     proxy.on('proxyReq', (req: { setHeader(k: string, v: string): void }) => {
       req.setHeader('Origin', target);
+      if (login && loginHeader) req.setHeader(loginHeader, login);
     });
   },
 };
 
 // Emits /sw.js from src/sw.template.js with the app shell list and a version derived from the
-// content of the build, so every deploy gets its own cache and the old ones are deleted.
+// content of the build, so every build gets its own cache and the old ones are deleted.
 function serviceWorker() {
   return {
     name: 'workshop-sw',
@@ -38,11 +46,21 @@ function serviceWorker() {
 }
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
-const appBuildHash = createHash('sha256')
-  .update(readFileSync(new URL('./src/App.svelte', import.meta.url)))
-  .update(readFileSync(new URL('./src/components/SymbolLab.svelte', import.meta.url)))
-  .digest('hex')
-  .slice(0, 8);
+// A short hash of the app's sources, shown next to the version, so a stale cached build is easy to spot.
+function sourceHash(dir: URL): string {
+  const h = createHash('sha256');
+  const walk = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(svelte|ts|css)$/.test(e.name) && !e.name.endsWith('.test.ts')) { h.update(p.slice(root.length)); h.update(readFileSync(p)); }
+    }
+  };
+  const root = fileURLToPath(dir);
+  walk(root);
+  return h.digest('hex').slice(0, 8);
+}
+const appBuildHash = sourceHash(new URL('./src/', import.meta.url));
 
 export default defineConfig({
   define: {

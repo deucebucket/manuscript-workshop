@@ -1,0 +1,101 @@
+{
+ "pagination": {
+  "current": 1,
+  "of": 49,
+  "perpage": 3,
+  "total": 17
+ },
+ "results": [
+  {
+   "id": "http://www.loc.gov/item/2021356011/",
+   "url": "https://www.loc.gov/item/2021356011/",
+   "title": "Asm\u0101t : [\u201cMagical\u201d prayer]",
+   "date": "18??",
+   "digitized": true,
+   "image_url": [
+    "https://tile.loc.gov/image-services/iiif/public:amed:2021356011:0003/full/pct:12.5/0/default.jpg",
+    "https://tile.loc.gov/image-services/iiif/public:amed:2021356011:0003/full/pct:12.5/0/default.jpg#h=436&w=318"
+   ],
+   "shelf_id": "[Left blank for now]",
+   "contributor": null,
+   "language": [
+    "geez",
+    "amharic"
+   ],
+   "original_format": [
+    "manuscript/mixed material"
+   ],
+   "partof": [
+    "catalog",
+    "african and middle eastern division",
+    "ethiopic manuscripts collection",
+    "selections of prayer materials from africa, the middle east and central asia"
+   ]
+  },
+  {
+   "id": "http://www.loc.gov/item/2023429604/",
+   "url": "https://www.loc.gov/item/2023429604/",
+   "title": "\u02bbE\u1e61a dabed\u0101b\u00e9 = [Collection of 'Asmat Prayers]",
+   "date": "19??",
+   "digitized": true,
+   "image_url": [
+    "https://tile.loc.gov/image-services/iiif/public:amed:2023429604:0003/full/pct:12.5/0/default.jpg",
+    "https://tile.loc.gov/image-services/iiif/public:amed:2023429604:0003/full/pct:12.5/0/default.jpg#h=443&w=326"
+   ],
+   "shelf_id": "LC Eth. Ms 75 AFS Cage",
+   "contributor": null,
+   "language": [
+    "geez",
+    "amharic"
+   ],
+   "original_format": [
+    "manuscript/mixed material"
+   ],
+   "partof": [
+    "catalog",
+    "kane ms. 75",
+    "ethiopic manuscripts collection",
+    "african and middle eastern division"
+   ]
+  },
+  {
+   "id": "http://www.loc.gov/item/2012402251/",
+   "url": "https://www.loc.gov/item/2012402251/",
+   "title": "Quan fang bei zu : qian ji er shi qi juan, Hou ji san shi yi juan",
+   "date": "1256",
+   "digitized": true,
+   "image_url": [
+    "https://tile.loc.gov/image-services/iiif/service:asian:lcnclscd:2012402251:1A000:00001a/full/pct:12.5/0/default.jpg",
+    "https://tile.loc.gov/image-services/iiif/service:asian:lcnclscd:2012402251:1A000:00001a/full/pct:12.5/0/default.jpg#h=450&w=455"
+   ],
+   "shelf_id": "http://lccn.loc.gov/2012402251",
+   "contributor": [
+    "han, jing",
+    "chinese rare book collection (library of congress)",
+    "chen, jingyi",
+    "zhu, mu"
+   ],
+   "language": [
+    "chinese"
+   ],
+   "original_format": [
+    "manuscript/mixed material"
+   ],
+   "partof": [
+    "catalog",
+    "asian division",
+    "chinese rare book digital collection",
+    "world digital library"
+   ]
+  },
+  {
+   "id": "http://lccn.loc.gov/2026461213",
+   "url": "//lccn.loc.gov/2026461213",
+   "title": "[Book of herbal medicine]",
+   "date": null,
+   "digitized": false,
+   "image_url": [],
+   "shelf_id": "LC Eth MS. 198 AFS Cage"
+  }
+ ]
+}

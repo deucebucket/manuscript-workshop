@@ -1,0 +1,163 @@
+/* Generated from workshop/design/tokens.json by the ws-native theme test. Do not edit by hand:
+   WS_UPDATE_TOKENS_CSS=1 cargo test -p ws-native tokens_css */
+:root {
+  --ws-space-0: 0px;
+  --ws-space-1: 4px;
+  --ws-space-2: 8px;
+  --ws-space-3: 12px;
+  --ws-space-4: 16px;
+  --ws-space-5: 20px;
+  --ws-space-6: 24px;
+  --ws-space-8: 32px;
+  --ws-space-10: 40px;
+  --ws-space-12: 48px;
+  --ws-radius-full: 999px;
+  --ws-radius-lg: 8px;
+  --ws-radius-md: 6px;
+  --ws-radius-none: 0px;
+  --ws-radius-sm: 4px;
+  --ws-radius-xl: 12px;
+  --ws-size-control: 28px;
+  --ws-size-control-sm: 24px;
+  --ws-size-icon: 16px;
+  --ws-size-statusbar: 28px;
+  --ws-size-tab: 32px;
+  --ws-size-toolbar: 40px;
+  --ws-size-touch: 44px;
+  --ws-type-body-line: 20px;
+  --ws-type-body-size: 14px;
+  --ws-type-body-weight: 400;
+  --ws-type-caption-line: 16px;
+  --ws-type-caption-size: 12px;
+  --ws-type-caption-weight: 400;
+  --ws-type-heading-line: 28px;
+  --ws-type-heading-size: 20px;
+  --ws-type-heading-weight: 600;
+  --ws-type-label-line: 20px;
+  --ws-type-label-size: 13px;
+  --ws-type-label-weight: 500;
+  --ws-type-mono-line: 20px;
+  --ws-type-mono-size: 13px;
+  --ws-type-mono-weight: 400;
+  --ws-type-title-line: 24px;
+  --ws-type-title-size: 16px;
+  --ws-type-title-weight: 600;
+  --ws-motion-fast: 90ms;
+  --ws-motion-instant: 0ms;
+  --ws-motion-normal: 160ms;
+  --ws-motion-slow: 240ms;
+  --ws-easing-exit: cubic-bezier(0.3, 0, 1, 1);
+  --ws-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ws-focus-offset: 2px;
+  --ws-focus-width: 2px;
+}
+
+:root,
+[data-theme="light"] {
+  --ws-color-accent: #2b59c3;
+  --ws-color-border: #dedfdb;
+  --ws-color-border-strong: #7a7f86;
+  --ws-color-canvas: #e4e4e0;
+  --ws-color-danger: #b42318;
+  --ws-color-focus: #1f4fd1;
+  --ws-color-hover: #e6e6e2;
+  --ws-color-on-accent: #ffffff;
+  --ws-color-overlay: #ffffff;
+  --ws-color-raised: #ffffff;
+  --ws-color-selection: #d5e1fa;
+  --ws-color-shadow: #000000;
+  --ws-color-success: #1d7337;
+  --ws-color-sunken: #ebebe8;
+  --ws-color-surface: #f6f6f4;
+  --ws-color-text: #1c1f24;
+  --ws-color-text-muted: #585e68;
+  --ws-color-warning: #8a5300;
+  --ws-author-1: #2b59c3;
+  --ws-author-2: #9c4710;
+  --ws-author-3: #1d7337;
+  --ws-author-4: #8e3fa0;
+  --ws-author-5: #8a5300;
+  --ws-author-6: #0f7676;
+  --ws-author-7: #b42318;
+  --ws-author-8: #5b6470;
+  --ws-elevation-0: none;
+  --ws-elevation-1: 0 1px 4px 0px rgba(0, 0, 0, 0.16);
+  --ws-elevation-2: 0 4px 12px 0px rgba(0, 0, 0, 0.22);
+  --ws-elevation-3: 0 12px 32px 0px rgba(0, 0, 0, 0.3);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ws-color-accent: #7ea6f6;
+    --ws-color-border: #2b2f37;
+    --ws-color-border-strong: #737a87;
+    --ws-color-canvas: #0c0d10;
+    --ws-color-danger: #f2958c;
+    --ws-color-focus: #9cc0ff;
+    --ws-color-hover: #2c3039;
+    --ws-color-on-accent: #0b1222;
+    --ws-color-overlay: #272b33;
+    --ws-color-raised: #1f2228;
+    --ws-color-selection: #253556;
+    --ws-color-shadow: #000000;
+    --ws-color-success: #86cf9b;
+    --ws-color-sunken: #0f1114;
+    --ws-color-surface: #17191e;
+    --ws-color-text: #e7e9ed;
+    --ws-color-text-muted: #a0a7b3;
+    --ws-color-warning: #e6c372;
+    --ws-author-1: #7ea6f6;
+    --ws-author-2: #e6a26e;
+    --ws-author-3: #86cf9b;
+    --ws-author-4: #d79be0;
+    --ws-author-5: #e6c372;
+    --ws-author-6: #6fcfcf;
+    --ws-author-7: #f2958c;
+    --ws-author-8: #b0b8c4;
+    --ws-elevation-0: none;
+    --ws-elevation-1: 0 1px 4px 0px rgba(0, 0, 0, 0.16);
+    --ws-elevation-2: 0 4px 12px 0px rgba(0, 0, 0, 0.22);
+    --ws-elevation-3: 0 12px 32px 0px rgba(0, 0, 0, 0.3);
+  }
+}
+
+[data-theme="dark"] {
+  --ws-color-accent: #7ea6f6;
+  --ws-color-border: #2b2f37;
+  --ws-color-border-strong: #737a87;
+  --ws-color-canvas: #0c0d10;
+  --ws-color-danger: #f2958c;
+  --ws-color-focus: #9cc0ff;
+  --ws-color-hover: #2c3039;
+  --ws-color-on-accent: #0b1222;
+  --ws-color-overlay: #272b33;
+  --ws-color-raised: #1f2228;
+  --ws-color-selection: #253556;
+  --ws-color-shadow: #000000;
+  --ws-color-success: #86cf9b;
+  --ws-color-sunken: #0f1114;
+  --ws-color-surface: #17191e;
+  --ws-color-text: #e7e9ed;
+  --ws-color-text-muted: #a0a7b3;
+  --ws-color-warning: #e6c372;
+  --ws-author-1: #7ea6f6;
+  --ws-author-2: #e6a26e;
+  --ws-author-3: #86cf9b;
+  --ws-author-4: #d79be0;
+  --ws-author-5: #e6c372;
+  --ws-author-6: #6fcfcf;
+  --ws-author-7: #f2958c;
+  --ws-author-8: #b0b8c4;
+  --ws-elevation-0: none;
+  --ws-elevation-1: 0 1px 4px 0px rgba(0, 0, 0, 0.16);
+  --ws-elevation-2: 0 4px 12px 0px rgba(0, 0, 0, 0.22);
+  --ws-elevation-3: 0 12px 32px 0px rgba(0, 0, 0, 0.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ws-motion-fast: 0ms;
+    --ws-motion-normal: 0ms;
+    --ws-motion-slow: 0ms;
+  }
+}

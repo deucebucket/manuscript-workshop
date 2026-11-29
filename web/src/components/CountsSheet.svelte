@@ -262,7 +262,7 @@
   .ok { color: #5fd38d; } .bad { color: #ffb4a8; }
   .stepper { display: grid; grid-template-columns: 64px 1fr 64px; gap: 8px; }
   .stepper button { height: 64px; font-size: 2rem; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; touch-action: manipulation; }
-  .stepper button:active { background: var(--accent); color: #17120b; }
+  .stepper button:active { background: var(--accent); color: var(--on-accent); }
   .stepper input { height: 64px; text-align: center; font-size: 1.8rem; font-weight: 700; }
   .items { display: grid; gap: 6px; }
   .item { display: grid; grid-template-columns: 1fr 80px 44px; gap: 6px; }
@@ -285,7 +285,7 @@
   .progress p { margin: 0; }
   .bar { height: 8px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--accent); }
-  button.primary { min-height: 52px; border-radius: 12px; border: 0; background: var(--accent); color: #17120b; font: 700 1rem system-ui, sans-serif; cursor: pointer; padding: 0 16px; }
+  button.primary { min-height: 52px; border-radius: 12px; border: 0; background: var(--accent); color: var(--on-accent); font: 700 1rem system-ui, sans-serif; cursor: pointer; padding: 0 16px; }
   button:disabled { opacity: 0.4; cursor: default; }
   button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .error { background: #4a1d17; color: #ffd6cf; padding: 10px 12px; border-radius: 10px; }

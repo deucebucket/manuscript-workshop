@@ -189,7 +189,7 @@
       {:else if attach === 'lab'}
         {#if comps.length}
           <label class="field">Your build<select bind:value={composition}><option value={null}>Choose…</option>{#each comps as c (c.key)}<option value={c.key}>{c.data.name} · {ago(c.ts_ms)}</option>{/each}</select></label>
-        {:else}<p class="hint">No Lab builds yet. Save one in the Symbol Lab, then attach it here.</p>{/if}
+        {:else}<p class="hint">No symbol builds yet. Save one in the lab view, then attach it here.</p>{/if}
       {/if}
       {#if error}<p class="err" role="alert">{error}</p>{/if}
       <button type="button" class="primary wide" disabled={!text.trim() || busy} onclick={create}>Save idea</button>
@@ -219,7 +219,7 @@
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
   .seg button { min-height: 48px; border: 0; background: var(--panel-2); color: var(--text); font: inherit; font-size: 0.9rem; cursor: pointer; }
   .seg button + button { border-left: 1px solid var(--line); }
-  .seg button.on { background: var(--accent); color: #17120b; font-weight: 700; }
+  .seg button.on { background: var(--accent); color: var(--on-accent); font-weight: 700; }
   h3 { margin: 6px 0 0; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
   .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; background: var(--panel-2); border: 1px solid var(--line); font-size: 0.85rem; }
   .hint, .fine, .meta { margin: 0; color: var(--muted); font-size: 0.9rem; }
@@ -233,7 +233,7 @@
   .step h3 { margin: 0; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
   button.primary, button.ghost, button.danger { min-height: 48px; padding: 0 16px; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; }
-  button.primary { background: var(--accent); color: #17120b; border: 1px solid var(--accent); }
+  button.primary { background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); }
   button.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); font-weight: 600; justify-self: start; }
   button.danger { background: none; color: var(--muted); border: 1px solid var(--line); justify-self: start; font-weight: 500; }
   button:disabled { opacity: 0.4; cursor: default; }

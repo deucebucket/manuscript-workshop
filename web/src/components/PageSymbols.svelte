@@ -1,6 +1,6 @@
 <script lang="ts">
   // Symbols on the page while reading: the full symbol library in a floating window (the same browser as
-  // Symbol Lab: grouped sets, search, date and verification filters, source panel), and symbols placed on
+  // the lab view: grouped sets, search, date and verification filters, source panel), and symbols placed on
   // the deep-zoom page itself. Placed symbols are pinned to the parchment (page-image fractions), so they
   // stay put through zoom, rotation and mirroring; drag to move, the corner to size, the top dot to turn.
   import OpenSeadragon from 'openseadragon';
@@ -10,6 +10,10 @@
   import { dateBadge } from '../lib/provenance';
   import { MAX_W, MIN_W, heightFrac, loadPlaced, newId, savePlaced, type PlacedSymbol } from '../lib/pagesyms';
   import SymbolBrowser from './SymbolBrowser.svelte';
+  import { extraView } from '../lib/extras';
+  import { feat } from '../lib/featurestore.svelte';
+  import { viewEnabled } from '../lib/features';
+  const labView = $derived(viewEnabled(feat.f, 'lab') ? extraView('lab') ?? null : null);
 
   let { viewer, m, page, imageW, imageH, open = $bindable(false), count = $bindable(0), inset = $bindable({ left: 0, right: 0 }) }: {
     viewer: any; m: string; page: string; imageW: number; imageH: number; open?: boolean; count?: number;
@@ -327,7 +331,7 @@
         <button type="button" class="dbtn" class:on={!docked} title="Float" aria-label="Float" data-test="dock-float" onclick={() => setMode('float')}>❐</button>
         <button type="button" class="dbtn" class:on={docked && win.mode === 'right'} title="Dock on the right" aria-label="Dock on the right" data-test="dock-right" onclick={() => setMode('right')}>◨</button>
       {/if}
-      <a class="dbtn" href={`#/m/${encodeURIComponent(m)}/lab`} title="Open Symbol Lab">Lab</a>
+      {#if labView}<a class="dbtn" href={`#/m/${encodeURIComponent(m)}/lab`} title={`Open the ${labView.label.toLowerCase()}`}>Lab</a>{/if}
       <button type="button" class="dbtn" aria-label="Close the symbol library" data-test="reader-symbol-close" onclick={() => (open = false)}>✕</button>
     </header>
     <div class="dockbody">
@@ -384,7 +388,7 @@
   :global(.psym.sel) { outline: 2px dashed #2f8fe0; outline-offset: 2px; }
   :global(.psym .psym-h) { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: #2f8fe0; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.6); touch-action: none; }
   :global(.psym .psym-h.size) { right: -12px; bottom: -12px; cursor: nwse-resize; }
-  :global(.psym .psym-h.turn) { left: 50%; top: -28px; margin-left: -9px; cursor: grab; background: #e8b04b; }
+  :global(.psym .psym-h.turn) { left: 50%; top: -28px; margin-left: -9px; cursor: grab; background: var(--accent); }
 
   .symdock { position: fixed; z-index: 60; box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; min-height: 0;
              background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.6); overflow: hidden; }
@@ -401,10 +405,10 @@
   .symdock.right .grip.dock { left: -4px; }
   .symdock.left .grip.dock { right: -4px; }
   .grip.dock:hover, .grip.e:hover, .grip.s:hover { background: rgba(232, 176, 75, 0.35); }
-  .snapghost { position: absolute; top: 0; bottom: 0; z-index: 39; background: rgba(232, 176, 75, 0.18); border: 2px dashed #e8b04b; pointer-events: none; box-sizing: border-box; }
+  .snapghost { position: absolute; top: 0; bottom: 0; z-index: 39; background: rgba(232, 176, 75, 0.18); border: 2px dashed var(--accent); pointer-events: none; box-sizing: border-box; }
   .snapghost.left { left: 0; }
   .snapghost.right { right: 0; }
-  .dbtn.on { background: #e8b04b; color: #17120b; border-color: #e8b04b; }
+  .dbtn.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .dockhead { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--panel-2); border-bottom: 1px solid var(--line); cursor: move; user-select: none; touch-action: none; flex: none; }
   .symdock.narrow .dockhead { cursor: default; }
   .dockhead strong { font-size: 0.9rem; white-space: nowrap; }
@@ -415,7 +419,7 @@
   .symbar { position: absolute; z-index: 61; left: 12px; top: 10px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center;
             max-width: min(760px, calc(100% - 24px)); justify-content: flex-start; padding: 6px 8px; border-radius: 14px; background: rgba(26, 22, 18, 0.94); color: #f1e9da; border: 1px solid rgba(232, 176, 75, 0.5); box-shadow: 0 8px 24px rgba(0,0,0,.55); }
   .symbar button, .symbar label { min-height: 36px; min-width: 36px; padding: 0 8px; border-radius: 9px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; justify-content: center; }
-  .symbar button.on { background: #e8b04b; color: #17120b; }
+  .symbar button.on { background: var(--accent); color: var(--on-accent); }
   .symbar .danger { color: #ffb4a8; }
   .sbid { display: flex; align-items: center; gap: 6px; padding-right: 4px; margin-right: 2px; border-right: 1px solid rgba(255,255,255,.15); min-width: 0; }
   .sbthumb { width: 32px; height: 32px; border-radius: 6px; background-color: #fbf7ec; background-size: contain; background-repeat: no-repeat; background-position: center; flex: none; }
@@ -423,6 +427,6 @@
   .sbtxt strong { font-size: 0.84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sbtxt small { font-size: 0.7rem; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ang input { width: 46px; background: transparent; border: 0; color: inherit; font: inherit; text-align: right; }
-  .op input { width: 80px; accent-color: #e8b04b; }
+  .op input { width: 80px; accent-color: var(--accent); }
   .col input { width: 26px; height: 22px; padding: 0; border: 0; background: none; }
 </style>

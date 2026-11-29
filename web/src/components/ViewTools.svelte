@@ -1,29 +1,35 @@
 <script lang="ts">
   import type { TextLayer } from '../lib/api';
+  import Icon from './ui/Icon.svelte';
   import { captionFor } from '../lib/fontchoice';
+  import { extras } from '../lib/extras';
+  import { feat } from '../lib/featurestore.svelte';
+  import { viewEnabled } from '../lib/features';
   import { alphabetName } from '../lib/alphabet';
   import type { TextMode } from '../lib/research';
   import type { OverlayMeta, OverlayPref } from '../lib/overlay';
   import type { OverlayInfo } from './OverlayLayers.svelte';
-  let { layers, overlayPages = [], m = '', onPick = () => {}, onCrop = null, onCropItem = null, onFilters = null, overlays = [], overlayPrefs = {}, overlayInfo = {}, onOverlayPref = () => {}, fontOptions = [], fontLabel = null, fontChoice = $bindable('default'), alphabets = [], alphabet = $bindable(''), layerId = $bindable(), mode = $bindable(), opacity = $bindable(), contrast = $bindable(), mirror = $bindable(), onClose }: {
+  let { layers, overlayPages = [], m = '', onPick = () => {}, onCrop = null, onCropItem = null, onFilters = null, overlays = [], overlayPrefs = {}, overlayInfo = {}, onOverlayPref = () => {}, fontOptions = [], fontLabel = null, fontChoice = $bindable('default'), cropLabel = 'Crop to a view', alphabets = [], alphabet = $bindable(''), layerId = $bindable(), mode = $bindable(), opacity = $bindable(), contrast = $bindable(), mirror = $bindable(), onClose }: {
     layers: TextLayer[]; overlayPages?: { page: string; label: string }[]; m?: string; onPick?: (page: string) => void;
     onCrop?: (() => void) | null; onCropItem?: (() => void) | null; onFilters?: (() => void) | null;
     overlays?: OverlayMeta[]; overlayPrefs?: Record<string, OverlayPref>; overlayInfo?: Record<string, OverlayInfo>;
     onOverlayPref?: (layer: string, p: OverlayPref) => void;
     fontOptions?: { id: string; label: string }[]; fontLabel?: string | null; fontChoice?: string;
+    cropLabel?: string;
     alphabets?: TextLayer[]; alphabet?: string;
     layerId: string; mode: TextMode; opacity: number; contrast: number; mirror: boolean; onClose: () => void;
   } = $props();
   let showPages = $state(false);
+  const sections = $derived(extras.toolsSections.filter((x) => !x.when || viewEnabled(feat.f, x.when)));
   const current = $derived(layers.find((l) => l.layer === layerId) ?? layers[0] ?? null);
   const hasBoxes = $derived(!!current?.lines.some((l) => l.box));
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="tools" role="dialog" aria-label="View tools" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && onClose()}>
+<div class="tools" role="dialog" aria-label="Text and image" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && onClose()}>
   <div class="tools-head">
-    <strong>Text &amp; View Tools</strong>
-    <button type="button" class="close-btn" aria-label="Close view tools" data-test="tools-close" onclick={onClose}>✕</button>
+    <strong>Text and image</strong>
+    <button type="button" class="close-btn" aria-label="Close text and image" data-test="tools-close" onclick={onClose}><Icon name="x" size={16} /></button>
   </div>
   <fieldset>
     <legend>Text</legend>
@@ -42,7 +48,7 @@
             {#each alphabets as a (a.layer)}<option value={a.layer}>{alphabetName(a.label)}</option>{/each}
           </select>
         </label>
-        <p class="muted">Each reading carves the same ink into different signs. Shown in the workshop's traced glyphs, separate from the scribe fonts.</p>
+        <p class="muted">Each researcher carves the same ink into different signs. Shown in the workshop's traced glyphs, separate from the scribe fonts.</p>
       {/if}
       {#if fontOptions.length > 1}
         <label>Font
@@ -88,12 +94,15 @@
       {/each}
     </fieldset>
   {/if}
+  {#each sections as sec (sec.id)}
+    {#await sec.load() then { default: S }}<S {m} />{/await}
+  {/each}
   <fieldset>
     <legend>Image</legend>
     <label>Contrast {contrast.toFixed(1)}×<input type="range" min="0.5" max="3" step="0.1" bind:value={contrast} /></label>
     <label class="check"><input type="checkbox" bind:checked={mirror} /> Mirror (flip left-right)</label>
-    {#if onCropItem}<button type="button" class="crop" onclick={onCropItem}>📌 Crop &amp; Shelve Item</button>{/if}
-    {#if onCrop}<button type="button" class="crop" onclick={onCrop}>✂ Crop to Symbol Lab</button>{/if}
+    {#if onCropItem}<button type="button" class="crop" onclick={onCropItem}>Crop an item to the shelf</button>{/if}
+    {#if onCrop}<button type="button" class="crop" onclick={onCrop}>{cropLabel}</button>{/if}
   </fieldset>
 </div>
 
@@ -111,11 +120,11 @@
   input[type='range'] { width: 100%; accent-color: var(--accent); min-height: 32px; }
   .seg { display: flex; gap: 4px; }
   .seg button { flex: 1; min-height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 0.82rem; }
-  .seg button.on { background: var(--accent); color: #17120b; border-color: var(--accent); font-weight: 700; }
+  .seg button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
   .seg button:disabled { opacity: 0.35; cursor: default; }
   .muted { color: var(--muted); font-size: 0.78rem; margin: 0; }
   .crop { min-height: 40px; border-radius: 8px; border: 1px solid var(--accent); background: none; color: var(--accent); cursor: pointer; font-weight: 600; }
-  .warn { margin: 0; font-size: 0.8rem; color: #17120b; background: var(--accent); border-radius: 8px; padding: 6px 8px; font-weight: 600; }
+  .warn { margin: 0; font-size: 0.8rem; color: var(--on-accent); background: var(--accent); border-radius: 8px; padding: 6px 8px; font-weight: 600; }
   .pages-toggle { min-height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 0.8rem; text-align: left; padding: 0 8px; }
   .pagelist { display: flex; flex-wrap: wrap; gap: 4px; max-height: 160px; overflow-y: auto; }
   .pagelist button { min-height: 32px; min-width: 44px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; font-size: 0.78rem; }

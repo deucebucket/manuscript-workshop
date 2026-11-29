@@ -15,6 +15,7 @@ export function setFreshEyes(on: boolean) {
 
 let started = false;
 /** Ask once whether the server has a knowledge base (404 = none: drawers stay hidden). */
+/** Ask for the knowledge base's status, only when the server has one (features `kb`). */
 export function startKb() {
   if (started) return;
   started = true;

@@ -1,0 +1,9 @@
+{
+  "@context": "http://iiif.io/api/presentation/2/context.json",
+  "@id": "{BASE}/collection/v2-sub",
+  "@type": "sc:Collection",
+  "label": "Sub set",
+  "manifests": [
+    {"@id": "{BASE}/v3/manifest", "@type": "sc:Manifest", "label": "Sample herbal"}
+  ]
+}

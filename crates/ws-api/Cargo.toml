@@ -3,16 +3,30 @@ name = "ws-api"
 version.workspace = true
 edition.workspace = true
 
+[features]
+default = []
+# Extra views and routes for one research project's workflow (`src/extras/`). A generic build
+# leaves them out.
+research-extras = []
+# Config defaults of configs written before local mode existed (proxy mode with a default identity
+# header, agent listener on). Without it, a config that leaves those keys out is local-first.
+legacy-defaults = []
+
 [dependencies]
 ws-core = { path = "../ws-core" }
 ws-store = { path = "../ws-store" }
 ws-library = { path = "../ws-library" }
+ws-discover = { path = "../ws-discover" }
 ws-tiles = { path = "../ws-tiles" }
 ws-overlay = { path = "../ws-overlay" }
+ws-import = { path = "../ws-import" }
+ws-texts = { path = "../ws-texts" }
+ws-addon = { path = "../ws-addon" }
+rand.workspace = true
 rayon.workspace = true
 axum.workspace = true
 futures-util.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "process", "sync"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "process", "sync", "signal"] }
 tempfile.workspace = true
 tower-http = { workspace = true, features = ["compression-gzip"] }
 tower.workspace = true
@@ -29,6 +43,8 @@ directories = "6"
 libc = "0.2"
 
 [dev-dependencies]
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
+async-trait = "0.1"
 ws-overlay = { path = "../ws-overlay" }
 image.workspace = true
 flate2 = "1"

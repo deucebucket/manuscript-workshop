@@ -80,8 +80,8 @@ pub(crate) fn valid_field_id(f: &str) -> bool {
 pub(crate) async fn field_library(state: &AppState, m: &str) -> ApiResult<Vec<(String, FieldInfo)>> {
     let (store, mm) = (state.store.clone(), m.to_string());
     let records = blocking(move || store.list_records(COLLECTION_COUNT_FIELD, &mm, None)).await?;
-    let mut out: Vec<(String, FieldInfo)> = state
-        .cfg
+    let live = state.live();
+    let mut out: Vec<(String, FieldInfo)> = live
         .counts
         .fields_for(m)
         .iter()

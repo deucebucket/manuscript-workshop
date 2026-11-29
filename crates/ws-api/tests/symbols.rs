@@ -1,4 +1,4 @@
-//! Symbol Lab: symbol sets, symbols, compositions, and the assistant context.
+//! Reference symbols: symbol sets, symbols, compositions, and the assistant context.
 mod common;
 
 use axum::http::{Method, StatusCode};
@@ -55,7 +55,7 @@ async fn sets_symbols_and_compositions() {
 
     // A composition, compared with a crop of the page.
     let c = format!("/api/manuscripts/{MS}/compositions/try-1");
-    let comp = json!({"name": "hook try", "notes": "two stems and a loop", "layers": [
+    let comp = json!({"name": "tall letter try", "notes": "two stems and a loop", "layers": [
         {"symbol": "parts:stem", "x": 10, "y": 20, "scale": 1.5, "rotation": 15, "flip_x": true, "opacity": 0.8, "color": "#aa3300"}],
         "crop": {"page": PAGE, "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.1, "opacity": 0.5, "mode": "under"}});
     let r = send(fx.browser(), Method::PUT, &c, &[(LOGIN_HEADER, LOGIN)], Some(comp.clone())).await;

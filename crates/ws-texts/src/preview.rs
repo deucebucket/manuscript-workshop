@@ -1,5 +1,6 @@
 //! A serializable summary of what an import would do, for the UIs.
-use crate::{align, detect, parse, Alignment, Format, ParsedText, Result};
+use crate::align_opts::suggest;
+use crate::{align_with, detect, parse, AlignOptions, AlignSuggestion, Alignment, Format, ParsedText, Result};
 use serde::Serialize;
 use ws_core::Page;
 
@@ -25,22 +26,37 @@ pub struct Preview {
     pub lines: usize,
     pub sample: Vec<PreviewPage>,
     pub alignment: Alignment,
+    /// Set when the automatic alignment leaves text pages over: pass `align: order` and `start`
+    /// to line them up that way.
+    pub suggestion: Option<AlignSuggestion>,
     pub warnings: Vec<String>,
 }
 
 pub fn preview(bytes: &[u8], file_name: Option<&str>, pages: &[Page]) -> Result<Preview> {
-    preview_as(bytes, detect(bytes, file_name), pages)
+    preview_with(bytes, file_name, pages, &AlignOptions::default())
+}
+
+/// [`preview`] aligned as the caller asks.
+pub fn preview_with(bytes: &[u8], file_name: Option<&str>, pages: &[Page], opts: &AlignOptions) -> Result<Preview> {
+    preview_as_with(bytes, detect(bytes, file_name), pages, opts)
 }
 
 /// [`preview`] with the format chosen by the caller.
 pub fn preview_as(bytes: &[u8], format: Format, pages: &[Page]) -> Result<Preview> {
-    let parsed = parse(bytes, format)?;
-    Ok(summarize(&parsed, pages))
+    preview_as_with(bytes, format, pages, &AlignOptions::default())
 }
 
-pub(crate) fn summarize(parsed: &ParsedText, pages: &[Page]) -> Preview {
-    let alignment = align(parsed, pages);
+/// [`preview_as`] aligned as the caller asks.
+pub fn preview_as_with(bytes: &[u8], format: Format, pages: &[Page], opts: &AlignOptions) -> Result<Preview> {
+    let parsed = parse(bytes, format)?;
+    Ok(summarize(&parsed, pages, opts))
+}
+
+pub(crate) fn summarize(parsed: &ParsedText, pages: &[Page], opts: &AlignOptions) -> Preview {
+    let alignment = align_with(parsed, pages, opts);
+    let suggestion = if opts.is_default() { suggest(parsed, pages, alignment.matches.len()) } else { None };
     let mut warnings = parsed.warnings.clone();
+    warnings.extend(alignment.warnings.iter().cloned());
     if alignment.matches.is_empty() {
         warnings.push("no page of the text matches a page of the manuscript".into());
     } else {
@@ -61,5 +77,5 @@ pub(crate) fn summarize(parsed: &ParsedText, pages: &[Page]) -> Preview {
             sample: p.lines.iter().take(SAMPLE_LINES).map(|l| format!("{}: {}", l.n, l.text)).collect(),
         })
         .collect();
-    Preview { format: parsed.format, pages: parsed.pages.len(), lines: parsed.pages.iter().map(|p| p.lines.len()).sum(), sample, alignment, warnings }
+    Preview { format: parsed.format, pages: parsed.pages.len(), lines: parsed.pages.iter().map(|p| p.lines.len()).sum(), sample, alignment, suggestion, warnings }
 }

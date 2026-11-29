@@ -24,14 +24,14 @@ pub(crate) fn check_layer(layer: &str) -> ApiResult<()> {
 }
 
 /// True when `If-None-Match` names `etag` (or `*`).
-fn not_modified(headers: &HeaderMap, etag: &str) -> bool {
+pub(crate) fn not_modified(headers: &HeaderMap, etag: &str) -> bool {
     headers
         .get(header::IF_NONE_MATCH)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.split(',').any(|t| { let t = t.trim(); t == "*" || t == etag || t.trim_start_matches("W/") == etag.trim_start_matches("W/") }))
 }
 
-fn with_etag(mut res: Response, etag: &str) -> Response {
+pub(crate) fn with_etag(mut res: Response, etag: &str) -> Response {
     let h = res.headers_mut();
     if let Ok(v) = HeaderValue::from_str(etag) {
         h.insert(header::ETAG, v);
@@ -41,7 +41,7 @@ fn with_etag(mut res: Response, etag: &str) -> Response {
     res
 }
 
-fn unchanged(etag: &str) -> Response {
+pub(crate) fn unchanged(etag: &str) -> Response {
     with_etag(StatusCode::NOT_MODIFIED.into_response(), etag)
 }
 

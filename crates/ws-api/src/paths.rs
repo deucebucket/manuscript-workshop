@@ -6,7 +6,7 @@
 //! directory is never searched by default: a config can name programs to run, so running the
 //! workshop inside a downloaded folder must not pick up that folder's config. Only with `--dev`,
 //! and only inside a verified workshop source checkout (see [`dev_checkout_config`]), is the
-//! checkout's own `config/workshop.toml` used. Data and cache default to the platform's
+//! checkout's own `workshop/config/workshop.toml` used. Data and cache default to the platform's
 //! data and cache directories; `--data-dir` and `--cache-dir` override whatever the config says.
 use std::path::{Path, PathBuf};
 
@@ -52,7 +52,7 @@ pub fn load_options(explicit: Option<&Path>, dev_cwd: Option<&Path>, path: &Path
 }
 
 /// Under `--dev`: the config of a workshop source checkout at (or above, for `workshop/`) `cwd`.
-/// A checkout is verified by its Cargo workspace (`Cargo.toml` with a `[workspace]`
+/// A checkout is verified by its Cargo workspace (`workshop/Cargo.toml` with a `[workspace]`
 /// whose members include the workshop crates) and the `ws-api` crate beside it; anything else,
 /// including a bare `config/workshop.toml`, is ignored.
 pub fn dev_checkout_config(cwd: &Path) -> Option<PathBuf> {
@@ -68,10 +68,40 @@ pub fn dev_checkout_config(cwd: &Path) -> Option<PathBuf> {
     None
 }
 
-/// A minimal working config: library, database and caches under `data_dir` and `cache_dir`,
-/// a loopback browser listener in local mode (this machine's browser, no login), the agent API off.
-/// The web app is found next to the executable unless `web_dist` is added.
-pub fn default_config_text(data_dir: &Path, cache_dir: &Path) -> String {
+/// The ports a starter config listens on, and whether it turns the agent listener on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Starter {
+    pub browser_port: u16,
+    pub agent_port: u16,
+    pub agent_api: bool,
+}
+
+/// Where [`pick_free_ports`] starts probing: clear of the ports older configs default to
+/// (8460/8461), so a fresh install never collides with a workshop that is already running.
+pub const PORT_PROBE_BASE: u16 = 8470;
+/// Ports older configs and `--dev` use; [`pick_free_ports`] never returns them.
+pub const LEGACY_PORTS: [u16; 2] = [8460, 8461];
+
+impl Starter {
+    /// Fixed ports, agent listener on: what `--dev` uses (as before local mode existed).
+    pub const DEV: Starter = Starter { browser_port: LEGACY_PORTS[0], agent_port: LEGACY_PORTS[1], agent_api: true };
+}
+
+/// Two loopback ports nothing listens on now, probed upwards from `base` (skipping
+/// [`LEGACY_PORTS`]). Falls back to `base` and `base + 1` if a hundred tries find nothing.
+pub fn pick_free_ports(base: u16) -> (u16, u16) {
+    let free = |p: u16| !LEGACY_PORTS.contains(&p) && std::net::TcpListener::bind(("127.0.0.1", p)).is_ok();
+    let mut found = (base..base.saturating_add(100)).filter(|p| free(*p));
+    match (found.next(), found.next()) {
+        (Some(a), Some(b)) => (a, b),
+        _ => (base, base.saturating_add(1)),
+    }
+}
+
+/// A minimal working config: library, database and caches under `data_dir` and `cache_dir`, a
+/// loopback browser listener in local mode (a browser on this machine, no login) and the agent
+/// listener off unless `starter.agent_api`. The web app is found by [`find_web_dist`].
+pub fn default_config_text_with(data_dir: &Path, cache_dir: &Path, starter: Starter) -> String {
     let q = |p: &Path| toml_string(&p.to_string_lossy());
     format!(
         "# Manuscript workshop configuration (written by `ws init`; edit freely).\n\
@@ -79,33 +109,52 @@ pub fn default_config_text(data_dir: &Path, cache_dir: &Path) -> String {
          library_dir = {}\n\
          data_dir = {}\n\
          cache_dir = {}\n\
-         browser_bind = \"127.0.0.1:8460\"\n\n\
-         # Local mode: a browser on this machine is you, with no login.\n\
+         # web_dist: the built web app; left out, it is looked for next to `ws` (see `ws paths`).\n\
+         browser_bind = \"127.0.0.1:{}\"\n\n\
+         # Local mode: a browser on this machine is you, with no login. For access from other\n\
+         # devices through an authenticating proxy, see proxy mode in the configuration docs.\n\
          local_mode = true\n\
          local_user = \"me\"\n\n\
-         # The agent API (scripts, AI agents, ws-mcp) is off until you turn it on.\n\
-         agent_api = false\n\
-         agent_bind = \"127.0.0.1:8461\"\n",
+         # The agent API (scripts, AI agents, ws-mcp) with bearer tokens from `ws agent`.\n\
+         agent_api = {}\n\
+         agent_bind = \"127.0.0.1:{}\"\n",
         q(&data_dir.join("library")),
         q(data_dir),
         q(cache_dir),
+        starter.browser_port,
+        starter.agent_api,
+        starter.agent_port,
     )
 }
 
-/// Where the built web app is looked for when the config does not name one: next to the
-/// executable (`<exe dir>/web`, a release download), `<exe dir>/../share/manuscript-workshop/web`
-/// (a Unix-style install) and `<exe dir>/../../web/dist` (a `cargo build` in a source checkout,
-/// where the binary is in `target/<profile>/`). The first that holds an `index.html` wins; if none
-/// does, the first candidate is returned and the server answers 404 for the web app.
+/// [`default_config_text_with`] at [`Starter::DEV`].
+pub fn default_config_text(data_dir: &Path, cache_dir: &Path) -> String {
+    default_config_text_with(data_dir, cache_dir, Starter::DEV)
+}
+
+/// Where the built web app is looked for when the config does not name one, in order:
+/// `<exe dir>/web` (a release download), `<exe dir>/../share/manuscript-workshop/web` (a Unix-style
+/// install), `<exe dir>/../../web/dist` (`cargo build` in a source checkout, the binary being in
+/// `target/<profile>/`) and `web` in the platform data directory.
+pub fn web_dist_candidates() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
+        out.push(dir.join("web"));
+        out.push(dir.join("..").join("share").join(APP).join("web"));
+        out.push(dir.join("..").join("..").join("web").join("dist"));
+    }
+    if let Some(d) = platform_dirs() {
+        out.push(d.data.join("web"));
+    }
+    out
+}
+
+/// The first of [`web_dist_candidates`] holding an `index.html`; if none does, the first
+/// candidate (the server then shows a page saying the web app is not installed).
 pub fn find_web_dist() -> PathBuf {
-    let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
-    let Some(dir) = exe_dir else { return PathBuf::from("web") };
-    let candidates = [
-        dir.join("web"),
-        dir.join("..").join("share").join(APP).join("web"),
-        dir.join("..").join("..").join("web").join("dist"),
-    ];
-    candidates.iter().find(|c| c.join("index.html").is_file()).cloned().unwrap_or_else(|| candidates[0].clone())
+    let candidates = web_dist_candidates();
+    let found = candidates.iter().find(|c| c.join("index.html").is_file()).or(candidates.first());
+    found.map(|p| std::path::absolute(p).unwrap_or_else(|_| p.clone())).unwrap_or_else(|| PathBuf::from("web"))
 }
 
 fn toml_string(s: &str) -> String {
@@ -122,16 +171,30 @@ fn toml_string(s: &str) -> String {
     out
 }
 
-/// Write [`default_config_text`] to `path` unless a file is already there. Returns whether it wrote.
+/// Write a starter config to `path` unless a file is already there, on two free ports
+/// ([`pick_free_ports`]) with the agent listener off. Returns whether it wrote.
 pub fn write_default_config(path: &Path, data_dir: &Path, cache_dir: &Path) -> std::io::Result<bool> {
+    let (browser_port, agent_port) = pick_free_ports(PORT_PROBE_BASE);
+    write_config_text(path, &default_config_text_with(data_dir, cache_dir, Starter { browser_port, agent_port, agent_api: false }))
+}
+
+/// Write `text` to `path` (owner-only on Unix) unless a file is already there.
+fn write_config_text(path: &Path, text: &str) -> std::io::Result<bool> {
     if path.exists() {
         return Ok(false);
     }
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(path, default_config_text(data_dir, cache_dir))?;
-    Ok(true)
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
+    match opts.open(path) {
+        Ok(mut f) => std::io::Write::write_all(&mut f, text.as_bytes()).map(|()| true),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
+        Err(e) => Err(e),
+    }
 }
 
 #[cfg(test)]
@@ -187,5 +250,19 @@ mod tests {
         assert_eq!(cfg.cache_dir(), dir.path().join("cache"));
         assert!(cfg.local_mode && !cfg.agent_api, "a starter config is local-only with the agent API off");
         assert!(cfg.allow_logins.is_empty() && cfg.proxy_login_header.is_none() && cfg.assistant.is_none());
+        for port in [cfg.browser_bind.port(), cfg.agent_bind.port()] {
+            assert!(!LEGACY_PORTS.contains(&port), "never the legacy ports: {port}");
+        }
+        assert_ne!(cfg.browser_bind, cfg.agent_bind);
+    }
+
+    #[test]
+    fn free_ports_skip_ports_in_use_and_the_legacy_pair() {
+        let held = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let busy = held.local_addr().unwrap().port();
+        let (a, b) = pick_free_ports(busy);
+        assert!(a != busy && b != busy && a != b, "{busy} -> {a}, {b}");
+        let (a, b) = pick_free_ports(LEGACY_PORTS[0]);
+        assert!(!LEGACY_PORTS.contains(&a) && !LEGACY_PORTS.contains(&b));
     }
 }

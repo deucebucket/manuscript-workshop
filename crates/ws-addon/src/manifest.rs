@@ -67,8 +67,8 @@ impl Manifest {
         }
         let own = format!("records:addon.{}", self.id);
         let groups: [(&str, &[String], &[&str]); 3] = [
-            ("read", &self.permissions.read, &["pages", "counts", "overlays"]),
-            ("write", &self.permissions.write, &["counts", "any-page"]),
+            ("read", &self.permissions.read, &["pages", "counts", "overlays", "discover"]),
+            ("write", &self.permissions.write, &["counts", "any-page", "import"]),
             ("ui", &self.permissions.ui, &["panel", "layer", "tool"]),
         ];
         for (group, given, known) in groups {

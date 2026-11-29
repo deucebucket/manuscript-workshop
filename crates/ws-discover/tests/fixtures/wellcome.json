@@ -1,0 +1,372 @@
+{
+ "type": "ResultList",
+ "pageSize": 3,
+ "totalPages": 17,
+ "totalResults": 50,
+ "results": [
+  {
+   "id": "z5vfya2e",
+   "title": "M0007116: Page from a 14th century herbal manuscript depicting a mandrake",
+   "thumbnail": {
+    "url": "https://iiif.wellcomecollection.org/thumbs/b33220189_0001.jp2/full/!200,200/0/default.jpg",
+    "license": {
+     "id": "pdm",
+     "type": "License",
+     "label": "Public Domain Mark",
+     "url": "https://creativecommons.org/share-your-work/public-domain/pdm/"
+    },
+    "accessConditions": [],
+    "locationType": {
+     "id": "thumbnail-image",
+     "type": "LocationType",
+     "label": "Thumbnail image"
+    },
+    "type": "DigitalLocation"
+   },
+   "items": [
+    {
+     "id": "vhaft8y4",
+     "identifiers": [
+      {
+       "value": "i20880571",
+       "type": "Identifier",
+       "identifierType": {
+        "id": "sierra-system-number",
+        "type": "IdentifierType",
+        "label": "Sierra system number"
+       }
+      },
+      {
+       "value": "2088057",
+       "type": "Identifier",
+       "identifierType": {
+        "id": "sierra-identifier",
+        "type": "IdentifierType",
+        "label": "Sierra identifier"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "locationType": {
+        "id": "closed-stores",
+        "type": "LocationType",
+        "label": "Closed stores"
+       },
+       "label": "Closed stores",
+       "type": "PhysicalLocation"
+      }
+     ],
+     "type": "Item"
+    },
+    {
+     "identifiers": [],
+     "locations": [
+      {
+       "url": "https://iiif.wellcomecollection.org/presentation/v2/b33220189",
+       "license": {
+        "id": "pdm",
+        "type": "License",
+        "label": "Public Domain Mark",
+        "url": "https://creativecommons.org/share-your-work/public-domain/pdm/"
+       },
+       "locationType": {
+        "id": "iiif-presentation",
+        "type": "LocationType",
+        "label": "IIIF Presentation API"
+       },
+       "type": "DigitalLocation"
+      }
+     ],
+     "type": "Item"
+    },
+    {
+     "identifiers": [],
+     "locations": [
+      {
+       "url": "https://iiif.wellcomecollection.org/image/M0007116/info.json",
+       "credit": "Wellcome Collection",
+       "license": {
+        "id": "cc-by",
+        "type": "License",
+        "label": "Attribution 4.0 International (CC BY 4.0)",
+        "url": "http://creativecommons.org/licenses/by/4.0/"
+       },
+       "locationType": {
+        "id": "iiif-image",
+        "type": "LocationType",
+        "label": "IIIF Image API"
+       },
+       "type": "DigitalLocation"
+      }
+     ],
+     "type": "Item"
+    }
+   ],
+   "production": [
+    {
+     "label": "30 July 1940",
+     "agents": [],
+     "dates": [
+      {
+       "label": "30 July 1940",
+       "type": "Period"
+      }
+     ],
+     "type": "ProductionEvent",
+     "places": []
+    }
+   ],
+   "identifiers": [
+    {
+     "value": "WT/D/1/20/1/61/4",
+     "type": "Identifier",
+     "identifierType": {
+      "id": "calm-ref-no",
+      "type": "IdentifierType",
+      "label": "Calm RefNo"
+     }
+    },
+    {
+     "value": "b33220189",
+     "type": "Identifier",
+     "identifierType": {
+      "id": "sierra-system-number",
+      "type": "IdentifierType",
+      "label": "Sierra system number"
+     }
+    }
+   ],
+   "languages": [],
+   "type": "Work"
+  },
+  {
+   "id": "xqpaugvp",
+   "title": "M0009269: Two pages of a herbal, 7th century Pseudo-Apuleius manuscript",
+   "thumbnail": {
+    "url": "https://iiif.wellcomecollection.org/thumbs/b33238583_0001.jp2/full/!200,200/0/default.jpg",
+    "license": {
+     "id": "inc",
+     "type": "License",
+     "label": "In copyright",
+     "url": "http://rightsstatements.org/vocab/InC/1.0/"
+    },
+    "accessConditions": [],
+    "locationType": {
+     "id": "thumbnail-image",
+     "type": "LocationType",
+     "label": "Thumbnail image"
+    },
+    "type": "DigitalLocation"
+   },
+   "items": [
+    {
+     "identifiers": [],
+     "locations": [
+      {
+       "url": "https://iiif.wellcomecollection.org/presentation/v2/b33238583",
+       "license": {
+        "id": "inc",
+        "type": "License",
+        "label": "In copyright",
+        "url": "http://rightsstatements.org/vocab/InC/1.0/"
+       },
+       "locationType": {
+        "id": "iiif-presentation",
+        "type": "LocationType",
+        "label": "IIIF Presentation API"
+       },
+       "type": "DigitalLocation"
+      }
+     ],
+     "type": "Item"
+    },
+    {
+     "id": "zzk8924n",
+     "identifiers": [
+      {
+       "value": "i20996019",
+       "type": "Identifier",
+       "identifierType": {
+        "id": "sierra-system-number",
+        "type": "IdentifierType",
+        "label": "Sierra system number"
+       }
+      },
+      {
+       "value": "2099601",
+       "type": "Identifier",
+       "identifierType": {
+        "id": "sierra-identifier",
+        "type": "IdentifierType",
+        "label": "Sierra identifier"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "locationType": {
+        "id": "closed-stores",
+        "type": "LocationType",
+        "label": "Closed stores"
+       },
+       "label": "Closed stores",
+       "type": "PhysicalLocation"
+      }
+     ],
+     "type": "Item"
+    }
+   ],
+   "production": [
+    {
+     "label": "29 October 1945",
+     "agents": [],
+     "dates": [
+      {
+       "label": "29 October 1945",
+       "type": "Period"
+      }
+     ],
+     "type": "ProductionEvent",
+     "places": []
+    }
+   ],
+   "identifiers": [
+    {
+     "value": "WT/D/1/20/1/81/46",
+     "type": "Identifier",
+     "identifierType": {
+      "id": "calm-ref-no",
+      "type": "IdentifierType",
+      "label": "Calm RefNo"
+     }
+    },
+    {
+     "value": "b33238583",
+     "type": "Identifier",
+     "identifierType": {
+      "id": "sierra-system-number",
+      "type": "IdentifierType",
+      "label": "Sierra system number"
+     }
+    }
+   ],
+   "languages": [],
+   "type": "Work"
+  },
+  {
+   "id": "jzcfkj2j",
+   "title": "M0007112: Ink drawing of a man in a 15th century herbal manuscript",
+   "thumbnail": {
+    "url": "https://iiif.wellcomecollection.org/thumbs/b33222940_0001.jp2/full/!200,200/0/default.jpg",
+    "license": {
+     "id": "pdm",
+     "type": "License",
+     "label": "Public Domain Mark",
+     "url": "https://creativecommons.org/share-your-work/public-domain/pdm/"
+    },
+    "accessConditions": [],
+    "locationType": {
+     "id": "thumbnail-image",
+     "type": "LocationType",
+     "label": "Thumbnail image"
+    },
+    "type": "DigitalLocation"
+   },
+   "items": [
+    {
+     "id": "rp2vtvkv",
+     "identifiers": [
+      {
+       "value": "i20969508",
+       "type": "Identifier",
+       "identifierType": {
+        "id": "sierra-system-number",
+        "type": "IdentifierType",
+        "label": "Sierra system number"
+       }
+      },
+      {
+       "value": "2096950",
+       "type": "Identifier",
+       "identifierType": {
+        "id": "sierra-identifier",
+        "type": "IdentifierType",
+        "label": "Sierra identifier"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "locationType": {
+        "id": "closed-stores",
+        "type": "LocationType",
+        "label": "Closed stores"
+       },
+       "label": "Closed stores",
+       "type": "PhysicalLocation"
+      }
+     ],
+     "type": "Item"
+    },
+    {
+     "identifiers": [],
+     "locations": [
+      {
+       "url": "https://iiif.wellcomecollection.org/presentation/v2/b33222940",
+       "license": {
+        "id": "pdm",
+        "type": "License",
+        "label": "Public Domain Mark",
+        "url": "https://creativecommons.org/share-your-work/public-domain/pdm/"
+       },
+       "locationType": {
+        "id": "iiif-presentation",
+        "type": "LocationType",
+        "label": "IIIF Presentation API"
+       },
+       "type": "DigitalLocation"
+      }
+     ],
+     "type": "Item"
+    }
+   ],
+   "production": [
+    {
+     "label": "30 July 1940",
+     "agents": [],
+     "dates": [
+      {
+       "label": "30 July 1940",
+       "type": "Period"
+      }
+     ],
+     "type": "ProductionEvent",
+     "places": []
+    }
+   ],
+   "identifiers": [
+    {
+     "value": "WT/D/1/20/1/60/100",
+     "type": "Identifier",
+     "identifierType": {
+      "id": "calm-ref-no",
+      "type": "IdentifierType",
+      "label": "Calm RefNo"
+     }
+    },
+    {
+     "value": "b33222940",
+     "type": "Identifier",
+     "identifierType": {
+      "id": "sierra-system-number",
+      "type": "IdentifierType",
+      "label": "Sierra system number"
+     }
+    }
+   ],
+   "languages": [],
+   "type": "Work"
+  }
+ ]
+}

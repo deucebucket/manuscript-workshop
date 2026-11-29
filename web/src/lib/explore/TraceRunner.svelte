@@ -255,7 +255,7 @@
   .msg { padding: 24px; color: var(--muted); margin: 0; }
   .bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .bar button { padding: 0 6px; }
-  button.on { background: var(--accent); color: #17120b; border-color: var(--accent); }
+  button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .sure { display: flex; gap: 10px; align-items: flex-start; color: var(--muted); font-size: 0.9rem; line-height: 1.4; min-height: 44px; }
   .sure input { width: 24px; height: 24px; flex: none; margin: 0; }
   .tally { margin: 0; font-size: 1.05rem; }
@@ -270,7 +270,7 @@
   .row.end { justify-content: flex-end; }
   .fine { margin: 0; color: var(--muted); font-size: 0.8rem; }
   button.primary, button.ghost { min-height: 48px; padding: 0 18px; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; }
-  button.primary { background: var(--accent); color: #17120b; border: 1px solid var(--accent); }
+  button.primary { background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); }
   button.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); font-weight: 600; }
   button:disabled { opacity: 0.4; cursor: default; }
   .wide { width: 100%; }

@@ -98,8 +98,12 @@ fn short(state: &AppState) -> ApiResult<Duration> {
     Ok(Duration::from_secs(kb_cfg(state)?.timeout_secs))
 }
 
-/// `GET /api/kb/status`: index size, build time, whether generation is available.
+/// `GET /api/kb/status`: index size, build time, whether generation is available; or
+/// `{"enabled": false}` when no knowledge base is configured (the other `/api/kb/*` routes 404).
 pub async fn status(State(state): State<AppState>) -> ApiResult<Json<Value>> {
+    if state.cfg.kb.is_none() {
+        return Ok(Json(serde_json::json!({"enabled": false})));
+    }
     let t = short(&state)?;
     Ok(Json(run(&state, vec!["status".into(), "--json".into()], t).await?))
 }
@@ -195,11 +199,11 @@ mod tests {
     #[test]
     fn ids_and_text_are_checked() {
         assert!(clean_id("f1r", "page").is_ok());
-        assert!(clean_id("f2r1", "page").is_ok());
+        assert!(clean_id("f67r2", "page").is_ok());
         assert!(clean_id("--root=/", "page").is_err());
         assert!(clean_id("a b", "page").is_err());
         assert!(clean_text("  ", "q").is_err());
-        assert!(clean_text("is this sign a period", "q").is_ok());
+        assert!(clean_text("is daiin a period", "q").is_ok());
         assert!(clean_text(&"x".repeat(MAX_TEXT + 1), "q").is_err());
         assert!(clean_text("bad\u{0}", "q").is_err());
     }

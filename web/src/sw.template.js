@@ -2,7 +2,9 @@
  *  - app shell and hashed assets: precached, cache-first
  *  - other static files (icons, manifest, svg): stale-while-revalidate
  *  - /api/ GETs: network-first, cached copy only when offline; never non-GET, never event streams
- *  - /tiles/ (content-addressed page tiles): cache-first in a bucket kept across deploys, so a page
+ *  - the library lists (manuscripts, and the pages of each) are fetched into the API cache when the
+ *    worker starts and when the page asks (WARM_LISTS), so the library opens offline after one visit
+ *  - /tiles/ (content-addressed page tiles): cache-first in a bucket kept across builds, so a page
  *    seen once opens again with no network at all; capped at TILE_LIMIT entries, oldest dropped
  */
 const VERSION = '__VERSION__';
@@ -23,11 +25,31 @@ self.addEventListener('activate', (e) => {
     const keep = new Set([SHELL, RUNTIME, API, TILES]);
     for (const k of await caches.keys()) if (k.startsWith('ws-') && !keep.has(k)) await caches.delete(k);
     await self.clients.claim();
+    await warmLists();
   })());
 });
 
+// The library lists, so a first visit is enough to browse the library offline.
+async function warmLists() {
+  try {
+    const cache = await caches.open(API);
+    const res = await fetch('/api/manuscripts', { credentials: 'same-origin' });
+    if (!res.ok) return;
+    await cache.put('/api/manuscripts', res.clone());
+    const list = await res.json();
+    for (const m of Array.isArray(list) ? list.slice(0, 50) : []) {
+      const url = `/api/manuscripts/${encodeURIComponent(m.slug)}/pages`;
+      const r = await fetch(url, { credentials: 'same-origin' }).catch(() => null);
+      if (r && r.ok) await cache.put(url, r);
+    }
+  } catch { /* offline or signed out: try again next time */ }
+}
+
 // The page asks for the new worker to take over when the person taps "Reload".
-self.addEventListener('message', (e) => { if (e.data === 'SKIP_WAITING') self.skipWaiting(); });
+self.addEventListener('message', (e) => {
+  if (e.data === 'SKIP_WAITING') self.skipWaiting();
+  else if (e.data === 'WARM_LISTS') e.waitUntil(warmLists());
+});
 
 const isStream = (req, url) => /\/(stream|events)\/?$/.test(url.pathname) || (req.headers.get('accept') || '').includes('text/event-stream');
 

@@ -4,7 +4,15 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum Source {
     Iiif { manifest_url: String },
+    /// A folder of images. `path` is relative to the library root when the folder lies inside it,
+    /// else the absolute path it was read from on the importing machine (informational only).
     Folder { path: String },
+    /// A zip of images; `path` as for `Folder`.
+    Zip { path: String },
+    /// A PDF; `path` as for `Folder`.
+    Pdf { path: String },
+    /// One image file, imported as a one-page manuscript; `path` as for `Folder`.
+    Image { path: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -1,6 +1,7 @@
 //! Loading, approving, dispatching and hot-reloading add-ons.
 use crate::approvals::{resolve, Approvals, Resolved};
 use crate::hostapi::{Ctx, HostApi};
+use crate::import::ImportHandle;
 use crate::manifest::{Manifest, ManifestError};
 use crate::wasm::{Limits, Runtime, WasmInstance};
 use serde::Serialize;
@@ -9,7 +10,8 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
-use ws_addon_sdk::{Addon, Event, Reply, UiNode};
+use std::sync::Arc;
+use ws_addon_sdk::{Addon, Event, Reply, ToolCommand, UiNode};
 use ws_store::Store;
 
 #[derive(Debug, thiserror::Error)]
@@ -65,7 +67,7 @@ pub struct AddonStatus {
 
 enum Runner {
     None,
-    Builtin(Box<dyn Addon>, HostApi),
+    Builtin(Box<dyn Addon>, Box<HostApi>),
     Wasm(Box<WasmInstance>),
 }
 
@@ -75,6 +77,8 @@ struct Entry {
     runner: Runner,
     status: Status,
     panel: Option<UiNode>,
+    /// Commands from the latest reply that had any (only with `ui:tool`).
+    commands: Vec<ToolCommand>,
     /// Directory and wasm sha256 of a sandboxed add-on (for hot reload).
     source: Option<(PathBuf, String)>,
     resolved: Resolved,
@@ -89,6 +93,8 @@ pub struct AddonHost {
     addons: BTreeMap<String, Entry>,
     /// The latest approvals handed in; hot reload judges new hashes against them.
     approvals: Approvals,
+    /// Handed to every add-on's host API, present and future.
+    importer: Option<Arc<dyn ImportHandle>>,
 }
 
 fn sha_hex(b: &[u8]) -> String {
@@ -132,7 +138,21 @@ impl AddonHost {
     }
 
     pub fn with_limits(store: Store, limits: Limits) -> AddonHost {
-        AddonHost { store, limits, runtime: None, modules: HashMap::new(), addons: BTreeMap::new(), approvals: Approvals::default() }
+        AddonHost { store, limits, runtime: None, modules: HashMap::new(), addons: BTreeMap::new(), approvals: Approvals::default(), importer: None }
+    }
+
+    /// Give add-ons the importer behind `import.preview`, `import.start` and
+    /// `discover.search` (each still needs its permission). Without one those
+    /// functions answer "import not available".
+    pub fn set_importer(&mut self, importer: Arc<dyn ImportHandle>) {
+        for e in self.addons.values_mut() {
+            match &mut e.runner {
+                Runner::Builtin(_, api) => api.set_importer(Some(importer.clone())),
+                Runner::Wasm(w) => w.api_mut().set_importer(Some(importer.clone())),
+                Runner::None => {}
+            }
+        }
+        self.importer = Some(importer);
     }
 
     /// Link an in-process first-party add-on and send it `Init`. Built-ins are
@@ -149,8 +169,9 @@ impl AddonHost {
         let settings = manifest.settings_json(overrides.as_ref());
         let (implicit, sha) = Approvals::builtin(&manifest);
         let resolved = resolve(&manifest, &sha, &implicit);
-        let api = HostApi::new(self.store.clone(), &manifest, resolved.granted.clone(), settings.clone());
-        let entry = Entry { manifest, settings, runner: Runner::Builtin(addon, api), status: Status::Active, panel: None, source: None, resolved };
+        let mut api = HostApi::new(self.store.clone(), &manifest, resolved.granted.clone(), settings.clone());
+        api.set_importer(self.importer.clone());
+        let entry = Entry { manifest, settings, runner: Runner::Builtin(addon, Box::new(api)), status: Status::Active, panel: None, commands: Vec::new(), source: None, resolved };
         self.install(entry)
     }
 
@@ -173,10 +194,10 @@ impl AddonHost {
         let source = Some((dir.to_path_buf(), sha.clone()));
         if !resolved.approved {
             let status = Status::PendingApproval { requested: manifest.granted() };
-            return self.install_inert(Entry { manifest, settings, runner: Runner::None, status, panel: None, source, resolved });
+            return self.install_inert(Entry { manifest, settings, runner: Runner::None, status, panel: None, commands: Vec::new(), source, resolved });
         }
         let runner = self.instantiate(&manifest, &bytes, &sha, &settings, &resolved.granted)?;
-        self.install(Entry { manifest, settings, runner, status: Status::Active, panel: None, source, resolved })
+        self.install(Entry { manifest, settings, runner, status: Status::Active, panel: None, commands: Vec::new(), source, resolved })
     }
 
     /// Load every `*/addon.toml` under `dir`. One that fails to load is
@@ -211,6 +232,11 @@ impl AddonHost {
     /// The latest panel an add-on replied with.
     pub fn panel(&self, id: &str) -> Option<UiNode> {
         self.addons.get(id)?.panel.clone()
+    }
+
+    /// The commands an add-on offers (empty unless it holds `ui:tool`).
+    pub fn commands(&self, id: &str) -> Vec<ToolCommand> {
+        self.addons.get(id).map(|e| e.commands.clone()).unwrap_or_default()
     }
 
     /// Send an event. A failure disables the add-on (status `Failed`); a
@@ -257,6 +283,7 @@ impl AddonHost {
         let outcome = if !resolved.approved { Ok(None) } else { self.instantiate(&manifest, bytes, &sha, &settings, &resolved.granted).map(Some) };
         let e = self.addons.get_mut(id).expect("entry exists");
         e.panel = None;
+        e.commands.clear();
         e.source = Some((dir, sha));
         e.resolved = resolved;
         match outcome {
@@ -309,7 +336,8 @@ impl AddonHost {
             let m = wasmtime::Module::new(&engine, bytes).map_err(|e| AddonError::Load(format!("{e:#}")))?;
             self.modules.insert(sha.to_string(), m);
         }
-        let api = HostApi::new(self.store.clone(), manifest, granted.to_vec(), settings.clone());
+        let mut api = HostApi::new(self.store.clone(), manifest, granted.to_vec(), settings.clone());
+        api.set_importer(self.importer.clone());
         let inst = WasmInstance::new(&engine, &self.modules[sha], api, self.limits).map_err(AddonError::Load)?;
         Ok(Runner::Wasm(Box::new(inst)))
     }
@@ -327,7 +355,7 @@ fn run(e: &mut Entry, event: &Event, ctx: Ctx) -> Result<Reply, AddonError> {
         Runner::Builtin(addon, api) => {
             api.set_ctx(ctx);
             catch_unwind(AssertUnwindSafe(|| {
-                let mut r = addon.handle(event.clone(), api);
+                let mut r = addon.handle(event.clone(), &mut **api);
                 r.log.extend(api.take_log());
                 r
             }))
@@ -342,6 +370,9 @@ fn run(e: &mut Entry, event: &Event, ctx: Ctx) -> Result<Reply, AddonError> {
             if reply.panel.is_some() {
                 e.panel = reply.panel.clone();
             }
+            if let Some(cmds) = &reply.commands {
+                e.commands = if e.resolved.granted.iter().any(|p| p == "ui:tool") { valid_commands(cmds) } else { Vec::new() };
+            }
             Ok(reply)
         }
         Err(msg) => {
@@ -349,4 +380,22 @@ fn run(e: &mut Entry, event: &Event, ctx: Ctx) -> Result<Reply, AddonError> {
             Err(AddonError::Failed { id, msg })
         }
     }
+}
+
+/// At most this many commands per add-on.
+const MAX_COMMANDS: usize = 32;
+
+/// Well-formed commands only: id 1-40 of `a-z 0-9 . _ -`, unique, a label of 1-80 characters,
+/// short shortcut and context strings.
+fn valid_commands(cmds: &[ToolCommand]) -> Vec<ToolCommand> {
+    let id_ok = |id: &str| (1..=40).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-'));
+    let mut out: Vec<ToolCommand> = Vec::new();
+    for c in cmds {
+        let label = c.label.trim();
+        let short = |s: &Option<String>| s.as_ref().is_none_or(|s| s.len() <= 40);
+        if out.len() < MAX_COMMANDS && id_ok(&c.id) && !label.is_empty() && label.chars().count() <= 80 && !label.contains(['\n', '\0']) && short(&c.shortcut) && short(&c.context) && out.iter().all(|o| o.id != c.id) {
+            out.push(ToolCommand { label: label.to_string(), ..c.clone() });
+        }
+    }
+    out
 }

@@ -2,7 +2,7 @@
 
 ## What you need
 
-- [Rust](https://rustup.rs) (stable, 1.85 or newer) with Cargo.
+- [Rust](https://rustup.rs) (stable, 1.94 or newer) with Cargo.
 - [Node.js](https://nodejs.org) 20 or newer with npm, to build the web app.
 - Optional: the `wasm32-unknown-unknown` Rust target to build add-ons
   (`rustup target add wasm32-unknown-unknown`).
@@ -43,17 +43,18 @@ example `cd web; npm ci; npm run build; cd ..`.
 ## Run
 
 ```sh
+target/release/ws init     # once
 target/release/ws serve
 ```
 
-On the first run, when you have not named a config with `--config` or
-`WS_CONFIG`, `ws` writes a starter config into your platform's config
-directory and prints where. Open the address it prints
-(`http://127.0.0.1:8460`) in a browser **on the same computer**. Stop it with
-Ctrl+C.
+`ws init` writes a starter config into your platform's config directory: local
+mode (a browser on this computer is you, no login), the agent API off, and two
+free loopback ports from 8470 up. `ws serve` prints the address to open in a
+browser **on the same computer**. Stop it with Ctrl+C. Without a config `ws`
+stops and tells you to run `ws init`; the native app writes the same starter
+config itself on its first run.
 
 `ws paths` shows the config file, data, library and cache directories in use.
-`ws init` writes the starter config without starting anything.
 
 The web app is found next to the binary: for a source build that is
 `web/dist`. Set `web_dist` in the config to serve it from somewhere else.
@@ -82,7 +83,8 @@ target/release/ws-native
 ```
 
 It reads the same config and database as `ws serve` (both can run at once) and
-shows approved add-on panels. Options: `ws-native --help`.
+shows approved add-on panels. See [the native app](native.md) for the workspace,
+layouts, scripting and screenshots; options: `ws-native --help`.
 
 ## Developing the web app
 

@@ -82,7 +82,7 @@ impl Counts {
 }
 
 fn panel(children: Vec<UiNode>) -> Reply {
-    Reply { panel: Some(UiNode::Column { children }), log: vec![] }
+    Reply { panel: Some(UiNode::Column { children }), ..Reply::default() }
 }
 
 impl Addon for Counts {

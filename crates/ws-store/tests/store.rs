@@ -21,18 +21,18 @@ fn new_ann(parent: Option<i64>) -> NewAnnotation {
     }
 }
 
-fn reader() -> Author {
-    Author::User("reader".into())
+fn alice() -> Author {
+    Author::User("alice".into())
 }
 
 #[test]
 fn annotation_write_emits_event_atomically() {
     let (_d, s) = open();
-    let (a, e) = s.create_annotation(&new_ann(None), &reader()).unwrap();
+    let (a, e) = s.create_annotation(&new_ann(None), &alice()).unwrap();
     assert_eq!(e.kind, "annotation.created");
     assert_eq!(e.payload["id"], a.id);
-    assert_eq!(e.author, reader());
-    assert_eq!(a.author, reader());
+    assert_eq!(e.author, alice());
+    assert_eq!(a.author, alice());
     assert_eq!(a.tags, vec!["t1".to_string(), "t2".to_string()]);
     let ev = s.events_since(0, 100).unwrap();
     assert_eq!(ev.len(), 1);
@@ -43,7 +43,7 @@ fn annotation_write_emits_event_atomically() {
 fn events_are_gapless() {
     let (_d, s) = open();
     for _ in 0..50 {
-        s.create_annotation(&new_ann(None), &reader()).unwrap();
+        s.create_annotation(&new_ann(None), &alice()).unwrap();
     }
     let ev = s.events_since(0, 100).unwrap();
     assert_eq!(ev.len(), 50);
@@ -56,8 +56,8 @@ fn events_are_gapless() {
 #[test]
 fn token_roundtrip() {
     let (d, s) = open();
-    let t = s.add_agent_token("helper-agent").unwrap();
-    assert_eq!(s.resolve_token(&t).unwrap(), Some(Author::Agent("helper-agent".into())));
+    let t = s.add_agent_token("claude-code").unwrap();
+    assert_eq!(s.resolve_token(&t).unwrap(), Some(Author::Agent("claude-code".into())));
     assert_eq!(s.resolve_token("wrong").unwrap(), None);
     drop(s);
     // plaintext must not appear anywhere in the db files
@@ -70,16 +70,16 @@ fn token_roundtrip() {
 #[test]
 fn parent_must_exist() {
     let (_d, s) = open();
-    assert!(s.create_annotation(&new_ann(Some(999)), &reader()).is_err());
+    assert!(s.create_annotation(&new_ann(Some(999)), &alice()).is_err());
     assert!(s.events_since(0, 10).unwrap().is_empty());
-    let (p, _) = s.create_annotation(&new_ann(None), &reader()).unwrap();
-    assert!(s.create_annotation(&new_ann(Some(p.id)), &reader()).is_ok());
+    let (p, _) = s.create_annotation(&new_ann(None), &alice()).unwrap();
+    assert!(s.create_annotation(&new_ann(Some(p.id)), &alice()).is_ok());
 }
 
 #[test]
 fn backup_restores() {
     let (d, s) = open();
-    s.create_annotation(&new_ann(None), &reader()).unwrap();
+    s.create_annotation(&new_ann(None), &alice()).unwrap();
     s.create_annotation(&new_ann(None), &Author::Agent("x".into())).unwrap();
     let dest = d.path().join("backup.db");
     s.backup_to(&dest).unwrap();
@@ -94,7 +94,7 @@ fn backup_restores() {
 #[test]
 fn update_annotation_emits_event() {
     let (_d, s) = open();
-    let (a, _) = s.create_annotation(&new_ann(None), &reader()).unwrap();
+    let (a, _) = s.create_annotation(&new_ann(None), &alice()).unwrap();
     let who = Author::Agent("x".into());
     let (u, e) = s
         .update_annotation(a.id, Some("new".into()), Some("resolved".into()), Some(vec!["z".into()]), &who)
@@ -102,7 +102,7 @@ fn update_annotation_emits_event() {
     assert_eq!(u.body, "new");
     assert_eq!(u.status.as_deref(), Some("resolved"));
     assert_eq!(u.tags, vec!["z".to_string()]);
-    assert_eq!(u.author, reader());
+    assert_eq!(u.author, alice());
     assert_eq!(e.kind, "annotation.updated");
     assert_eq!(e.author, who);
     assert_eq!(e.payload["id"], a.id);
@@ -149,7 +149,7 @@ fn manuscripts_and_pages_upsert_and_list() {
 fn append_event_roundtrip() {
     let (_d, s) = open();
     assert_eq!(s.last_event_seq().unwrap(), 0);
-    let e = s.append_event(&reader(), "focus", serde_json::json!({"page":"f1r"})).unwrap();
+    let e = s.append_event(&alice(), "focus", serde_json::json!({"page":"f1r"})).unwrap();
     assert_eq!(e.seq, 1);
     assert_eq!(s.last_event_seq().unwrap(), 1);
     assert_eq!(s.events_since(0, 10).unwrap(), vec![e]);

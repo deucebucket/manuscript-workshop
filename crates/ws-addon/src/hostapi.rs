@@ -1,7 +1,9 @@
 //! The host functions an add-on can call, each checked against its granted permissions.
 use crate::manifest::Manifest;
 use serde_json::{json, Value};
+use crate::import::ImportHandle;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 use ws_core::{Author, CountChange, COLLECTION_OVERLAY};
 use ws_store::{PagePolicy, Precondition, RecordWrite, Store};
 
@@ -27,11 +29,14 @@ impl Ctx {
 /// and backs the `ws.call` import for wasm add-ons.
 pub struct HostApi {
     store: Store,
-    id: String,
+    pub(crate) id: String,
     perms: BTreeSet<String>,
     settings: Value,
     ctx: Ctx,
     log: Vec<String>,
+    pub(crate) importer: Option<Arc<dyn ImportHandle>>,
+    /// Plan ids this add-on got from its own `import.preview`.
+    pub(crate) own_plans: Vec<String>,
 }
 
 type Res = Result<Value, String>;
@@ -46,7 +51,14 @@ impl HostApi {
             settings,
             ctx: Ctx::system(),
             log: Vec::new(),
+            importer: None,
+            own_plans: Vec::new(),
         }
+    }
+
+    /// The importer behind `import.*` and `discover.search`; without one they answer "import not available".
+    pub fn set_importer(&mut self, importer: Option<Arc<dyn ImportHandle>>) {
+        self.importer = importer;
     }
 
     pub fn set_ctx(&mut self, ctx: Ctx) {
@@ -58,7 +70,7 @@ impl HostApi {
         std::mem::take(&mut self.log)
     }
 
-    fn need(&self, perm: &str) -> Result<(), String> {
+    pub(crate) fn need(&self, perm: &str) -> Result<(), String> {
         if self.perms.contains(perm) { Ok(()) } else { Err(format!("permission denied: {perm}")) }
     }
 
@@ -74,11 +86,11 @@ impl HostApi {
         Ok(c)
     }
 
-    fn author(&self) -> Author {
+    pub(crate) fn author(&self) -> Author {
         Author::Agent(format!("addon-{}", self.id))
     }
 
-    fn on_behalf(&self) -> Option<String> {
+    pub(crate) fn on_behalf(&self) -> Option<String> {
         self.ctx.user.as_ref().map(|u| u.to_string())
     }
 
@@ -201,6 +213,7 @@ impl HostApi {
                 })?;
                 Ok(json!({"version": rec.version, "changed": ev.is_some()}))
             }
+            "import.preview" | "import.start" | "discover.search" => self.import_call(func, &args),
             _ => Err("unknown fn".into()),
         }
     }

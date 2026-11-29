@@ -7,12 +7,14 @@ mod events;
 mod manuscripts;
 mod migrate;
 mod records;
+mod removal;
 mod tokens;
 
 pub use chat::{ChatConversation, ChatMessage, CHAT_ROLES, EVENT_CHAT_MESSAGE};
 pub use counts::EVENT_COUNTS_UPDATED;
 pub use records::{PagePolicy, Precondition, Record, RecordMeta, RecordWrite, EVENT_RECORD_UPDATED};
-pub use manuscripts::EVENT_MANUSCRIPT_IMPORTED;
+pub use manuscripts::{page_id_problem, EVENT_MANUSCRIPT_IMPORTED};
+pub use removal::{ManuscriptRefs, RemovedRows, EVENT_IMPORT_REMOVED};
 
 use rusqlite::Connection;
 use std::path::Path;

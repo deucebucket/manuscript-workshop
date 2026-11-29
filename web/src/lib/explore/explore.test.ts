@@ -19,7 +19,7 @@ const lines = [
 const crop = { page: 'p', x: 0.1, y: 0.1, w: 0.6, h: 0.1 };
 
 describe('reveal', () => {
-  it('lines in a crop and sign counts', () => {
+  it('lines in a crop and letter counts', () => {
     const ls = linesInCrop(lines, crop);
     expect(ls.map((l) => l.n)).toEqual(['1', '2']);
     expect(countMatches(ls, '[ktpf]')).toBe(2 + 2);
@@ -84,7 +84,7 @@ describe('progress', () => {
   it('counts tasks, pages and tested ideas', () => {
     const n = (id: number, author: string, tags: string[], page = 'f1r', fields: Record<string, unknown> | null = null) =>
       ({ id, page, author, kind: 'tag', body: '', x: 0, y: 0, tags, parent: null, fields, created_ms: now });
-    const notes = [n(1, 'alice', ['explore', 'task:a']), n(2, 'alice', ['explore'], 'p1', { task: 'b' }), n(3, 'agent:x', ['explore', 'task:c']), n(4, 'alice', ['wheat'], 'p3')];
+    const notes = [n(1, 'alice', ['explore', 'task:a']), n(2, 'alice', ['explore'], 'f2r', { task: 'b' }), n(3, 'agent:x', ['explore', 'task:c']), n(4, 'alice', ['wheat'], 'f76v')];
     const p = progress(notes, 'alice', [{ author: 'alice', ts_ms: now, data: { prereg: {} } }, { author: 'alice', ts_ms: now, data: {} }], now);
     expect([...p.tasksDone].sort()).toEqual(['a', 'b']);
     expect(p.pages.size).toBe(3);
@@ -97,8 +97,8 @@ describe('progress', () => {
 describe('prereg', () => {
   it('drafts and exports', () => {
     expect(ideaTitle('The tails cross lines. Maybe they mark something.')).toBe('The tails cross lines.');
-    const p = draftPrereg('The tails cross lines on purpose.', 'p4');
-    expect(p.question).toBe('Is it true that the tails cross lines on purpose (starting from p4)?');
+    const p = draftPrereg('The tails cross lines on purpose.', 'f16r');
+    expect(p.question).toBe('Is it true that the tails cross lines on purpose (starting from f16r)?');
     const idea = { key: 'i1', author: 'alice', ts_ms: new Date(2026, 10, 22).getTime(), data: { text: 'The tails cross lines.\nSecond line', prereg: p } };
     expect(ideaFileName(idea)).toBe('2026-11-22-the-tails-cross-lines.md');
     const md = ideaMarkdown(idea, 'sample-codex');
@@ -109,21 +109,21 @@ describe('prereg', () => {
 
 describe('concepts', () => {
   const c = (key: string, terms: string[], cs = false) => ({ key, page: null, version: 1, author: 'a', ts_ms: 0, data: { title: key, terms, body: 'b', case: cs } }) as Concept;
-  const m = buildMatcher([c('abc', ['ABC'], true), c('loops', ['loops', 'bench loops']), c('ab', ['Group A/B'])]);
+  const m = buildMatcher([c('tei', ['TEI'], true), c('ligature', ['ligature', 'double ligature']), c('ab', ['Hands A/B'])]);
   it('finds whole words, longest first, with case rules', () => {
-    expect(findTerms(m, 'The bench loops in ABC, not abc.')).toEqual([[4, 15, 'loops'], [19, 22, 'abc']]);
-    expect(termAt(m, 'two Loops letters', 6)).toBe('loops');
-    expect(termAt(m, 'loopsy', 2)).toBe(null);
-    expect(findTerms(m, 'Group A/B split')[0][2]).toBe('ab');
+    expect(findTerms(m, 'The double ligature in TEI, not tei.')).toEqual([[4, 19, 'ligature'], [23, 26, 'tei']]);
+    expect(termAt(m, 'two Ligature letters', 6)).toBe('ligature');
+    expect(termAt(m, 'ligaturey', 2)).toBe(null);
+    expect(findTerms(m, 'Hands A/B split')[0][2]).toBe('ab');
   });
 });
 
 describe('kb fallback', () => {
   const f = (key: string, title: string, body: string) => ({ key, page: null, version: 1, author: 'a', ts_ms: 0, data: { title, body, source: null, tags: [], status: 'info', round: null, region: null } }) as Finding;
   it('ranks findings by shared words', () => {
-    expect(words('Do the loops strokes mean the loops?')).toEqual(['loops', 'strokes', 'mean']);
-    const hits = rankFindings([f('k1', 'Extended loops strokes', 'length follows type'), f('k2', 'Held pairs', 'other marks'), f('k3', 'Nubs on loops legs', 'rare')], 'loops strokes');
-    expect(hits.map((h) => h.key)).toEqual(['k1', 'k3']);
+    expect(words('Do the ligature strokes mean the ligature?')).toEqual(['ligature', 'strokes', 'mean']);
+    const hits = rankFindings([f('r17', 'Test 17: extended ligature strokes', 'length follows type'), f('r60', 'Test 60: held pairs', 'merchant marks'), f('r33', 'Nubs on ligature legs', 'rare')], 'ligature strokes');
+    expect(hits.map((h) => h.key)).toEqual(['r17', 'r33']);
   });
 });
 

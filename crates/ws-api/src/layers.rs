@@ -80,6 +80,9 @@ fn valid_name(s: &str, max: usize) -> bool {
         && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
 }
 
+/// `/iiif-layers/{m}/{p}/{key}/{layer}/{*path}`.
+type TileParams = (String, String, String, String, String);
+
 pub(crate) fn valid_layer_id(s: &str) -> bool {
     valid_name(s, 64)
 }
@@ -503,7 +506,7 @@ pub enum Prerendered {
 /// Render the configured pre-render layers of one page and tile them, unless a rendering for the
 /// current renderer version is already there (`ws layers prerender`; resumable by design).
 pub async fn prerender_page(state: &AppState, m: &str, p: &str) -> Result<Prerendered, String> {
-    let cfg = state.cfg.layers.clone().ok_or("no [layers] section in the config")?;
+    let cfg = state.layers_cfg().ok_or("no [layers] section in the config")?;
     if cfg.prerender.is_empty() {
         return Err("[layers] prerender is empty: nothing to pre-render".into());
     }
@@ -542,7 +545,7 @@ pub(crate) async fn get_layers(
     Query(q): Query<LayersQuery>,
 ) -> ApiResult<Json<Value>> {
     let page = require_page(&state.store, &m, &p).await?;
-    let Some(cfg) = state.cfg.layers.clone() else {
+    let Some(cfg) = state.layers_cfg() else {
         return Ok(reply("disabled", None, vec![], None));
     };
     if !valid_name(&m, 128) || !valid_name(&p, 128) {
@@ -635,14 +638,11 @@ impl TapRetry for Json<Value> {
     }
 }
 
-/// `(manuscript, page, key, layer, rest)` of a layer tile URL.
-type TilePath = (String, String, String, String, String);
-
 /// `GET /iiif-layers/{m}/{p}/{key}/{layer}/{*path}`: `info.json` or a tile
 /// of a finished rendering, held to [`serve_under`] like `/iiif`.
 pub(crate) async fn tile(
     State(state): State<AppState>,
-    params: Result<Path<TilePath>, PathRejection>,
+    params: Result<Path<TileParams>, PathRejection>,
     req: Request,
 ) -> ApiResult<Response> {
     let not_found = || ApiError::not_found("no such tile");

@@ -1,4 +1,5 @@
 import { groupParts, mergeParts, type OverlayMeta } from './overlay';
+import type { JobStatusDto, PlanViewDto, RemovePreviewDto, TextPreviewDto } from './importer';
 
 export type Shape =
   | { type: 'point'; x: number; y: number }
@@ -10,7 +11,11 @@ export const KINDS: Kind[] = ['note', 'question', 'finding', 'footnote', 'tag'];
 
 export interface Manuscript { slug: string; title: string; license: string | null }
 export interface ImageVersion { sha256: string; width: number; height: number }
-export interface Page { manuscript: string; page: string; label: string; order: number; image: ImageVersion }
+export interface Page {
+  manuscript: string; page: string; label: string; order: number; image: ImageVersion;
+  /** Thumbnail at a versioned, immutable URL (newer servers); cached for good, works offline once seen. */
+  thumb?: string | null;
+}
 export interface PageDetail extends Page {
   tiles_url: string;
   /** The same tiles at a content-addressed URL (cached for good); absent while the pyramid is being rebuilt. */
@@ -51,6 +56,16 @@ export interface CountsExport {
   manuscript: string; fields: string[]; pages_total: number; pages_counted: number;
   pages: { page: string; label: string; counts: Record<string, number | null>; missing: string[] }[];
 }
+export interface CatalogueRow {
+  index: number; id: string | null; manifest_url: string | null; title: string | null; shelfmark: string | null;
+  date: string | null; licence: string | null; institution: string | null;
+}
+export interface DiscoverHit {
+  source: string; title: string; institution: string | null; shelfmark: string | null; date: string | null;
+  licence: string | null; thumbnail: string | null; manifest_url: string; landing_url: string | null;
+}
+export interface DiscoverSource { source: string; name: string; hits: DiscoverHit[]; error: { kind: string; message: string } | null }
+export interface DiscoverAnswer { sources: DiscoverSource[]; available: string[]; page: number }
 
 /** A versioned research record as the API returns it. */
 export interface RecordView<T> { key: string; page: string | null; version: number; author: string; ts_ms: number; data: T }
@@ -94,7 +109,7 @@ export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
 
-async function call<T>(url: string, init?: RequestInit): Promise<T> {
+export async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   if (!res.ok) {
     let code = 'error', msg = `${res.status} ${res.statusText}`;
@@ -104,12 +119,12 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-const enc = encodeURIComponent;
+export const enc = encodeURIComponent;
 
 /** The shared symbol-set copy per manuscript (see `api.symbols`). */
 const SYMBOLS_TTL_MS = 5 * 60_000;
 const symbolsCache = new Map<string, { at: number; p: Promise<import('./lab').SymbolSet[]> }>();
-const json = (method: string, body: unknown): RequestInit => ({
+export const json = (method: string, body: unknown): RequestInit => ({
   method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
 });
 
@@ -132,8 +147,9 @@ export const api = {
   me: () => call<{ author: string }>('/api/me'),
   countsExport: (m: string) => call<CountsExport>(`/api/manuscripts/${enc(m)}/counts/export`),
   eventsSince: (since: number) => call<WsEvent[]>(`/api/events?since=${since}&limit=500`),
+  /** Files the assistant may cite (`{enabled: false}` without an assistant, read as none). */
+  chatSources: () => call<string[] | { enabled: false }>('/api/chat/sources').then((s) => (Array.isArray(s) ? s : [])),
   info: (tilesUrl: string) => call<{ sizes?: { width: number; height: number }[] }>(`${tilesUrl}/info.json`),
-  assistantSources: () => call<string[]>('/api/chat/sources'),
   findings: (m: string, q: { page?: string; scope?: 'book' } = {}) => {
     const qs = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString();
     return call<Finding[]>(`/api/manuscripts/${enc(m)}/findings${qs ? `?${qs}` : ''}`);
@@ -206,12 +222,38 @@ export const api = {
   fontVariants: (m: string) => call<import('./fontchoice').FontVariant[]>(`/api/manuscripts/${enc(m)}/font/variants`),
   /** The font file's address: it names the variant and the hash, so a new font is a new URL and is never served from an old cache. */
   fontUrl: (m: string, variant = 'default', sha = '') => `/api/manuscripts/${enc(m)}/font?variant=${encodeURIComponent(variant)}${sha ? `&v=${sha.slice(0, 16)}` : ''}`,
+  importPreview: (input: string) =>
+    call<{ plan_id: string; plan: PlanViewDto; expires_in_s: number }>('/api/import/preview', json('POST', { input })),
+  importStart: (plan_id: string, edits: Record<string, string | boolean>) =>
+    call<{ job: JobStatusDto }>('/api/import', json('POST', { plan_id, edits })),
+  importJobs: () => call<{ jobs: JobStatusDto[] }>('/api/import/jobs'),
+  importCancel: (id: number) => call<{ cancelled: boolean }>(`/api/import/jobs/${id}/cancel`, json('POST', {})),
+  catalogueRows: (upload_id: string) =>
+    call<{ columns: string[]; detected: Record<string, number | null>; rows: CatalogueRow[] }>('/api/import/catalogue/preview', json('POST', { upload_id })),
+  catalogueImport: (upload_id: string, rows: number[] | 'all') =>
+    call<{ results: ({ index: number; job: JobStatusDto } | { index: number; error: string })[] }>('/api/import/catalogue', json('POST', { upload_id, rows })),
+  discover: (q: string, source?: string, page = 1) =>
+    call<DiscoverAnswer>(`/api/discover?q=${enc(q)}${source ? `&source=${enc(source)}` : ''}&page=${page}`),
+  textsPreview: (m: string, body: Blob | string, name: string, format?: string) =>
+    call<TextPreviewDto>(`/api/manuscripts/${enc(m)}/texts/preview?name=${enc(name)}${format ? `&format=${enc(format)}` : ''}`,
+      { method: 'POST', headers: { 'content-type': 'text/plain' }, body }),
+  textsImport: (m: string, text_id: string, layer: string) =>
+    call<{ written: number; unchanged: number }>(`/api/manuscripts/${enc(m)}/texts`, json('POST', { text_id, layer })),
+  removePreview: (m: string) => call<RemovePreviewDto>(`/api/manuscripts/${enc(m)}/remove-preview`),
+  removeManuscript: (m: string, confirm: string) =>
+    call<{ removed: { pages_removed: number } }>(`/api/manuscripts/${enc(m)}?confirm=${enc(confirm)}`, { method: 'DELETE' }),
   chatList: () => call<ChatConversation[]>('/api/chat'),
   chatStatus: () => call<{ queue: ChatJob[]; max_queue: number }>('/api/chat/status'),
   chatMessages: (id: string) => call<ChatMessage[]>(`/api/chat/${enc(id)}`),
   chatSend: (id: string, body: { text: string; page_id: string | null; attach_page: boolean; source: string | null; composition?: string | null; equation?: string | null }) =>
     call<ChatSent>(`/api/chat/${enc(id)}/messages`, json('POST', body)),
 };
+
+/** The content-addressed tiles of a page in a list (the same form as `tiles_versioned`), and the plain address. */
+export const pageTiles = (p: Pick<Page, 'manuscript' | 'page' | 'image'>) => ({
+  versioned: `/tiles/${encodeURIComponent(p.manuscript)}/${encodeURIComponent(p.page)}/${p.image.sha256.slice(0, 12)}`,
+  plain: `/iiif/${encodeURIComponent(p.manuscript)}/${encodeURIComponent(p.page)}`,
+});
 
 /** Smallest advertised size of an IIIF level-0 image, as a thumbnail URL. */
 export function thumbUrl(tilesUrl: string, info: { sizes?: { width: number }[] }): string | null {

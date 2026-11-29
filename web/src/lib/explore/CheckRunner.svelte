@@ -80,7 +80,7 @@
     <p class="prompt">{t.check?.question ?? t.prompt ?? 'Which reading matches the ink?'}</p>
     <p class="where">Item {at + 1} of {items.length} · page {item.region.page}{item.line ? ` · line ${item.line}` : ''}{mine(item.id) ? ` · you answered: ${mine(item.id)}` : ''}</p>
     <div class="visual">
-      <CropView {m} crop={item.region} label="Crop of the page: the unit in question" zoomable maxHeight="38dvh" />
+      <CropView {m} crop={item.region} line={item.line ?? null} label="Crop of the page: the unit in question" zoomable maxHeight="38dvh" />
     </div>
     <ul class="readings" aria-label="The readings of this unit">
       {#each readings as r}<li><span class="lab">{r.label}</span><span class="txt">{r.text === '' ? '(nothing)' : r.text}</span></li>{/each}
@@ -126,10 +126,10 @@
   .ctx dd { margin: 0; font-family: ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
   .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
   .options button { min-height: 56px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
-  .options button.on { background: var(--accent); color: #17120b; border-color: var(--accent); }
+  .options button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .row { display: flex; gap: 8px; }
   .row .ghost, .primary { min-height: 48px; padding: 0 18px; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
-  .primary { background: var(--accent); color: #17120b; border-color: var(--accent); font-weight: 700; }
+  .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
   button:disabled { opacity: 0.4; cursor: default; }
   .err { margin: 0; color: #ffb4a8; }
   .queued, .all { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--accent); }

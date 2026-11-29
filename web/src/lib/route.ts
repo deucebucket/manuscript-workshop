@@ -1,6 +1,6 @@
 import { isValidId } from './layers';
 
-export type View = 'page' | 'research' | 'tests' | 'chat' | 'lab' | 'explore' | 'filters' | 'compare';
+export type View = 'page' | 'research' | 'tests' | 'chat' | 'lab' | 'fonts' | 'explore' | 'groups' | 'filters' | 'atlas' | 'compare' | 'label';
 /** `l` and `c` (filters view only): the shown layer and the layer compared against it.
  *  `a` and `b` (compare view only): left and right reading targets (`page:<id>` or `item:<key>`). */
 export interface Route { m: string | null; p: string | null; view: View; t: string | null; l?: string | null; c?: string | null; a?: string | null; b?: string | null }
@@ -13,12 +13,13 @@ const empty = (view: View = 'page'): Route => ({ m: null, p: null, view, t: null
  * `#/tests` and `#/explore` name a view without a manuscript (install shortcuts): the app fills in the first manuscript.
  * Anything else is the empty route.
  * `#/m/<slug>/p/<page>/filters[?l=<layer>&c=<layer>]` is the filters view of a page (ids that fail the id grammar are dropped).
+ * `#/m/<slug>/atlas[/<type>[/<tab>]]` is the atlas view (`t` is `<type>` or `<type>/<tab>`).
  */
 export function parseHash(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#/, '').split('?', 2);
   const h = path;
   if (/^\/chat\/?$/.test(h)) return empty('chat');
-  const bare = /^\/(lab|research|tests|explore|compare)\/?$/.exec(h);
+  const bare = /^\/(lab|research|tests|fonts|explore|groups|atlas|compare)\/?$/.exec(h);
   if (bare) return empty(bare[1] as View);
   const d = decodeURIComponent;
   let mt = /^\/m\/([^/]+)\/compare\/?$/.exec(h);
@@ -35,8 +36,16 @@ export function parseHash(hash: string): Route {
   if (mt) return { m: d(mt[1]), p: null, view: 'research', t: null };
   mt = /^\/m\/([^/]+)\/lab(?:\/([^/]+))?\/?$/.exec(h);
   if (mt) return { m: d(mt[1]), p: null, view: 'lab', t: mt[2] ? d(mt[2]) : null };
+  mt = /^\/m\/([^/]+)\/groups(?:\/([^/]+))?\/?$/.exec(h);
+  if (mt) return { m: d(mt[1]), p: null, view: 'groups', t: mt[2] ? d(mt[2]) : null };
+  mt = /^\/m\/([^/]+)\/fonts(?:\/([^/]+))?\/?$/.exec(h);
+  if (mt) return { m: d(mt[1]), p: null, view: 'fonts', t: mt[2] ? d(mt[2]) : null };
   mt = /^\/m\/([^/]+)\/explore((?:\/[^/]+){0,2})\/?$/.exec(h);
   if (mt) return { m: d(mt[1]), p: null, view: 'explore', t: mt[2] ? mt[2].slice(1).split('/').map(d).join('/') : null };
+  mt = /^\/m\/([^/]+)\/atlas((?:\/[^/]+){0,2})\/?$/.exec(h);
+  if (mt) return { m: d(mt[1]), p: null, view: 'atlas', t: mt[2] ? mt[2].slice(1).split('/').map(d).join('/') : null };
+  mt = /^\/m\/([^/]+)\/label\/?$/.exec(h);
+  if (mt) return { m: d(mt[1]), p: null, view: 'label', t: null };
   mt = /^\/m\/([^/]+)\/tests(?:\/([^/]+))?\/?$/.exec(h);
   if (mt) return { m: d(mt[1]), p: null, view: 'tests', t: mt[2] ? d(mt[2]) : null };
   mt = /^\/m\/([^/]+)(?:\/p\/([^/]+))?\/?$/.exec(h);
@@ -64,15 +73,18 @@ export function formatHash(r: Partial<Route> & { m: string | null }): string {
     return `${base}/compare${qs ? `?${qs}` : ''}`;
   }
   if (view === 'research') return `${base}/research`;
+  if (view === 'label') return `${base}/label`;
   if (view === 'tests') return r.t ? `${base}/tests/${encodeURIComponent(r.t)}` : `${base}/tests`;
+  if (view === 'groups') return r.t ? `${base}/groups/${encodeURIComponent(r.t)}` : `${base}/groups`;
+  if (view === 'fonts') return r.t ? `${base}/fonts/${encodeURIComponent(r.t)}` : `${base}/fonts`;
   if (view === 'explore') return r.t ? `${base}/explore/${r.t.split('/').map(encodeURIComponent).join('/')}` : `${base}/explore`;
+  if (view === 'atlas') return r.t ? `${base}/atlas/${r.t.split('/').map(encodeURIComponent).join('/')}` : `${base}/atlas`;
   if (view === 'lab') return r.t ? `${base}/lab/${encodeURIComponent(r.t)}` : `${base}/lab`;
   return r.p ? `${base}/p/${encodeURIComponent(r.p)}` : base;
 }
 
 /** localStorage key of the manuscript last opened (install shortcuts like `#/lab` reopen it). */
 export const LAST_MS_KEY = 'ws-last-manuscript';
-
 /** The manuscript a bare route (`#/lab`, `#/research`, …) opens: the last one used, else the first. */
 export function pickManuscript(slugs: string[], last: string | null): string | null {
   if (last && slugs.includes(last)) return last;

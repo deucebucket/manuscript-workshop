@@ -1,0 +1,22 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "{BASE}/v3/manifest",
+  "type": "Manifest",
+  "label": {"en": ["Sample herbal"], "fr": ["Herbier d'exemple"]},
+  "summary": {"en": ["A small <b>test</b> manuscript."]},
+  "metadata": [
+    {"label": {"en": ["Call number"]}, "value": {"none": ["MS Sample 2"]}},
+    {"label": {"en": ["Holding institution"]}, "value": {"en": ["Example Archive"]}},
+    {"label": {"en": ["Date of creation"]}, "value": {"en": ["15th century"]}}
+  ],
+  "requiredStatement": {"label": {"en": ["Attribution"]}, "value": {"en": ["Digitised by the Example Archive"]}},
+  "rights": "http://creativecommons.org/licenses/by/4.0/",
+  "items": [
+    {"id": "{BASE}/v3/c1", "type": "Canvas", "label": {"none": ["1r"]}, "width": 40, "height": 50,
+     "items": [{"type": "AnnotationPage", "items": [{"type": "Annotation", "motivation": "painting",
+       "body": {"id": "{BASE}/img/1.jpg", "type": "Image", "width": 40, "height": 50}}]}]},
+    {"id": "{BASE}/v3/c2", "type": "Canvas", "label": {"none": ["1v"]}, "width": 40, "height": 50,
+     "items": [{"type": "AnnotationPage", "items": [{"type": "Annotation", "motivation": "painting",
+       "body": {"id": "{BASE}/img/2.jpg", "type": "Image", "width": 40, "height": 50}}]}]}
+  ]
+}

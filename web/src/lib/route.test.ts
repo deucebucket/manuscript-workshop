@@ -9,6 +9,19 @@ describe('hash route', () => {
     expect(parseHash('#/lab')).toEqual({ m: null, p: null, view: 'lab', t: null });
     expect(parseHash('#/research/')).toEqual({ m: null, p: null, view: 'research', t: null });
   });
+  it('parses the glyph rating view', () => {
+    expect(parseHash('#/m/s/fonts')).toEqual({ m: 's', p: null, view: 'fonts', t: null });
+    expect(parseHash('#/fonts')).toEqual({ m: null, p: null, view: 'fonts', t: null });
+    expect(formatHash({ m: 's', view: 'fonts' })).toBe('#/m/s/fonts');
+    expect(parseHash('#/m/s/fonts/v3%3Afam%3Ach')).toEqual({ m: 's', p: null, view: 'fonts', t: 'v3:fam:ch' });
+    expect(formatHash({ m: 's', view: 'fonts', t: 'v3:fam:ch' })).toBe('#/m/s/fonts/v3%3Afam%3Ach');
+  });
+  it('parses the groups view', () => {
+    expect(parseHash('#/m/s/groups')).toEqual({ m: 's', p: null, view: 'groups', t: null });
+    expect(parseHash('#/m/s/groups/set%3Ag1')).toEqual({ m: 's', p: null, view: 'groups', t: 'set:g1' });
+    expect(formatHash({ m: 's', view: 'groups', t: 'set:g1' })).toBe('#/m/s/groups/set%3Ag1');
+    expect(parseHash('#/groups')).toEqual({ m: null, p: null, view: 'groups', t: null });
+  });
   it('accepts a manuscript alone', () => {
     expect(parseHash('#/m/sample')).toEqual({ m: 'sample', p: null, view: 'page', t: null });
   });
@@ -21,9 +34,12 @@ describe('hash route', () => {
     expect(parseHash(formatHash({ m: 's', view: 'lab', t: 'try-1' }))).toEqual({ m: 's', p: null, view: 'lab', t: 'try-1' });
     expect(parseHash('#/m/s/lab')).toEqual({ m: 's', p: null, view: 'lab', t: null });
   });
-  it('treats retired view paths as plain manuscript routes or empty', () => {
-    expect(parseHash('#/m/s/atlas').view).toBe('page');
-    expect(parseHash('#/fonts')).toEqual({ m: null, p: null, view: 'page', t: null });
+  it('parses the atlas routes', () => {
+    expect(parseHash('#/m/s/atlas')).toEqual({ m: 's', p: null, view: 'atlas', t: null });
+    expect(parseHash('#/m/s/atlas/ch/usage')).toEqual({ m: 's', p: null, view: 'atlas', t: 'ch/usage' });
+    expect(parseHash('#/atlas')).toEqual({ m: null, p: null, view: 'atlas', t: null });
+    expect(formatHash({ m: 's', view: 'atlas', t: 't165/compare' })).toBe('#/m/s/atlas/t165/compare');
+    expect(parseHash('#/m/s/atlas/a/b/c').view).toBe('page');
   });
   it('parses the explore sections', () => {
     expect(parseHash('#/m/s/explore')).toEqual({ m: 's', p: null, view: 'explore', t: null });
@@ -43,9 +59,9 @@ describe('hash route', () => {
     expect(parseHash('#/m/s/p/f1r/filters?l=..')).toMatchObject({ l: null });
   });
   it('round-trips the compare view with left and right targets', () => {
-    const h = formatHash({ m: 'sample-codex', view: 'compare', a: 'page:f2v', b: 'item:f1v-pod' });
-    expect(h).toBe('#/m/sample-codex/compare?a=page%3Af2v&b=item%3Af1v-pod');
-    expect(parseHash(h)).toEqual({ m: 'sample-codex', p: null, view: 'compare', t: null, a: 'page:f2v', b: 'item:f1v-pod' });
+    const h = formatHash({ m: 'sample-codex', view: 'compare', a: 'page:f8v', b: 'item:f3v-leaf' });
+    expect(h).toBe('#/m/sample-codex/compare?a=page%3Af8v&b=item%3Af3v-leaf');
+    expect(parseHash(h)).toEqual({ m: 'sample-codex', p: null, view: 'compare', t: null, a: 'page:f8v', b: 'item:f3v-leaf' });
     expect(parseHash('#/m/sample-codex/compare')).toEqual({ m: 'sample-codex', p: null, view: 'compare', t: null, a: null, b: null });
     expect(parseHash('#/compare')).toEqual({ m: null, p: null, view: 'compare', t: null });
   });
@@ -57,15 +73,13 @@ describe('hash route', () => {
 
 import { pickManuscript, readLastManuscript, rememberManuscript, LAST_MS_KEY } from './route';
 describe('bare routes open the last-used manuscript', () => {
-  const slugs = ['sample-codex', 'other-codex'];
+  const slugs = ['other-codex', 'sample-codex'];
   it('prefers the remembered manuscript', () => {
     expect(pickManuscript(slugs, 'other-codex')).toBe('other-codex');
   });
-  it('falls back to the first in the list', () => {
-    expect(pickManuscript(slugs, null)).toBe('sample-codex');
-    expect(pickManuscript(slugs, 'gone')).toBe('sample-codex');
-  });
-  it('with no manuscripts, null', () => {
+  it('falls back to the first in the list; with none, null', () => {
+    expect(pickManuscript(slugs, null)).toBe('other-codex');
+    expect(pickManuscript(slugs, 'gone')).toBe('other-codex');
     expect(pickManuscript(['a', 'b'], null)).toBe('a');
     expect(pickManuscript([], 'x')).toBeNull();
   });

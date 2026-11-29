@@ -1,0 +1,163 @@
+//! The core commands. Everything the app can do is here once; dynamic ones (one per overlay
+//! layer, add-on panel, saved layout and manuscript) come from [`dynamic`].
+use super::{place, Command, Ctx, Group, Origin, Shortcut, When};
+use crate::theme::ThemePref;
+use crate::workspace::Panel;
+use egui::Key;
+use egui_phosphor::regular as ic;
+
+fn page(c: &Ctx) -> bool {
+    c.page_open
+}
+fn manuscript(c: &Ctx) -> bool {
+    c.has_manuscript
+}
+fn prev(c: &Ctx) -> bool {
+    c.has_prev
+}
+fn next(c: &Ctx) -> bool {
+    c.has_next
+}
+fn layers(c: &Ctx) -> bool {
+    c.page_open && !c.layers.is_empty()
+}
+fn overlays_on(c: &Ctx) -> bool {
+    !c.layers_on.is_empty()
+}
+fn mirror(c: &Ctx) -> bool {
+    c.mirror
+}
+fn selection(c: &Ctx) -> bool {
+    c.selection
+}
+fn focused_some(c: &Ctx) -> bool {
+    c.focused.is_some()
+}
+fn jobs_finished(c: &Ctx) -> bool {
+    c.jobs_finished
+}
+fn log_lines(c: &Ctx) -> bool {
+    c.log_lines
+}
+fn pending(c: &Ctx) -> bool {
+    c.pending_addons
+}
+fn dark(c: &Ctx) -> bool {
+    c.dark
+}
+fn reduced(c: &Ctx) -> bool {
+    c.reduced_motion
+}
+fn perf(c: &Ctx) -> bool {
+    c.perf
+}
+fn web_page(c: &Ctx) -> bool {
+    c.web && c.page_open
+}
+
+/// Layout presets: id suffix, label, icon.
+pub const PRESETS: [(&str, &str, &str); 3] = [("reading", "Reading", ic::BOOK_OPEN), ("transcribing", "Transcribing", ic::PENCIL_LINE), ("comparing", "Comparing", ic::COLUMNS)];
+
+pub fn core() -> Vec<Command> {
+    use Shortcut as S;
+    let pg = When::Test(page);
+    let ms = When::Test(manuscript);
+    let mut v = vec![
+        Command::new("library.add", "Add manuscript…", ic::PLUS, Group::File).keys(&[S::ctrl(Key::O)]).words("import new folder link manifest pdf zip drop").places(place::PAGES | place::TOOLBAR),
+        Command::new("library.add_text", "Add text to manuscript…", ic::FILE_TEXT, Group::File).keys(&[S::ctrl_shift(Key::T)]).words("transcription import tei alto hocr").enabled(ms.clone()).places(place::PAGES),
+        Command::new("library.remove", "Remove manuscript…", ic::TRASH, Group::File).words("delete undo import").enabled(ms.clone()).places(place::PAGES),
+        Command::new("app.quit", "Quit", ic::SIGN_OUT, Group::File).keys(&[S::ctrl(Key::Q)]).words("exit close"),
+        Command::new("page.prev", "Previous page", ic::CARET_LEFT, Group::Page).keys(&[S::key(Key::ArrowLeft), S::key(Key::PageUp)]).words("back turn").enabled(When::Test(prev)).places(place::VIEWER | place::TOOLBAR),
+        Command::new("page.next", "Next page", ic::CARET_RIGHT, Group::Page).keys(&[S::key(Key::ArrowRight), S::key(Key::PageDown)]).words("forward turn").enabled(When::Test(next)).places(place::VIEWER | place::TOOLBAR),
+        Command::new("page.first", "First page", ic::CARET_DOUBLE_LEFT, Group::Page).keys(&[S::ctrl(Key::Home)]).enabled(When::Test(prev)),
+        Command::new("page.last", "Last page", ic::CARET_DOUBLE_RIGHT, Group::Page).keys(&[S::ctrl(Key::End)]).enabled(When::Test(next)),
+        Command::new("page.goto", "Go to page…", ic::HASH, Group::Page).keys(&[S::ctrl(Key::G)]).words("jump find folio").enabled(ms.clone()).places(place::PAGES),
+        Command::new("page.open", "Open page", ic::IMAGE, Group::Page).words("show view").context(When::Focused(Panel::Library)).enabled(ms.clone()).places(place::PAGES),
+        Command::new("page.copy_ref", "Copy page reference", ic::COPY, Group::Page).keys(&[S::ctrl_shift(Key::C)]).words("clipboard id link").enabled(pg.clone()).places(place::VIEWER | place::PAGES),
+        Command::new("page.open_web", "Open in browser", ic::GLOBE, Group::Page).words("web app notes research tests filters").enabled(When::Test(web_page)).places(place::VIEWER | place::PAGES),
+        Command::new("page.refresh", "Reload page data", ic::ARROWS_CLOCKWISE, Group::Page).keys(&[S::key(Key::F5)]).words("refresh texts notes findings layers").enabled(pg.clone()),
+        Command::new("view.fit", "Fit page", ic::FRAME_CORNERS, Group::View).keys(&[S::key(Key::Home)]).words("zoom whole reset").enabled(pg.clone()).places(place::VIEWER | place::TOOLBAR),
+        Command::new("view.zoom_in", "Zoom in", ic::MAGNIFYING_GLASS_PLUS, Group::View).keys(&[S::ctrl(Key::Equals), S::ctrl(Key::Plus), S::key(Key::Plus)]).words("bigger magnify").enabled(pg.clone()).places(place::VIEWER | place::TOOLBAR),
+        Command::new("view.zoom_out", "Zoom out", ic::MAGNIFYING_GLASS_MINUS, Group::View).keys(&[S::ctrl(Key::Minus), S::key(Key::Minus)]).words("smaller").enabled(pg.clone()).places(place::VIEWER | place::TOOLBAR),
+        Command::new("view.actual", "Actual pixels", ic::ARROWS_OUT, Group::View).keys(&[S::ctrl(Key::Num0)]).words("100% one to one zoom").enabled(pg.clone()).places(place::VIEWER),
+        Command::new("view.mirror", "Mirror page", ic::FLIP_HORIZONTAL, Group::View).keys(&[S::key(Key::M)]).words("flip reverse horizontal").enabled(pg.clone()).checked(When::Test(mirror)).places(place::VIEWER | place::TOOLBAR),
+        Command::new("layers.toggle_all", "Show overlays", ic::STACK, Group::Layers).keys(&[S::key(Key::O)]).words("layers overlay toggle all hide").enabled(When::Test(layers)).checked(When::Test(overlays_on)).places(place::VIEWER | place::TOOLBAR),
+        Command::new("layers.clear_selection", "Clear selection", ic::X_CIRCLE, Group::Layers).keys(&[S::key(Key::Escape)]).words("deselect item").context(When::Test(selection)).places(place::VIEWER),
+        Command::new("view.close_panel", "Close panel", ic::X, Group::Panels).keys(&[S::ctrl(Key::W)]).words("tab hide").enabled(When::Test(focused_some)),
+        Command::new("view.float_panel", "Float panel in a window", ic::ARROW_SQUARE_OUT, Group::Panels).keys(&[S::ctrl_shift(Key::F)]).words("tear off detach undock window").enabled(When::Test(focused_some)),
+        Command::new("layout.save_as", "Save layout as…", ic::FLOPPY_DISK, Group::Layout).words("workspace preset store"),
+        Command::new("layout.reset", "Reset layout", ic::ARROW_COUNTER_CLOCKWISE, Group::Layout).words("default workspace restore"),
+        Command::new("toolbar.customize", "Customize toolbars…", ic::WRENCH, Group::View).words("toolbar edit buttons add remove reorder"),
+        Command::new("theme.toggle", "Switch light and dark", ic::CIRCLE_HALF, Group::Theme).keys(&[S::ctrl_shift(Key::L)]).words("theme dark light mode appearance").checked(When::Test(dark)),
+        Command::new("theme.system", "Follow system theme", ic::DESKTOP, Group::Theme).words("appearance auto").checked(When::Theme(ThemePref::System)),
+        Command::new("theme.light", "Light theme", ic::SUN, Group::Theme).words("appearance").checked(When::Theme(ThemePref::Light)),
+        Command::new("theme.dark", "Dark theme", ic::MOON, Group::Theme).words("appearance night").checked(When::Theme(ThemePref::Dark)),
+        Command::new("view.perf", "Show performance details", ic::GAUGE, Group::View).words("debug telemetry timings memory status").checked(When::Test(perf)),
+        Command::new("view.reduce_motion", "Reduce motion", ic::WAVE_SINE, Group::Theme).words("animation accessibility calm").checked(When::Test(reduced)),
+        Command::new("addons.review", "Review add-on approvals", ic::SHIELD_CHECK, Group::Addons).words("approve permissions pending").context(When::Test(pending)),
+        Command::new("jobs.dismiss_finished", "Dismiss finished jobs", ic::CHECKS, Group::View).words("imports clear").context(When::Focused(Panel::Jobs)).enabled(When::Test(jobs_finished)).places(place::TOOLBAR),
+        Command::new("log.clear", "Clear log", ic::BROOM, Group::View).context(When::Focused(Panel::Log)).enabled(When::Test(log_lines)).places(place::TOOLBAR),
+        Command::new("log.copy", "Copy log", ic::CLIPBOARD_TEXT, Group::View).words("clipboard").context(When::Focused(Panel::Log)).enabled(When::Test(log_lines)).places(place::TOOLBAR),
+        Command::new("palette.open", "Command palette…", ic::COMMAND, Group::Help).keys(&[S::ctrl(Key::K), S::ctrl_shift(Key::P)]).words("search run action find").places(place::TOOLBAR),
+        Command::new("help.shortcuts", "Keyboard shortcuts", ic::KEYBOARD, Group::Help).keys(&[S::key(Key::F1), S::key(Key::Questionmark)]).words("help keys cheat sheet"),
+    ];
+    for (i, p) in Panel::CORE.iter().enumerate() {
+        let mut c = Command::new(&format!("view.show.{}", p.id()), &format!("{} panel", p.title()), p.icon(), Group::Panels).words("show focus open tab").checked(When::PanelOpen(p.clone()));
+        if i < 9 {
+            c.shortcuts = vec![S::alt(num_key(i + 1))];
+        }
+        v.push(c);
+    }
+    for (i, (id, label, icon)) in PRESETS.iter().enumerate() {
+        v.push(Command::new(&format!("layout.{id}"), &format!("{label} layout"), icon, Group::Layout).keys(&[Shortcut { ctrl: true, shift: false, alt: true, key: num_key(i + 1) }]).words("workspace preset arrange"));
+    }
+    v
+}
+
+fn num_key(n: usize) -> Key {
+    [Key::Num0, Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9][n % 10]
+}
+
+/// What the dynamic commands are made from.
+#[derive(Default, Hash)]
+pub struct DynamicInputs {
+    pub layers: Vec<String>,
+    /// (id, name) of every add-on, for its panel.
+    pub addons: Vec<(String, String)>,
+    pub saved_layouts: Vec<String>,
+    /// (index, title) of every manuscript.
+    pub manuscripts: Vec<String>,
+}
+
+pub fn dynamic(d: &DynamicInputs) -> Vec<Command> {
+    let mut v = Vec::new();
+    for l in &d.layers {
+        v.push(Command::new(&format!("layers.toggle.{l}"), &format!("Layer: {l}"), ic::STACK, Group::Layers).words("overlay show hide").context(When::Test(page)).checked(When::LayerOn(l.clone())));
+    }
+    for (id, name) in &d.addons {
+        let p = Panel::Addon(id.clone());
+        v.push(Command::new(&format!("view.show.{}", p.id()), &format!("{name} panel"), ic::PUZZLE_PIECE, Group::Panels).words("add-on addon show").checked(When::PanelOpen(p)));
+    }
+    for name in &d.saved_layouts {
+        v.push(Command::new(&format!("layout.saved.{name}"), &format!("Layout: {name}"), ic::SQUARES_FOUR, Group::Layout).words("workspace saved"));
+    }
+    for (i, title) in d.manuscripts.iter().enumerate() {
+        v.push(Command::new(&format!("library.open.{i}"), &format!("Open manuscript: {title}"), ic::BOOKS, Group::File).words("switch library"));
+    }
+    v
+}
+
+/// An add-on's command (from its panel reply). `context` is `page`, `selection`, `panel` or
+/// anything else for always.
+pub fn addon_command(addon: &str, cmd: &ws_addon_sdk::ToolCommand) -> Command {
+    let context = match cmd.context.as_deref() {
+        Some("page") => When::Test(page),
+        Some("selection") => When::Test(selection),
+        Some("panel") => When::Focused(Panel::Addon(addon.to_string())),
+        _ => When::Always,
+    };
+    let mut c = Command::new(&super::addon_command_id(addon, &cmd.id), &cmd.label, ic::PUZZLE_PIECE, Group::Addons).context(context).words(&format!("add-on {addon}"));
+    c.origin = Origin::Addon(addon.to_string());
+    c.shortcuts = cmd.shortcut.as_deref().and_then(Shortcut::parse).into_iter().collect();
+    c
+}

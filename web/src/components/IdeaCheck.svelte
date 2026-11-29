@@ -1,7 +1,7 @@
 <script lang="ts">
   /** "Check my idea": plain words in; out come cited passages: was it tested, what it must fit,
    * prior research, and what a fair test needs. A model summary appears only when generation
-   * through the assistant is available, and is labelled as such. */
+   * through the configured model is available, and is labelled as such. */
   import { kbApi, type KbIdea, type KbItem as Item } from '../lib/kb';
   import { kb } from '../lib/kb.svelte';
   import KbItem from './KbItem.svelte';
@@ -34,7 +34,7 @@
     <form onsubmit={(e) => { e.preventDefault(); check(); }}>
       <label for="idea-text" class="lbl">Check my idea</label>
       <textarea id="idea-text" bind:value={text} rows="2" maxlength="1000" use:autogrow={200}
-                placeholder="Say it in plain words, e.g. 'this sign marks the end of a line'"
+                placeholder="Say it in plain words, e.g. 'the word daiin works like a full stop'"
                 onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); check(); } }}></textarea>
       <button type="submit" disabled={busy || !text.trim()}>{busy ? 'Checking…' : 'Check'}</button>
     </form>
@@ -88,7 +88,7 @@
   form { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: end; }
   .lbl { grid-column: 1 / -1; font-weight: 700; }
   textarea { width: 100%; box-sizing: border-box; min-height: 44px; resize: none; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); padding: 8px 10px; font: inherit; }
-  button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: #17120b; font: inherit; font-weight: 700; cursor: pointer; }
+  button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 700; cursor: pointer; }
   button:disabled { opacity: 0.5; cursor: default; }
   .fresh button { min-height: 36px; background: var(--panel); color: var(--text); border-color: var(--line); font-weight: 400; }
   .out { display: grid; gap: 6px; }

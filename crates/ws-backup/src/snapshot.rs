@@ -69,9 +69,10 @@ pub fn newest_under(dir: &Path) -> std::io::Result<Option<PathBuf>> {
             if entry.file_type()?.is_dir() {
                 stack.push(path);
             } else if path.file_name().and_then(|n| n.to_str()).is_some_and(is_snapshot)
-                && best.as_ref().and_then(|b| b.file_name()) < path.file_name() {
-                    best = Some(path);
-                }
+                && best.as_ref().and_then(|b| b.file_name()) < path.file_name()
+            {
+                best = Some(path);
+            }
         }
     }
     Ok(best)

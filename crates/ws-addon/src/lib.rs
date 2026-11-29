@@ -26,6 +26,7 @@
 mod approvals;
 mod host;
 mod hostapi;
+mod import;
 mod manifest;
 mod paths;
 mod wasm;
@@ -34,5 +35,6 @@ pub use approvals::{describe_permission, resolve, Approval, ApprovalError, Appro
 pub use host::{AddonError, AddonHost, AddonStatus, Candidate, Origin, Status};
 pub use paths::{addons_dir, approvals_path};
 pub use hostapi::{Ctx, HostApi};
+pub use import::ImportHandle;
 pub use manifest::{Manifest, ManifestError, Permissions};
 pub use wasm::Limits;

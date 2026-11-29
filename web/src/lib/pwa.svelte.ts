@@ -1,7 +1,16 @@
 /** Install prompt and service-worker updates, as reactive state for the UI. */
 interface InstallPrompt extends Event { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> }
 
-export const pwa = $state({ installable: false, installed: false, updateReady: false });
+const DISMISS_KEY = 'ws-install-dismissed';
+const dismissedRecently = () => { try { return Date.now() - Number(localStorage.getItem(DISMISS_KEY) ?? 0) < 30 * 86_400_000; } catch { return false; } };
+
+/** `pillHidden`: the reader closed the install pill (kept for 30 days); the menu still offers to install. */
+export const pwa = $state({ installable: false, installed: false, updateReady: false, pillHidden: dismissedRecently() });
+
+export function dismissInstall() {
+  pwa.pillHidden = true;
+  try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { /* blocked storage */ }
+}
 
 const standalone = () => {
   try { return matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true; } catch { return false; }
@@ -52,5 +61,7 @@ export function startPwa() {
     if (reg.waiting && navigator.serviceWorker.controller) { waiting = reg.waiting; pwa.updateReady = true; }
     reg.addEventListener('updatefound', () => watch(reg.installing));
     setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+    // Keep the library lists for offline use from the first visit on (the worker fetches them itself).
+    navigator.serviceWorker.ready.then((r) => r.active?.postMessage('WARM_LISTS')).catch(() => {});
   }).catch(() => { /* no service worker: the app still works online */ });
 }

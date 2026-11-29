@@ -20,3 +20,14 @@ crates/ws-library/tests/net_policy.rs	ipv4	b11412503fae40a9	network-policy test 
 crates/ws-library/tests/net_policy.rs	ipv4	dbe105d64b5dbb74	network-policy test vector: address the downloader must refuse or allow
 crates/ws-library/tests/net_policy.rs	ipv4	e0050c4f60c909f3	network-policy test vector: address the downloader must refuse or allow
 crates/ws-library/tests/net_policy.rs	ipv4	85fb656555e192a9	network-policy test vector: address the downloader must refuse or allow
+crates/ws-api/tests/fixtures/stub_renderer.py	abs-path	86497eb8f665a644	test fixture: a hostile renderer links its output to a system file, which the server must refuse
+crates/ws-discover/tests/discover.rs	ipv4	f2a275f775d390c8	network-policy test vector: address discovery must refuse
+crates/ws-discover/tests/discover.rs	ipv4	623d2f4470ea3dc8	network-policy test vector: address discovery must refuse
+crates/ws-import/src/zipguard.rs	abs-path	132dcda2fc00cdf4	zip-guard test vector: an absolute member path the guard must refuse
+crates/ws-import/src/zipguard.rs	abs-path	7791fc2de14052b9	zip-guard test vector: an absolute member path the guard must refuse
+crates/ws-import/tests/hostile.rs	ipv4	9161d6da7b220745	network-policy test vector: address the importer must refuse
+crates/ws-import/tests/hostile.rs	ipv4	e0e2aa76f0ce5036	network-policy test vector: address the importer must refuse
+crates/ws-import/tests/hostile.rs	ipv4	a582c82b1fd9b959	network-policy test vector: address the importer must refuse
+crates/ws-library/src/net_policy.rs	ipv6	2fb94ae7aa3e1cc3	network-policy test vector: a public IPv6 URL that must pass
+web/src/lib/icons.ts	ipv4	74bdf9caea386764	false positive: numbers inside an SVG path
+web/src/lib/importer.test.ts	abs-path	0c7dcfc0a2d22158	test vector: a server-side folder path shown in an import form

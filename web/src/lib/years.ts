@@ -1,7 +1,7 @@
 /**
  * Dates of reference symbols, from their tags (`date: …`, `year: …`, `years: …`).
  *
- * Understands plain years ("1253", "c. 700 CE"), ranges ("1310-1342", "c. 150-800 CE"),
+ * Understands plain years ("1253", "c. 700 CE"), ranges ("1404-1438", "c. 150-800 CE"),
  * centuries ("14th c.", "c. 13th-15th c.", "1st c. BCE"), and a "[pre1450: yes|no]" flag.
  * Text that says the date is unknown ("undated", "not verified", "no calendar date",
  * "not a dated …") gives no years; then only a yes/no pre-1450 flag is used. Nothing is guessed
@@ -31,7 +31,7 @@ export function parseYears(text: string): Years | null {
       take(Math.min(a[0], b[0]), Math.max(a[1], b[1]));
     }
     const noCenturies = body.replace(/\d{1,2}(?:st|nd|rd|th)/gi, ' ');
-    // ranges "1310-1342", "150-800 CE", "1881/83"
+    // ranges "1404-1438", "150-800 CE", "1881/83"
     for (const m of noCenturies.matchAll(/\b(\d{2,4})\s*(?:[-–]|\/)\s*(\d{2,4})\b/g)) {
       let a = Number(m[1]), b = Number(m[2]);
       if (b < a && m[2].length < m[1].length) b = Number(m[1].slice(0, m[1].length - m[2].length) + m[2]);   // 1881/83
@@ -61,7 +61,7 @@ export function yearsOfTags(tags: string[]): Years | null {
 /**
  * Keep a symbol for "before `before`" / "after `after`": it is in use before the year when its
  * earliest date is earlier, and after the year when its latest date is later. A symbol whose
- * known bound does not decide it (e.g. "before 1450" asked about 1310) is left out.
+ * known bound does not decide it (e.g. "before 1450" asked about 1404) is left out.
  */
 export function passes(y: Years | null, before: number | null, after: number | null, includeUndated: boolean): boolean {
   if (before === null && after === null) return true;

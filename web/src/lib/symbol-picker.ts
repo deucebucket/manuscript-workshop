@@ -11,7 +11,7 @@ export interface PickerSymbol {
 }
 
 /**
- * Normalize a transcription code / @-code / glyph query so `@150`, `@150;`, and `at150` all match each other,
+ * Normalize a glyph name / @-code query so `@150`, `@150;`, and `at150` all match each other,
  * while preserving exact tokens like `starter.p`, `sh`, `ch`, `'`.
  */
 export function normalizeSymbolToken(raw: string): string {

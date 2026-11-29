@@ -19,7 +19,28 @@ fn page_from_row(r: &Row<'_>) -> rusqlite::Result<Page> {
 const PAGE_COLS: &str =
     "manuscript, page, label, page_order, image_sha256, image_width, image_height, image_path";
 
+/// Why `id` cannot be a page id, if it cannot: it names a file and a URL segment, so it must be
+/// a plain, non-empty name (no separators, no dot-names, no control characters).
+pub fn page_id_problem(id: &str) -> Option<&'static str> {
+    if id.trim().is_empty() {
+        Some("is empty")
+    } else if id.contains(['/', '\\']) {
+        Some("contains a path separator")
+    } else if id.starts_with('.') {
+        Some("starts with a dot")
+    } else if id.chars().any(char::is_control) {
+        Some("contains a control character")
+    } else if id.len() > 200 {
+        Some("is longer than 200 bytes")
+    } else {
+        None
+    }
+}
+
 fn write_page(conn: &Connection, p: &Page) -> Result<()> {
+    if let Some(why) = page_id_problem(&p.page) {
+        return Err(StoreError::Invalid(format!("page id {:?} {why}", p.page)));
+    }
     conn.execute(
         "INSERT INTO pages (manuscript, page, label, page_order, image_sha256, image_width, image_height, image_path)
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8)

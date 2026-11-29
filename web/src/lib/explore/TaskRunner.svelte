@@ -2,6 +2,7 @@
   /** One investigation: the question, the hands-on part, saving, then the comparison. */
   import { api, ApiError, type NewAnnotation, type RecordView } from '../api';
   import type { Composition } from '../lab';
+  import { extraView } from '../extras';
   import CropView from './CropView.svelte';
   import Reveal from './Reveal.svelte';
   import { saveAnnotation, store } from './api';
@@ -61,6 +62,8 @@
     }, () => {});
   });
 
+  // The view that builds signs from parts, when this build has one.
+  const labView = extraView('lab');
   function openLab() {
     const r = t.region;
     try { sessionStorage.setItem('ws-lab-crop', JSON.stringify({ m, page: r.page, x: r.x, y: r.y, w: r.w, h: r.h })); } catch { /* no storage */ }
@@ -96,7 +99,7 @@
         notes.push({ kind: 'note', body: `${t.compare?.question ?? 'Same or different?'} ${choice}.${why.trim() ? ` ${why.trim()}` : ''}`, tags: [...tags, 'compare'], region: rect,
           fields: { task: task.key, run, answer: choice, reasons, why: why.trim() || null, other: `${o.page} ${o.x},${o.y},${o.w},${o.h}` } });
       } else {
-        notes.push({ kind: 'note', body: `Built this sign in the Symbol Lab: composition ${composition}.`, tags: [...tags, 'build'], region: rect, fields: { task: task.key, run, composition } });
+        notes.push({ kind: 'note', body: `Built this sign from parts: composition ${composition}.`, tags: [...tags, 'build'], region: rect, fields: { task: task.key, run, composition } });
       }
       let anyQueued = false;
       for (const a of notes) if ((await saveAnnotation(m, t.region.page, a)) === null) anyQueued = true;
@@ -196,7 +199,8 @@
         <label class="why-box">In your own words (optional)<textarea rows="2" bind:value={why} placeholder="What do you notice?"></textarea></label>
       {:else}
         {#if t.build?.hint}<p class="hint">{t.build.hint}</p>{/if}
-        <button type="button" class="primary wide" onclick={openLab}>Open the Symbol Lab with this crop</button>
+        {#if labView}<button type="button" class="primary wide" onclick={openLab}>Open the {labView.label.toLowerCase()} with this crop</button>
+        {:else}<p class="hint">Building a sign needs a lab view, which this workshop does not include.</p>{/if}
         {#if comps.length}
           <label class="why-box">Your build
             <select bind:value={composition}>
@@ -233,7 +237,7 @@
   .prompt { margin: 0; font-weight: 600; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip { min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--text); font: inherit; font-size: 0.88rem; cursor: pointer; }
-  .chip.on { background: var(--accent); color: #17120b; border-style: solid; border-color: var(--accent); }
+  .chip.on { background: var(--accent); color: var(--on-accent); border-style: solid; border-color: var(--accent); }
   .earlier { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; color: var(--muted); }
   .earlier button { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; padding: 0 12px; cursor: pointer; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -247,7 +251,7 @@
   .hint, .fine { margin: 0; color: var(--muted); font-size: 0.9rem; }
   .fine { font-size: 0.8rem; }
   button.primary, button.ghost { min-height: 48px; padding: 0 18px; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; }
-  button.primary { background: var(--accent); color: #17120b; border: 1px solid var(--accent); }
+  button.primary { background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); }
   button.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); font-weight: 600; }
   button:disabled { opacity: 0.4; cursor: default; }
   .wide { width: 100%; }
@@ -261,7 +265,7 @@
   .q.small { font-weight: 500; color: var(--muted); font-size: 0.9rem; }
   .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
   .options button { min-height: 56px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
-  .options button.on { background: var(--accent); color: #17120b; border-color: var(--accent); }
+  .options button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .why-box { display: grid; gap: 4px; color: var(--muted); font-size: 0.9rem; }
   textarea, select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; min-height: 48px; box-sizing: border-box; width: 100%; }
   .err { margin: 0; color: #ffb4a8; }

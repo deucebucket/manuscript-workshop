@@ -21,24 +21,24 @@ fn w<'a>(key: &'a str, page: Option<&'a str>, body: serde_json::Value) -> Record
 #[test]
 fn put_is_idempotent_and_versions_changes() {
     let (_d, s) = open();
-    let (r, ev) = s.put_record(&w("finding-1", None, json!({"title": "a"})), &agent()).unwrap();
+    let (r, ev) = s.put_record(&w("round-1", None, json!({"title": "a"})), &agent()).unwrap();
     assert_eq!(r.version, 1);
     let ev = ev.expect("first write emits");
     assert_eq!(ev.kind, EVENT_RECORD_UPDATED);
-    assert_eq!(ev.payload, json!({"collection": "finding", "manuscript": "ms", "key": "finding-1", "page": null}));
+    assert_eq!(ev.payload, json!({"collection": "finding", "manuscript": "ms", "key": "round-1", "page": null}));
     // Same body again: nothing written, no event, same version.
-    let (r2, ev2) = s.put_record(&w("finding-1", None, json!({"title": "a"})), &agent()).unwrap();
+    let (r2, ev2) = s.put_record(&w("round-1", None, json!({"title": "a"})), &agent()).unwrap();
     assert!(ev2.is_none());
     assert_eq!(r2.version, 1);
     // Changed body: new version; history keeps both.
-    let (r3, ev3) = s.put_record(&w("finding-1", None, json!({"title": "b"})), &agent()).unwrap();
+    let (r3, ev3) = s.put_record(&w("round-1", None, json!({"title": "b"})), &agent()).unwrap();
     assert!(ev3.is_some());
     assert_eq!((r3.version, r3.body["title"].clone()), (2, json!("b")));
-    let hist = s.record_history("finding", "ms", "finding-1").unwrap();
+    let hist = s.record_history("finding", "ms", "round-1").unwrap();
     assert_eq!(hist.len(), 2);
     assert_eq!(hist[0].body["title"], json!("a"));
     // Moving to a page is a change too.
-    let (r4, ev4) = s.put_record(&w("finding-1", Some("f1r"), json!({"title": "b"})), &agent()).unwrap();
+    let (r4, ev4) = s.put_record(&w("round-1", Some("f1r"), json!({"title": "b"})), &agent()).unwrap();
     assert!(ev4.is_some());
     assert_eq!(r4.page.as_deref(), Some("f1r"));
 }
@@ -78,24 +78,24 @@ fn body_must_be_an_object() {
 #[test]
 fn chat_messages_group_by_conversation() {
     let (_d, s) = open();
-    let reader = Author::User("reader".into());
-    let (m1, ev) = s.add_chat_message("c1", &reader, "user", "hello", json!({"page_id": "ms/f1r"})).unwrap();
+    let alice = Author::User("alice".into());
+    let (m1, ev) = s.add_chat_message("c1", &alice, "user", "hello", json!({"page_id": "ms/f1r"})).unwrap();
     assert_eq!(ev.kind, EVENT_CHAT_MESSAGE);
     assert_eq!(ev.payload, json!({"conversation": "c1", "id": m1.id, "role": "user"}));
     s.add_chat_message("c1", &Author::Model("assistant".into()), "assistant", "hi", json!({})).unwrap();
-    s.add_chat_message("c2", &reader, "user", "second chat", json!({})).unwrap();
+    s.add_chat_message("c2", &alice, "user", "second chat", json!({})).unwrap();
     let msgs = s.chat_messages("c1").unwrap();
     assert_eq!(msgs.iter().map(|m| m.content.as_str()).collect::<Vec<_>>(), ["hello", "hi"]);
     assert_eq!(msgs[0].meta["page_id"], json!("ms/f1r"));
-    let convs = s.chat_conversations(&reader).unwrap();
+    let convs = s.chat_conversations(&alice).unwrap();
     assert_eq!(convs.len(), 2);
     assert!(s.chat_conversations(&Author::User("ana".into())).unwrap().is_empty(), "only the owner's");
-    assert_eq!(s.chat_owner("c1").unwrap(), Some(reader.clone()));
+    assert_eq!(s.chat_owner("c1").unwrap(), Some(alice.clone()));
     assert_eq!(s.chat_owner("none").unwrap(), None);
     assert_eq!(convs[0].id, "c2", "newest first");
     assert_eq!(convs[1].title, "hello");
     assert_eq!(convs[1].messages, 2);
-    assert!(s.add_chat_message("c1", &reader, "system", "x", json!({})).is_err(), "role is checked");
+    assert!(s.add_chat_message("c1", &alice, "system", "x", json!({})).is_err(), "role is checked");
 }
 
 fn on_page(p: &str) -> Precondition {

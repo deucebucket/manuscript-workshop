@@ -14,7 +14,8 @@ use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use tools::{
-    AddAnnotationParams, EventsParams, FocusParams, ListFindingsParams, ManuscriptParams, PageParams,
+    AddAnnotationParams, DiscoverParams, ImportPreviewParams, ImportStartParams, ImportStatusParams, TextsImportParams,
+    TextsPreviewParams, EventsParams, FocusParams, ListFindingsParams, ManuscriptParams, PageParams,
     PutFindingParams, UpdateAnnotationParams, Workshop,
 };
 use ws_api::{AppState, Config};
@@ -78,14 +79,17 @@ impl Fixture {
             browser_bind: "127.0.0.1:8460".parse().unwrap(),
             agent_bind: "127.0.0.1:8461".parse().unwrap(),
             browser_hosts: vec![],
-            local_mode: true,
+            allow_logins: Default::default(),
+            local_mode: false,
             local_user: "me".into(),
             proxy_login_header: None,
-            allow_logins: Default::default(),
             agent_api: true,
+            views: Default::default(),
             backup: Default::default(),
             assistant: None,
             kb: None,
+            discover: ws_discover::DiscoverConfig { enabled: vec![], ..Default::default() },
+            import: Default::default(),
             layers: None,
             counts: ws_api::CountsConfig { fields: vec!["figures".into(), "initials".into(), "ornaments".into()], ..Default::default() },
         };
@@ -297,6 +301,12 @@ fn router_exposes_all_tools() {
         "put_symbol",
         "list_compositions",
         "list_equations",
+        "import_preview",
+        "import_start",
+        "import_status",
+        "texts_preview",
+        "texts_import",
+        "discover_search",
     ] {
         assert!(server.get_tool(name).is_some(), "missing tool {name}");
     }
@@ -307,7 +317,7 @@ async fn counts_tools_read_what_the_store_holds() {
     use ws_core::{Author, CountChange};
     let fx = Fixture::new().await;
     let change = CountChange { field: "figures".into(), value: Some(4), note: None, data: None };
-    fx.store.set_counts(MS, PAGE, &[change], &Author::User("reader".into())).unwrap();
+    fx.store.set_counts(MS, PAGE, &[change], &Author::User("alice".into())).unwrap();
     let server = fx.workshop();
     let page = output(server.get_page_counts(Parameters(PageParams { manuscript: MS.into(), page: PAGE.into() })).await);
     assert_eq!(page["fields"][0]["field"], "figures");
@@ -347,4 +357,86 @@ async fn finding_tools_write_and_read_findings() {
     assert_eq!(server.put_finding(Parameters(bad)).await.is_error, Some(true));
     let tests = output(server.list_tests(Parameters(ManuscriptParams { manuscript: MS.into() })).await);
     assert_eq!(tests, json!([]));
+}
+
+fn png(seed: u8) -> Vec<u8> {
+    let img = image::RgbImage::from_fn(30, 40, |x, y| image::Rgb([(x * 5) as u8, (y * 7) as u8, seed.wrapping_mul(41)]));
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(img).write_to(&mut out, image::ImageFormat::Png).unwrap();
+    out.into_inner()
+}
+
+#[tokio::test]
+async fn import_tools_preview_start_and_report_progress() {
+    let fx = Fixture::new().await;
+    let server = fx.workshop();
+    let folder = fx._dir.path().join("mcp_pages");
+    std::fs::create_dir_all(&folder).unwrap();
+    for (i, n) in ["a.png", "b.png"].iter().enumerate() {
+        std::fs::write(folder.join(n), png(i as u8)).unwrap();
+    }
+    let plan = output(server.import_preview(Parameters(ImportPreviewParams { input: folder.to_string_lossy().into_owned() })).await);
+    assert_eq!(plan["plan"]["page_count"], 2);
+    assert_eq!(plan["plan"]["kind"], "folder");
+    let started = output(
+        server
+            .import_start(Parameters(ImportStartParams { plan_id: plan["plan_id"].as_str().unwrap().into(), edits: Some(json!({"title": "Via MCP", "licence": "CC0"})) }))
+            .await,
+    );
+    let id = started["job"]["id"].as_u64().unwrap();
+    let mut state = Value::Null;
+    for _ in 0..300 {
+        let st = output(server.import_status(Parameters(ImportStatusParams { job: Some(id) })).await);
+        state = st["job"]["state"].clone();
+        if state == "done" || state == "failed" {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert_eq!(state, "done");
+    let all = output(server.import_status(Parameters(ImportStatusParams { job: None })).await);
+    assert!(all["jobs"].as_array().unwrap().iter().any(|j| j["id"] == id));
+    assert!(fx.store.list_manuscripts().unwrap().iter().any(|m| m.title == "Via MCP"));
+    // A plan id that was never issued, and an unknown job, are tool errors.
+    let bad = server.import_start(Parameters(ImportStartParams { plan_id: "nope".into(), edits: None })).await;
+    assert_eq!(bad.is_error, Some(true));
+    assert!(text(&bad).contains("404"), "{}", text(&bad));
+    let none = server.import_status(Parameters(ImportStatusParams { job: Some(999_999) })).await;
+    assert_eq!(none.is_error, Some(true));
+}
+
+#[tokio::test]
+async fn text_tools_preview_then_import_a_layer() {
+    let fx = Fixture::new().await;
+    let server = fx.workshop();
+    let csv = "page,line,text\n1r,1,first\n1r,2,second\n";
+    let pv = output(
+        server
+            .texts_preview(Parameters(TextsPreviewParams { manuscript: MS.into(), text: csv.into(), format: Some("csv".into()), name: None }))
+            .await,
+    );
+    assert_eq!(pv["format"], "csv");
+    assert_eq!(pv["alignment"]["matches"], json!([[0, PAGE]]));
+    let done = output(
+        server
+            .texts_import(Parameters(TextsImportParams { manuscript: MS.into(), text_id: pv["text_id"].as_str().unwrap().into(), layer: "agent-draft".into() }))
+            .await,
+    );
+    assert_eq!(done, json!({"written": 1, "unchanged": 0}));
+    let rec = fx.store.get_record("text", MS, &format!("agent-draft@{PAGE}")).unwrap().unwrap();
+    assert!(rec.author.to_string().starts_with("agent:"));
+    let bad = server
+        .texts_preview(Parameters(TextsPreviewParams { manuscript: MS.into(), text: csv.into(), format: Some("nope".into()), name: None }))
+        .await;
+    assert_eq!(bad.is_error, Some(true));
+}
+
+#[tokio::test]
+async fn discover_tool_forwards_the_query() {
+    let fx = Fixture::new().await;
+    let found = output(fx.workshop().discover_search(Parameters(DiscoverParams { q: "herbal".into(), source: None, page: Some(2) })).await);
+    assert_eq!(found["sources"], json!([]));
+    assert_eq!(found["page"], 2);
+    let empty = fx.workshop().discover_search(Parameters(DiscoverParams { q: " ".into(), source: None, page: None })).await;
+    assert_eq!(empty.is_error, Some(true));
 }

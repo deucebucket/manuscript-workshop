@@ -2,7 +2,7 @@ import type { Annotation } from './api';
 
 export type AuthorKind = 'human' | 'agent' | 'model';
 
-/** `<name>` is a human user, `agent:<n>` an agent, `model:<n>` a model. */
+/** `alice` is human, `agent:<n>` an agent, `model:<n>` a model. */
 export function authorKind(author: string): AuthorKind {
   if (author.startsWith('agent:')) return 'agent';
   if (author.startsWith('model:')) return 'model';

@@ -133,9 +133,9 @@ describe('filled items', () => {
 });
 
 describe('symbolRef', () => {
-  it('maps "<set>:<item>" onto the Symbol Lab set id and item key', () => {
-    expect(symbolRef('sample_set:p1_004')).toEqual({ set: 'sample_set', id: 'p1_004', key: 'sample_set:p1_004' });
-    expect(symbolRef('sample_set:p1 004/x')?.key).toBe('sample_set:p1-004-x');
+  it('maps "<set>:<item>" onto the symbol set id and item key', () => {
+    expect(symbolRef('drawn_objects:p2_004')).toEqual({ set: 'drawn_objects', id: 'p2_004', key: 'drawn_objects:p2_004' });
+    expect(symbolRef('drawn_objects:p2 004/x')?.key).toBe('drawn_objects:p2-004-x');
   });
   it('refuses anything else', () => {
     for (const bad of [undefined, 3, '', 'nocolon', ':x', 'a b:c', 'set:', 'set:///']) expect(symbolRef(bad)).toBeNull();

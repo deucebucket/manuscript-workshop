@@ -5,7 +5,7 @@ const stem: SymbolItem = { id: 'stem', key: 'parts:stem', name: 'stem', svg: '<s
   anchors: [{ name: 'top', x: 0.5, y: 0 }, { name: 'bottom', x: 0.5, y: 1 }], tags: [], source: null };
 const items = new Map([[stem.key, stem]]);
 
-describe('symbol lab', () => {
+describe('symbol compositions', () => {
   it('sizes symbols by their viewBox', () => {
     expect(aspect(stem.svg)).toBe(0.5);
     expect(baseSize(stem.svg)).toEqual({ w: 100, h: 200 });
@@ -125,35 +125,35 @@ describe('localToCanvas', () => {
   });
 });
 
-describe('Wide-frame crop normalization and frame tools', () => {
-  const wideA: SymbolItem = {
-    id: 'a', key: 'sample-glyphs:a', name: 'a',
+describe('crop normalization and frame tools', () => {
+  const v3a: SymbolItem = {
+    id: 'a', key: 'glyphs-v3:a', name: 'a',
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 3550" width="160" height="355"><path d="M574 2233 L1025 2233 L1025 2547 L574 2547 Z"/></svg>',
     bbox: null, anchors: [], tags: [], source: null,
   };
-  const wideB: SymbolItem = {
-    id: 'at148', key: 'sample-glyphs:at148', name: 'at148',
+  const v3wide: SymbolItem = {
+    id: 'at148', key: 'glyphs-v3:at148', name: 'at148',
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 3550"><path d="M-600 768 L2147 768 L2147 2553 L-600 2553 Z"/></svg>',
     bbox: null, anchors: [], tags: [], source: null,
   };
   it('computes effectiveBBox and auto-scales bbox-less v3 glyphs on placement', () => {
-    expect(effectiveBBox(wideA)).toEqual([574, 2233, 1025, 2547]);
-    const thumb = thumbSvg(wideA);
+    expect(effectiveBBox(v3a)).toEqual([574, 2233, 1025, 2547]);
+    const thumb = thumbSvg(v3a);
     expect(thumb).not.toContain('0 0 1600 3550');
-    const l = placeNew(wideA, [], new Map([[wideA.key, wideA]]), { x: 500, y: 500 }, 300);
+    const l = placeNew(v3a, [], new Map([[v3a.key, v3a]]), { x: 500, y: 500 }, 300);
     expect(l.scale).toBeGreaterThan(8);
-    const c = inkCentre(l, wideA);
+    const c = inkCentre(l, v3a);
     expect(c.x).toBeCloseTo(500);
     expect(c.y).toBeCloseTo(500);
   });
   it('expands viewBox when v3 paths hang out of the nominal 0 0 1600 3550 window', () => {
-    const safe = safeCanvasSvg(wideB);
+    const safe = safeCanvasSvg(v3wide);
     const vb = viewBoxOf(safe)!;
     expect(vb[0]).toBeLessThanOrEqual(-600);
     expect(vb[0] + vb[2]).toBeGreaterThanOrEqual(2147);
   });
   it('normalizes and grows/pads a symbol frame', () => {
-    const norm = normalizeSymbolSvg(wideA.svg, 0.12);
+    const norm = normalizeSymbolSvg(v3a.svg, 0.12);
     const vb0 = viewBoxOf(norm.svg)!;
     expect(vb0[2]).toBeLessThan(700);
     const grown = padSymbolFrame(norm.svg, 0.25);

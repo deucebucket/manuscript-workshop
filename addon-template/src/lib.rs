@@ -74,7 +74,7 @@ impl Checklist {
         if let Some(n) = self.note.take() {
             children.push(UiNode::Label { text: n });
         }
-        Reply { panel: Some(UiNode::Column { children }), log: vec![] }
+        Reply { panel: Some(UiNode::Column { children }), ..Reply::default() }
     }
 }
 

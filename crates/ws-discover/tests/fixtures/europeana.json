@@ -1,0 +1,104 @@
+{
+ "apikey": "REDACTED",
+ "success": true,
+ "itemsCount": 3,
+ "totalResults": 47,
+ "items": [
+  {
+   "id": "/571/https___hispana_mcu_es_lod_oai_fondohistorico_cortesaragon_es_1002_ent0",
+   "title": [
+    "Herbal tree of the Arabs [Manuscript]",
+    "\u00c1rbol geneal\u00f3gico de los Arbu\u00e9s [Manuscrito]"
+   ],
+   "guid": "https://www.europeana.eu/item/571/https___hispana_mcu_es_lod_oai_fondohistorico_cortesaragon_es_1002_ent0?utm_source=api&utm_medium=api&utm_campaign=api2demo",
+   "type": "TEXT",
+   "rights": [
+    "http://creativecommons.org/licenses/by-nc-nd/4.0/"
+   ],
+   "dataProvider": [
+    "Historical Documentary Fund of the Cortes de Arag\u00f3n"
+   ],
+   "edmPreview": [
+    "https://api.europeana.eu/thumbnail/v2/url.json?uri=https%3A%2F%2Fwww.cortesaragon.es%2FfondoHistorico%2Fi18n%2Fcatalogo_imagenes%2Fimagen_id.do%3FidImagen%3D87610&type=TEXT"
+   ],
+   "edmIsShownAt": [
+    "https://www.cortesaragon.es/fondoHistorico/es/consulta/registro.do?id=1002"
+   ],
+   "language": [
+    "es"
+   ],
+   "dcLanguage": [
+    "spa",
+    "spa"
+   ],
+   "country": [
+    "Spain"
+   ]
+  },
+  {
+   "id": "/598/9939757147002711_item_1837757",
+   "title": [
+    "Herbal (Latin)",
+    "Herbary",
+    "Herbarium"
+   ],
+   "guid": "https://www.europeana.eu/item/598/9939757147002711_item_1837757?utm_source=api&utm_medium=api&utm_campaign=api2demo",
+   "type": "TEXT",
+   "rights": [
+    "http://creativecommons.org/publicdomain/mark/1.0/"
+   ],
+   "dataProvider": [
+    "Leiden University Libraries"
+   ],
+   "edmPreview": [
+    "https://api.europeana.eu/thumbnail/v2/url.json?uri=https%3A%2F%2Fiiif.universiteitleiden.nl%2Fiiif%2F2%2Fhdl%253A1887.1%252Fitem%253A1837812%2Ffull%2F800%2C%2F0%2Fdefault.jpg&type=TEXT"
+   ],
+   "edmIsShownAt": [
+    "http://hdl.handle.net/1887.1/item:1837757"
+   ],
+   "language": [
+    "nl"
+   ],
+   "dcLanguage": [
+    "ces",
+    "deu",
+    "lat",
+    "lat",
+    "Latin",
+    "ger",
+    "German",
+    "cze",
+    "Czech"
+   ],
+   "country": [
+    "Netherlands"
+   ]
+  },
+  {
+   "id": "/9200579/n36wdwdv",
+   "title": [
+    "Ming herbal (painting): Violet"
+   ],
+   "guid": "https://www.europeana.eu/item/9200579/n36wdwdv?utm_source=api&utm_medium=api&utm_campaign=api2demo",
+   "type": "IMAGE",
+   "rights": [
+    "http://creativecommons.org/licenses/by/4.0/"
+   ],
+   "dataProvider": [
+    "Wellcome Collection"
+   ],
+   "edmPreview": [
+    "https://api.europeana.eu/thumbnail/v2/url.json?uri=https%3A%2F%2Fiiif.wellcomecollection.org%2Fimage%2FL0039415.jpg%2Ffull%2F500%2C%2F0%2Fdefault.jpg&type=IMAGE"
+   ],
+   "edmIsShownAt": [
+    "https://wellcomecollection.org/works/n36wdwdv"
+   ],
+   "language": [
+    "en"
+   ],
+   "country": [
+    "United Kingdom"
+   ]
+  }
+ ]
+}

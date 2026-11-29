@@ -61,7 +61,7 @@
   .handle { position: absolute; top: 4px; left: 50%; width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin-left: -20px; }
   .tabs { flex: 1; display: flex; gap: 6px; margin-top: 6px; }
   .tabs button { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; font: inherit; font-size: 0.9rem; }
-  .tabs button.on { background: var(--accent); color: #17120b; border-color: var(--accent); font-weight: 700; }
+  .tabs button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
   .close { width: 48px; height: 48px; font-size: 1.8rem; background: none; border: 0; color: var(--text); cursor: pointer; border-radius: 12px; }
   .scroll { overflow-y: auto; padding: 10px 12px 24px; flex: 1; display: grid; align-content: start; gap: 8px; overscroll-behavior: contain; }
   .muted { color: var(--muted); }

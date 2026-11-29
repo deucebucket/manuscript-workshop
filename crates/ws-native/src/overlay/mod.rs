@@ -224,11 +224,10 @@ impl Overlays {
         false
     }
 
-    /// The side panel: switches, opacity, legend, the tapped item.
+    /// The Layers panel: switches, opacity, legend (the tapped item is in the Inspector).
     pub fn panel(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Layers");
         if self.layers.is_empty() {
-            ui.weak("No overlay layers on this page.");
+            crate::widgets::empty_state(ui, egui_phosphor::regular::STACK, "No overlay layers", "This page has no overlay layers yet.");
         }
         let layers = self.layers.clone();
         for l in &layers {
@@ -245,12 +244,14 @@ impl Overlays {
                     }
                 });
                 if pref.0 {
-                    ui.add(egui::Slider::new(&mut pref.1, 0.05..=1.0).text("opacity"));
+                    ui.add(egui::Slider::new(&mut pref.1, 0.05..=1.0).text("opacity")).widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Slider, true, format!("{} opacity", l.layer)));
                     if let Some(r) = r {
                         ui.horizontal_wrapped(|ui| {
                             for (c, col) in r.geom.meta.classes.iter().zip(&r.colors) {
                                 let colour = egui::Color32::from_rgb((col[0] * 255.0) as u8, (col[1] * 255.0) as u8, (col[2] * 255.0) as u8);
-                                ui.colored_label(colour, format!("■ {c}"));
+                                let (sw, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
+                                ui.painter().rect_filled(sw, 2.0, colour);
+                                ui.label(c);
                             }
                         });
                         if !r.geom.meta.legend.is_empty() {
@@ -261,19 +262,7 @@ impl Overlays {
             });
         }
         if let Some(e) = &self.last_error {
-            ui.colored_label(egui::Color32::from_rgb(230, 120, 90), e);
-        }
-        if let Some(s) = &self.selection {
-            ui.separator();
-            ui.strong(format!("{} · {}", s.layer, s.id));
-            ui.label(format!("class {}", s.class));
-            egui::Grid::new("item-info").striped(true).show(ui, |ui| {
-                for (k, v) in &s.info {
-                    ui.label(k);
-                    ui.label(v);
-                    ui.end_row();
-                }
-            });
+            ui.colored_label(crate::theme::palette(ui).danger.color(), e);
         }
     }
 

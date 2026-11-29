@@ -175,6 +175,9 @@ pub async fn watch_log(state: AppState) {
             Ok(Some(event)) if event.seq > announced => {
                 announced = event.seq;
                 let _ = state.bus.send(event);
+                // The log moved: another process may have added or removed a manuscript.
+                let (store, bus, library) = (state.store.clone(), state.bus.clone(), state.importer.library.clone());
+                let _ = tokio::task::spawn_blocking(move || library.check(&store, &bus)).await;
             }
             Ok(_) => {}
             Err(_) => tracing::warn!("the event log could not be read; trying again in {LOG_POLL:?}"),

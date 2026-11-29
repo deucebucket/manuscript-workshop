@@ -5,10 +5,12 @@
 //! Flow: [`detect`] -> [`parse`] -> [`align`] -> [`to_layers`] -> [`import`], or [`preview`] for
 //! the first three as a serializable summary.
 mod align;
+mod align_opts;
 mod alto;
 mod detect;
 mod hocr;
 mod import;
+mod nottext;
 mod ivtff;
 mod layers;
 mod pagexml;
@@ -18,11 +20,12 @@ mod table;
 mod tei;
 mod xml;
 
-pub use align::{align, AlignMethod, Alignment};
+pub use align::{align, align_with, AlignMethod, Alignment};
+pub use align_opts::{parse_map, AlignMode, AlignOptions, AlignSuggestion};
 pub use detect::detect;
 pub use import::{import, ImportCounts};
 pub use layers::to_layers;
-pub use preview::{preview, preview_as, Preview, PreviewPage};
+pub use preview::{preview, preview_as, preview_as_with, preview_with, Preview, PreviewPage};
 
 use serde::Serialize;
 use std::str::FromStr;
@@ -38,6 +41,8 @@ pub enum TextError {
     TooLarge { max: usize },
     #[error("document type declarations (DTDs) and entity definitions are not accepted")]
     Dtd,
+    #[error("{0}")]
+    NotText(String),
     #[error("invalid {format}: {msg}")]
     Parse { format: &'static str, msg: String },
     #[error("invalid text layer: {0}")]
@@ -139,6 +144,7 @@ pub fn parse(bytes: &[u8], format: Format) -> Result<ParsedText> {
     if bytes.len() > MAX_INPUT_BYTES {
         return Err(TextError::TooLarge { max: MAX_INPUT_BYTES });
     }
+    nottext::check(bytes)?;
     let mut warnings = Vec::new();
     let mut pages = match format {
         Format::PlainText => plain::parse(bytes, &mut warnings),

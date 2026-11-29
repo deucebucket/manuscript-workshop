@@ -6,20 +6,21 @@ const v = (variant: string): FontVariant => ({ variant, label: null, family: nul
 
 describe('alphabets', () => {
   it('tells alphabet layers and fonts apart from the rest', () => {
-    expect(isAlphabetLayer({ layer: 'alpha_c' })).toBe(true);
-    expect(isAlphabetLayer({ layer: 'text' })).toBe(false);
-    expect(isAlphabetVariant(v('alpha_b'))).toBe(true);
+    expect(isAlphabetLayer({ layer: 'alpha_runic' })).toBe(true);
+    expect(isAlphabetLayer({ layer: 'diplomatic' })).toBe(false);
+    expect(isAlphabetVariant(v('alpha_greek'))).toBe(true);
     expect(isAlphabetVariant(v('hand_1'))).toBe(false);
   });
-  it('names and orders them by label', () => {
-    expect(alphabetName('Alphabet: Sample (with notes), 1976')).toBe('Sample (with notes), 1976');
-    expect(sortAlphabets([{ layer: 'alpha_c' }, { layer: 'alpha_a' }, { layer: 'alpha_b' }]).map((l) => l.layer))
-      .toEqual(['alpha_a', 'alpha_b', 'alpha_c']);
+  it('names and orders them', () => {
+    expect(alphabetName('Alphabet: Runic (after Smith), 1976')).toBe('Runic (after Smith), 1976');
+    const ls = [{ layer: 'alpha_runic' }, { layer: 'alpha_latin' }, { layer: 'alpha_greek' }];
+    expect(sortAlphabets(ls, ['latin', 'runic']).map((l) => l.layer)).toEqual(['alpha_latin', 'alpha_runic', 'alpha_greek']);
+    expect(sortAlphabets(ls, []).map((l) => l.layer)).toEqual(['alpha_greek', 'alpha_latin', 'alpha_runic']);
   });
   it('keeps alphabet fonts out of the scribe font picker and its default', () => {
-    const vs = [v('alpha_a'), v('default'), v('hand_1')];
+    const vs = [v('alpha_latin'), v('default'), v('hand_1')];
     expect(fontOptions(vs).map((o) => o.id)).toEqual(['default', 'hand_1']);
-    expect(pickVariant(vs, 'alpha_a')?.variant).toBe('default');
-    expect(pickVariant([v('alpha_a'), v('hand_2')], null)?.variant).toBe('hand_2');
+    expect(pickVariant(vs, 'alpha_latin')?.variant).toBe('default');
+    expect(pickVariant([v('alpha_latin'), v('hand_2')], null)?.variant).toBe('hand_2');
   });
 });

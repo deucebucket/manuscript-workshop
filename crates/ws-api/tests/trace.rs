@@ -19,7 +19,7 @@ async fn submit(fx: &Fixture, body: Value) -> Reply {
 
 fn set(ids: &[&str]) -> Value {
     let tasks: Vec<Value> = ids.iter().map(|i| json!({"id": i, "page": PAGE, "box": [100, 100, 300, 180], "hint": "a loop"})).collect();
-    json!({"manuscript": MS, "set": "strokes-v2", "tasks": tasks})
+    json!({"manuscript": MS, "set": "stroketrace-v2", "tasks": tasks})
 }
 
 #[tokio::test]
@@ -30,7 +30,7 @@ async fn set_becomes_tasks_and_replaces() {
     assert_eq!(r.json()["tasks"], json!(2));
     let tasks = browser_get(&fx, &format!("{}/tasks", base())).await.json();
     assert_eq!(tasks.as_array().unwrap().len(), 2);
-    assert_eq!(tasks[0]["key"], json!("trace:strokes-v2:t1"));
+    assert_eq!(tasks[0]["key"], json!("trace:stroketrace-v2:t1"));
     assert_eq!(tasks[0]["data"]["kind"], json!("trace"));
     assert_eq!(tasks[0]["data"]["trace"]["box"], json!([100.0, 100.0, 300.0, 180.0]));
     // Fractions of the 1000x777 page.
@@ -39,7 +39,7 @@ async fn set_becomes_tasks_and_replaces() {
     let r = post_set(&fx, set(&["t1", "t3"])).await;
     assert_eq!((r.json()["tasks"].clone(), r.json()["removed"].clone()), (json!(2), json!(1)));
     let keys: Vec<String> = browser_get(&fx, &format!("{}/tasks", base())).await.json().as_array().unwrap().iter().map(|t| t["key"].as_str().unwrap().to_string()).collect();
-    assert_eq!(keys, vec!["trace:strokes-v2:t1", "trace:strokes-v2:t3"]);
+    assert_eq!(keys, vec!["trace:stroketrace-v2:t1", "trace:stroketrace-v2:t3"]);
 }
 
 #[tokio::test]
@@ -68,7 +68,7 @@ async fn set_is_agents_only_and_validated() {
 async fn submissions_are_kept_and_exported() {
     let fx = Fixture::new();
     post_set(&fx, set(&["t1"])).await;
-    let task = "trace:strokes-v2:t1";
+    let task = "trace:stroketrace-v2:t1";
     let strokes = json!([{"pts": [[110.123, 120.0], [150.5, 130.25]], "direction_sure": true}, {"pts": [[200, 100]]}]);
     let r = submit(&fx, json!({"task": task, "strokes": strokes, "note": " odd loop ", "viewport": {"w": 390.4, "h": 800}})).await;
     assert_eq!(r.status, StatusCode::OK, "{}", String::from_utf8_lossy(&r.body));
@@ -78,10 +78,10 @@ async fn submissions_are_kept_and_exported() {
     assert_ne!(r.json()["key"], r2.json()["key"]);
     let sk = submit(&fx, json!({"task": task, "skipped": true, "strokes": [], "note": "cannot see"})).await;
     assert_eq!(sk.status, StatusCode::OK);
-    let list = browser_get(&fx, &format!("{}/trace-submissions?set=strokes-v2", base())).await.json();
+    let list = browser_get(&fx, &format!("{}/trace-submissions?set=stroketrace-v2", base())).await.json();
     assert_eq!(list.as_array().unwrap().len(), 3);
     assert!(list[0]["data"].get("strokes").is_none());
-    assert_eq!(list[0]["user"], json!("reader"));
+    assert_eq!(list[0]["user"], json!("alice"));
     // Rejections.
     assert_eq!(submit(&fx, json!({"task": "trace:none:x", "strokes": strokes})).await.status, StatusCode::NOT_FOUND);
     assert_eq!(submit(&fx, json!({"task": task, "strokes": []})).await.status, StatusCode::BAD_REQUEST);
@@ -89,9 +89,9 @@ async fn submissions_are_kept_and_exported() {
     assert_eq!(submit(&fx, json!({"task": task, "strokes": [{"pts": [[5000, 1]]}]})).await.status, StatusCode::BAD_REQUEST);
     assert_eq!(submit(&fx, json!({"task": task, "strokes": [{"pts": []}]})).await.status, StatusCode::BAD_REQUEST);
     // Export.
-    let ex = browser_get(&fx, &format!("{}/trace-export?set=strokes-v2", base())).await.json();
-    assert_eq!(ex["set"], json!("strokes-v2"));
-    assert_eq!(ex["tracer"], json!("workshop:reader"));
+    let ex = browser_get(&fx, &format!("{}/trace-export?set=stroketrace-v2", base())).await.json();
+    assert_eq!(ex["set"], json!("stroketrace-v2"));
+    assert_eq!(ex["tracer"], json!("workshop:alice"));
     let sn = ex["snippets"].as_array().unwrap();
     assert_eq!(sn.len(), 3);
     assert_eq!(sn[0]["id"], json!("t1"));
@@ -106,7 +106,7 @@ async fn submissions_are_kept_and_exported() {
     assert_eq!(sn[2]["skipped"], json!(true));
     // Re-posting the set keeps the submissions.
     post_set(&fx, set(&["t9"])).await;
-    let ex = browser_get(&fx, &format!("{}/trace-export?set=strokes-v2", base())).await.json();
+    let ex = browser_get(&fx, &format!("{}/trace-export?set=stroketrace-v2", base())).await.json();
     assert_eq!(ex["snippets"].as_array().unwrap().len(), 3);
     assert_eq!(browser_get(&fx, &format!("{}/trace-export", base())).await.status, StatusCode::BAD_REQUEST);
 }
@@ -132,7 +132,7 @@ async fn typed_corrections_export() {
     assert_eq!((rows[0]["x"].clone(), rows[0]["y"].clone()), (json!(500.0), json!(388.5)));
     assert_eq!(rows[1]["kind"], json!("missing-loop"));
     assert_eq!((rows[1]["x"].clone(), rows[1]["y"].clone(), rows[1]["layer_version"].clone()), (json!(480.25), json!(300.0), json!(4.0)));
-    assert_eq!((rows[1]["page"].clone(), rows[1]["user"].clone(), rows[1]["comment"].clone()), (json!(PAGE), json!("reader"), json!("the loop on d")));
+    assert_eq!((rows[1]["page"].clone(), rows[1]["user"].clone(), rows[1]["comment"].clone()), (json!(PAGE), json!("alice"), json!("the loop on d")));
     assert!(rows[1]["created"].is_i64());
 }
 

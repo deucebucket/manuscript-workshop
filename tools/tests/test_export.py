@@ -54,7 +54,7 @@ class ExportTest(unittest.TestCase):
         }
         self.terms = Path(self.tmp.name) / "terms"
         self.terms.write_text(SECRET + "\n")
-        (self.out / "README.md").write_text("public readme\n")
+        (self.out / "LICENSE").write_text("public licence\n")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -74,7 +74,7 @@ class ExportTest(unittest.TestCase):
         self.assertEqual((self.out / "crates/a/src/lib.rs").read_text().splitlines()[0], "// salutation")
         self.assertEqual((self.out / "web/README.md").read_text(), "web\npatched\n")
         self.assertFalse((self.out / "deploy").exists())
-        self.assertEqual((self.out / "README.md").read_text(), "public readme\n", "public files are untouched")
+        self.assertEqual((self.out / "LICENSE").read_text(), "public licence\n", "public files are untouched")
         mf = json.loads((self.out / ex.MANIFEST).read_text())
         self.assertEqual(mf["excluded_by_category"], {"deployment": 1, "project-specific feature": 1})
         self.assertEqual({f["path"]: f["status"] for f in mf["files"]},
@@ -111,7 +111,7 @@ class ExportTest(unittest.TestCase):
         rules = dict(self.rules, patches=[])
         self.assertEqual(self.run_export(rules=rules).returncode, 0)
         self.assertFalse((self.out / "web").exists())
-        self.assertTrue((self.out / "README.md").exists())
+        self.assertTrue((self.out / "LICENSE").exists())
 
     def test_globs(self):
         g = ex.glob_to_regex

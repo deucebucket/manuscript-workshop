@@ -32,7 +32,7 @@ fn with_assistant(mut fx: Fixture) -> Fixture {
         command: vec![script.to_string_lossy().into_owned()],
         root: fx.dir.path().to_path_buf(),
         workdir: None,
-        sources: vec!["docs/HANDOFF.md".into()],
+        sources: vec!["docs/HANDOFF.md".into()], label: None, author: None
     });
     fx.state.cfg = std::sync::Arc::new(cfg);
     fx
@@ -77,19 +77,19 @@ async fn a_conversation_keeps_history_and_attaches_page_context() {
     // Page context: a note and a text layer.
     send(fx.browser(), Method::POST, &annotations_uri(), &[(LOGIN_HEADER, LOGIN)], Some(json!({"kind": "note", "body": "NOTE ON PAGE"}))).await;
     send(fx.agent(), Method::PUT, &format!("/api/manuscripts/{MS}/pages/{PAGE}/text/diplomatic"), &[("Authorization", &fx.bearer())],
-         Some(json!({"label": "Diplomatic", "lines": [{"n": "1", "text": "sample text line"}]}))).await;
+         Some(json!({"label": "Diplomatic", "lines": [{"n": "1", "text": "lorem ipsum"}]}))).await;
 
     let r = post(&fx, "c1", json!({"text": "first?", "page_id": format!("{MS}/{PAGE}"), "attach_page": true, "source": "docs/HANDOFF.md"})).await;
     assert_eq!(r.status, StatusCode::ACCEPTED, "{:?}", String::from_utf8_lossy(&r.body));
     assert_eq!(r.json()["position"], json!(0));
     let msgs = wait_for(&fx, "c1", 2).await;
     assert_eq!(msgs[0]["role"], "user");
-    assert_eq!(msgs[0]["author"], "reader");
+    assert_eq!(msgs[0]["author"], "alice");
     assert_eq!(msgs[1]["role"], "assistant");
     assert_eq!(msgs[1]["author"], "model:assistant");
     let answer = msgs[1]["content"].as_str().unwrap();
     assert!(answer.starts_with("turns=1 grounded=True"), "{answer}");
-    for needle in ["SOURCE TEXT", "NOTE ON PAGE", "sample text line", "Question: first?"] {
+    for needle in ["SOURCE TEXT", "NOTE ON PAGE", "lorem ipsum", "Question: first?"] {
         assert!(answer.contains(needle), "missing {needle}: {answer}");
     }
     // Second turn, no context: history goes along, ungrounded.
@@ -120,13 +120,13 @@ async fn conversations_are_private_to_their_owner() {
     cfg.allow_logins.insert("ana@example.com".into(), "ana".into());
     fx.state.cfg = std::sync::Arc::new(cfg);
     let ana = [(LOGIN_HEADER, "ana@example.com")];
-    post(&fx, "c-reader", json!({"text": "mine"})).await;
-    wait_for(&fx, "c-reader", 2).await;
-    assert_eq!(get(fx.browser(), "/api/chat/c-reader", &ana).await.status, StatusCode::NOT_FOUND);
-    let r = send(fx.browser(), Method::POST, "/api/chat/c-reader/messages", &ana, Some(json!({"text": "intrude"}))).await;
+    post(&fx, "c-alice", json!({"text": "mine"})).await;
+    wait_for(&fx, "c-alice", 2).await;
+    assert_eq!(get(fx.browser(), "/api/chat/c-alice", &ana).await.status, StatusCode::NOT_FOUND);
+    let r = send(fx.browser(), Method::POST, "/api/chat/c-alice/messages", &ana, Some(json!({"text": "intrude"}))).await;
     assert_eq!(r.status, StatusCode::NOT_FOUND);
     assert_eq!(get(fx.browser(), "/api/chat", &ana).await.json(), json!([]));
-    assert_eq!(browser_get(&fx, "/api/chat/c-reader").await.json().as_array().unwrap().len(), 2, "nothing was added");
+    assert_eq!(browser_get(&fx, "/api/chat/c-alice").await.json().as_array().unwrap().len(), 2, "nothing was added");
 }
 
 #[tokio::test]
@@ -143,7 +143,7 @@ async fn a_composition_can_be_attached() {
     assert_eq!(r.status, StatusCode::ACCEPTED, "{:?}", String::from_utf8_lossy(&r.body));
     let msgs = wait_for(&fx, "c-comp", 2).await;
     let answer = msgs[1]["content"].as_str().unwrap();
-    for needle in ["Symbol Lab composition \"my try\"", "Notes: loop on top", "- loop (parts:loop) at (3, 4), scale 1.00, rotated 90 deg, mirrored"] {
+    for needle in ["Symbol composition \"my try\"", "Notes: loop on top", "- loop (parts:loop) at (3, 4), scale 1.00, rotated 90 deg, mirrored"] {
         assert!(answer.contains(needle), "missing {needle:?}: {answer}");
     }
     assert_eq!(post(&fx, "c-comp", json!({"text": "x", "composition": format!("{MS}/none")})).await.status, StatusCode::NOT_FOUND);
@@ -153,5 +153,5 @@ async fn a_composition_can_be_attached() {
     post(&fx, "c-eq", json!({"text": "does it add up?", "equation": format!("{MS}/e1")})).await;
     let msgs = wait_for(&fx, "c-eq", 2).await;
     let answer = msgs[1]["content"].as_str().unwrap();
-    assert!(answer.contains("Symbol Lab equation \"loop sum\": loop [Parts] + loop [Parts] (mirrored) = composition c1"), "{answer}");
+    assert!(answer.contains("Symbol equation \"loop sum\": loop [Parts] + loop [Parts] (mirrored) = composition c1"), "{answer}");
 }

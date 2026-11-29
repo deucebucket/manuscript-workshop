@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use ws_addon::{describe_permission, AddonHost, AddonStatus, Approvals, Ctx, Manifest, Status};
-use ws_addon_sdk::{Event, UiNode};
+use ws_addon_sdk::{Event, ToolCommand, UiNode};
 use ws_core::Author;
 use ws_store::Store;
 
@@ -27,6 +27,8 @@ pub struct Addons {
     /// Add-ons the person chose to keep disabled (this session; they stay pending).
     kept_disabled: HashSet<String>,
     pub errors: Vec<String>,
+    /// How many of `errors` went to the log already.
+    logged: usize,
 }
 
 impl Addons {
@@ -54,7 +56,7 @@ impl Addons {
                 }
             }
         }
-        Addons { host, user, page: None, dir, last_reload: Instant::now(), approvals, approvals_path, kept_disabled: HashSet::new(), errors }
+        Addons { host, user, page: None, dir, last_reload: Instant::now(), approvals, approvals_path, kept_disabled: HashSet::new(), errors, logged: 0 }
     }
 
     /// Approve everything the add-on requests: write `approvals.toml`, then load it. The only
@@ -96,8 +98,8 @@ impl Addons {
         }
     }
 
-    /// The panels, one collapsible section per add-on.
-    pub fn ui(&mut self, ui: &mut egui::Ui) {
+    /// Once per frame: pick up rebuilt `.wasm` files and report new errors to the log.
+    pub fn tick(&mut self) {
         if self.dir.is_some() && self.last_reload.elapsed() > RELOAD_EVERY {
             self.last_reload = Instant::now();
             let reloaded = self.host.poll_reload();
@@ -108,72 +110,130 @@ impl Addons {
                 }
             }
         }
-        let mut events: Vec<(String, String, Value)> = Vec::new();
-        let mut to_approve: Vec<String> = Vec::new();
-        for s in self.host.list() {
-            let asks = matches!(s.status, Status::PendingApproval { .. }) || !s.missing.is_empty();
-            if asks && !self.kept_disabled.contains(&s.id) {
-                match approval_card(ui, &s) {
-                    Some(true) => to_approve.push(s.id.clone()),
+        for e in &self.errors[self.logged.min(self.errors.len())..] {
+            crate::applog::warn(format!("add-on {e}"));
+        }
+        self.logged = self.errors.len();
+    }
+
+    /// Whether an add-ons directory is watched for rebuilt `.wasm` files.
+    pub fn watching(&self) -> bool {
+        self.dir.is_some()
+    }
+
+    /// (id, name) of every add-on, for its panel.
+    pub fn list(&self) -> Vec<(String, String)> {
+        self.host.list().into_iter().map(|s| (s.id, s.name)).collect()
+    }
+
+    pub fn exists(&self, id: &str) -> bool {
+        self.host.manifest(id).is_some()
+    }
+
+    /// Add-ons waiting for the person's decision (new, changed, or asking for more).
+    pub fn pending(&self) -> Vec<String> {
+        self.host.list().into_iter().filter(|s| (matches!(s.status, Status::PendingApproval { .. }) || !s.missing.is_empty()) && !self.kept_disabled.contains(&s.id)).map(|s| s.id).collect()
+    }
+
+    /// Every add-on command, as (add-on id, command).
+    pub fn commands(&self) -> Vec<(String, ToolCommand)> {
+        self.host.list().into_iter().filter(|s| s.status == Status::Active).flat_map(|s| self.host.commands(&s.id).into_iter().map(move |c| (s.id.clone(), c))).collect()
+    }
+
+    /// Run an add-on command: it gets a `ui_event` with the command id.
+    pub fn invoke(&mut self, addon: &str, command: &str) {
+        if let Err(e) = self.host.dispatch(addon, Event::UiEvent { id: command.into(), value: Value::Null }, self.ctx(true)) {
+            self.errors.push(format!("{addon}: {e}"));
+        }
+    }
+
+    /// One add-on's panel: its approval card when it asks for something, then its UI tree.
+    pub fn panel_ui(&mut self, ui: &mut egui::Ui, id: &str) {
+        let Some(s) = self.host.list().into_iter().find(|s| s.id == id) else {
+            crate::widgets::empty_state(ui, egui_phosphor::regular::PUZZLE_PIECE, "Add-on not loaded", "It was removed or failed to load; see the Log.");
+            return;
+        };
+        let pending = matches!(s.status, Status::PendingApproval { .. });
+        let mut events: Vec<(String, Value)> = Vec::new();
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            let p = crate::theme::palette(ui);
+            ui.label(egui::RichText::new(format!("{} {}", s.name, s.version)).color(p.text_muted.color()).size(crate::theme::tokens().typ.caption.size));
+            if (pending || !s.missing.is_empty()) && !self.kept_disabled.contains(&s.id) {
+                let changed = pending && self.approvals.get(&s.id).is_some();
+                match approval_card(ui, &s, changed) {
+                    Some(true) => {
+                        if let Err(e) = self.approve(&s.id) {
+                            self.errors.push(format!("{}: {e}", s.id));
+                        }
+                    }
                     Some(false) => {
                         self.kept_disabled.insert(s.id.clone());
                     }
                     None => {}
                 }
             }
-            if matches!(s.status, Status::PendingApproval { .. }) {
-                continue;
+            if pending {
+                if self.kept_disabled.contains(&s.id) {
+                    crate::widgets::empty_state(ui, egui_phosphor::regular::SHIELD_CHECK, "Kept disabled", "It stays off for this session. Restart the app to be asked again.");
+                }
+                return;
             }
-            egui::CollapsingHeader::new(format!("{} {}", s.name, s.version)).id_salt(("addon", &s.id)).default_open(true).show(ui, |ui| {
-                if let Status::Failed(e) = &s.status {
-                    ui.colored_label(egui::Color32::from_rgb(230, 120, 90), format!("stopped: {e}"));
-                    return;
-                }
-                match self.host.panel(&s.id) {
-                    Some(node) => ui.push_id(&s.id, |ui| draw(ui, &node, &mut |id, v| events.push((s.id.clone(), id, v)))).inner,
-                    None => {
-                        ui.weak("no panel");
-                    }
-                }
-            });
-        }
-        for id in to_approve {
-            if let Err(e) = self.approve(&id) {
+            if let Status::Failed(e) = &s.status {
+                crate::widgets::error_state(ui, "This add-on stopped", e);
+                return;
+            }
+            match self.host.panel(&s.id) {
+                Some(node) => ui.push_id(&s.id, |ui| draw(ui, &node, &mut |id, v| events.push((id, v)))).inner,
+                None => crate::widgets::empty_state(ui, egui_phosphor::regular::PUZZLE_PIECE, "Nothing to show yet", "The add-on has not drawn a panel for this page."),
+            }
+        });
+        for (cid, value) in events {
+            if let Err(e) = self.host.dispatch(id, Event::UiEvent { id: cid, value }, self.ctx(true)) {
                 self.errors.push(format!("{id}: {e}"));
             }
-        }
-        for (addon, id, value) in events {
-            if let Err(e) = self.host.dispatch(&addon, Event::UiEvent { id, value }, self.ctx(true)) {
-                self.errors.push(format!("{addon}: {e}"));
-            }
-        }
-        for e in self.errors.iter().rev().take(3) {
-            ui.colored_label(egui::Color32::from_rgb(230, 120, 90), e);
         }
     }
 }
 
 /// What an add-on wants, in plain words, with Approve / Keep disabled. `Some(true)` = approve,
 /// `Some(false)` = keep disabled.
-fn approval_card(ui: &mut egui::Ui, s: &AddonStatus) -> Option<bool> {
+fn approval_card(ui: &mut egui::Ui, s: &AddonStatus, changed: bool) -> Option<bool> {
     let pending = matches!(s.status, Status::PendingApproval { .. });
-    let (wants, title) = if pending { (&s.requested, "wants to run") } else { (&s.missing, "asks for more than you approved") };
+    let (wants, title) = match (pending, changed) {
+        (true, true) => (&s.requested, "changed since you approved it and waits for approval again"),
+        (true, false) => (&s.requested, "wants to run"),
+        _ => (&s.missing, "asks for more than you approved"),
+    };
     let mut answer = None;
-    egui::Frame::group(ui.style()).show(ui, |ui| {
-        ui.strong(format!("{} {} {title}", s.name, s.version));
-        ui.label("It will be able to:");
-        for p in wants {
-            ui.label(format!("  • {}", describe_permission(p)));
-        }
-        ui.horizontal(|ui| {
-            if ui.button("Approve").clicked() {
-                answer = Some(true);
+    let t = crate::theme::tokens();
+    let p = crate::theme::palette(ui);
+    egui::Frame::NONE
+        .fill(p.raised.color())
+        .stroke(egui::Stroke::new(1.0, p.warning.color()))
+        .corner_radius(egui::CornerRadius::same(t.radius.lg))
+        .inner_margin(egui::Margin::same(t.space.s4 as i8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(egui_phosphor::regular::SHIELD_CHECK).size(t.typ.title.size).color(p.warning.color()));
+                ui.label(egui::RichText::new(format!("{} {title}", s.name)).strong());
+            });
+            ui.add_space(t.space.s2);
+            ui.label("It will be able to:");
+            for w in wants {
+                ui.label(format!("  •  {}", describe_permission(w)));
             }
-            if ui.button("Keep disabled").clicked() {
-                answer = Some(false);
-            }
+            ui.add_space(t.space.s3);
+            ui.horizontal(|ui| {
+                if ui.add(crate::widgets::primary(ui, "Approve")).clicked() {
+                    answer = Some(true);
+                }
+                if ui.button("Keep disabled").clicked() {
+                    answer = Some(false);
+                }
+            });
         });
-    });
+    ui.add_space(t.space.s3);
     answer
 }
 
@@ -193,22 +253,25 @@ fn draw(ui: &mut egui::Ui, node: &UiNode, emit: &mut dyn FnMut(String, Value)) {
             ui.label(text);
         }
         UiNode::Badge { text, tone } => {
+            let p = crate::theme::palette(ui);
             let c = match tone.as_str() {
-                "good" | "ok" | "passed" => egui::Color32::from_rgb(110, 190, 120),
-                "bad" | "error" | "failed" => egui::Color32::from_rgb(230, 110, 90),
-                "warn" | "warning" => egui::Color32::from_rgb(230, 180, 80),
-                _ => egui::Color32::GRAY,
+                "good" | "ok" | "passed" => p.success.color(),
+                "bad" | "error" | "failed" => p.danger.color(),
+                "warn" | "warning" => p.warning.color(),
+                _ => p.text_muted.color(),
             };
-            ui.colored_label(c, format!("● {text}"));
+            let (dot, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
+            ui.painter().circle_filled(dot.center(), 4.0, c);
+            ui.colored_label(c, text);
         }
         UiNode::Stepper { id, label, value, min, max } => {
             ui.horizontal(|ui| {
                 let mut v = *value;
-                if ui.small_button("−").clicked() {
+                if ui.small_button(egui_phosphor::regular::MINUS).on_hover_text(format!("{label}: less")).clicked() {
                     v -= 1;
                 }
                 ui.add(egui::DragValue::new(&mut v).range(*min..=*max));
-                if ui.small_button("+").clicked() {
+                if ui.small_button(egui_phosphor::regular::PLUS).on_hover_text(format!("{label}: more")).clicked() {
                     v += 1;
                 }
                 ui.label(label);

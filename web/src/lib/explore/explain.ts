@@ -1,11 +1,11 @@
-/** Open a concept card from anywhere: `explain('concept-key')`. ConceptLayer listens. */
+/** Open a concept card from anywhere: `explain('ligature')`. ConceptLayer listens. */
 export const EXPLAIN_EVENT = 'ws-explain';
 export function explain(key: string) {
   window.dispatchEvent(new CustomEvent(EXPLAIN_EVENT, { detail: key }));
 }
 
-export const KIND_LABEL = { spot: 'Spot it', count: 'Count it', compare: 'Compare it', build: 'Build it', trace: 'Trace it', check: 'Check the reading' } as const;
-export const KIND_ICON = { spot: '◎', count: '#', compare: '⇄', build: '✚', trace: '✎', check: '✔' } as const;
+export const KIND_LABEL = { spot: 'Spot it', count: 'Count it', compare: 'Compare it', build: 'Build it', trace: 'Trace it', check: 'Check the reading', pick: 'Which symbol is this?' } as const;
+export const KIND_ICON = { spot: '◎', count: '#', compare: '⇄', build: '✚', trace: '✎', check: '✔', pick: '⌗' } as const;
 
 export function ago(ms: number, now = Date.now()): string {
   const s = Math.max(0, (now - ms) / 1000);

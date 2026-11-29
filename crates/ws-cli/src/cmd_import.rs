@@ -9,6 +9,7 @@ use ws_library::net_policy::NetPolicy;
 
 #[derive(ClapArgs)]
 pub struct IiifArgs {
+    /// Short name for the manuscript's folder and links: lowercase letters, digits and `-`.
     #[arg(long)]
     slug: String,
     /// Manifest URL (http/https) or path of a saved manifest file.
@@ -21,10 +22,13 @@ pub struct IiifArgs {
 
 #[derive(ClapArgs)]
 pub struct FolderArgs {
+    /// Short name for the manuscript's folder and links: lowercase letters, digits and `-`.
     #[arg(long)]
     slug: String,
+    /// Folder of page images (jpg, png or tif).
     #[arg(long)]
     dir: PathBuf,
+    /// Title shown in the library.
     #[arg(long)]
     title: String,
 }

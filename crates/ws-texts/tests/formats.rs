@@ -161,3 +161,14 @@ fn format_names_round_trip() {
     }
     assert!("nope".parse::<Format>().is_err());
 }
+
+#[test]
+fn binary_input_is_refused_as_a_text() {
+    for (bytes, word) in [(&b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"[..], "PNG"), (b"%PDF-1.4\n", "PDF"), (b"a\0b\n", "NUL")] {
+        for f in [Format::PlainText, Format::Csv, Format::Tei] {
+            let e = parse(bytes, f).unwrap_err();
+            assert!(matches!(e, TextError::NotText(_)), "{e}");
+            assert!(e.to_string().contains(word), "{e}");
+        }
+    }
+}

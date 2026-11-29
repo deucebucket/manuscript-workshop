@@ -44,7 +44,7 @@ async fn put_then_get_attributes_the_caller() {
     let r = put(&fx, json!({"figures": 7, "initials": {"value": 2, "note": "faint"}})).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", String::from_utf8_lossy(&r.body));
     let f = &r.json()["fields"];
-    assert_eq!((f[0]["value"].clone(), f[0]["author"].clone()), (json!(7), json!("reader")));
+    assert_eq!((f[0]["value"].clone(), f[0]["author"].clone()), (json!(7), json!("alice")));
     assert_eq!((f[1]["value"].clone(), f[1]["note"].clone()), (json!(2), json!("faint")));
     assert_eq!(f[2]["value"], Value::Null);
 

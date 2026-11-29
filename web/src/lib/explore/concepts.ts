@@ -7,7 +7,7 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * One regex over every term (longest first, whole words). Case-insensitive unless the concept
- * says `case: true` (then the term must match exactly, e.g. "ABC" but not "abc").
+ * says `case: true` (then the term must match exactly, e.g. "TEI" but not "tei").
  */
 export function buildMatcher(concepts: Concept[]): Matcher {
   const byTerm = new Map<string, string>();

@@ -4,8 +4,8 @@ import { citeHref, isInterpretation } from './kb';
 const base = 'https://example.org/repo/blob/main/';
 describe('citeHref', () => {
   it('links tracked files at their lines', () => {
-    expect(citeHref({ path: 'scripts52/REPORT 52.md', loc: 'line', start: 3, end: 9, type: 'report' }, base))
-      .toBe('https://example.org/repo/blob/main/scripts52/REPORT%2052.md#L3-L9');
+    expect(citeHref({ path: 'notes/REPORT 52.md', loc: 'line', start: 3, end: 9, type: 'report' }, base))
+      .toBe('https://example.org/repo/blob/main/notes/REPORT%2052.md#L3-L9');
     expect(citeHref({ path: 'a.md', loc: 'line', start: 4, end: 4, type: 'report' }, base)).toBe(base + 'a.md#L4');
   });
   it('never links third-party sources, PDF pages, or without a base', () => {

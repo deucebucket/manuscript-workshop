@@ -145,7 +145,7 @@
 <style>
   .recent { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { min-height: 36px; max-width: 100%; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .chip.on { background: var(--accent); color: #17120b; border-color: var(--accent); }
+  .chip.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .keep { display: flex !important; align-items: center; gap: 8px; min-height: 44px; font-size: 0.85rem; }
   .keep input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
   .frows { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 6px 0; font-size: 0.9rem; }
@@ -169,7 +169,7 @@
     padding: 10px 12px; min-height: 44px; width: 100%; box-sizing: border-box;
   }
   button.primary, form.inline button {
-    min-height: 48px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--accent); color: #17120b;
+    min-height: 48px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--accent); color: var(--on-accent);
     font: 700 1rem system-ui, sans-serif; cursor: pointer;
   }
   button:disabled { opacity: 0.5; cursor: default; }

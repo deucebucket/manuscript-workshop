@@ -1,5 +1,5 @@
 use serde_json::json;
-use ws_addon_sdk::{Event, HostReply, HostRequest, Reply, UiNode};
+use ws_addon_sdk::{Event, HostReply, HostRequest, Reply, ToolCommand, UiNode};
 
 fn rt<T: serde::Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug>(v: T, j: serde_json::Value) {
     assert_eq!(serde_json::to_value(&v).unwrap(), j);
@@ -24,6 +24,7 @@ fn reply_defaults_and_nodes() {
     let r = Reply {
         panel: Some(UiNode::Column { children: vec![UiNode::Heading { text: "h".into() }, UiNode::Stepper { id: "i".into(), label: "l".into(), value: 1, min: 0, max: 9 }] }),
         log: vec!["hi".into()],
+        ..Reply::default()
     };
     rt(
         r,
@@ -31,6 +32,9 @@ fn reply_defaults_and_nodes() {
             {"kind": "heading", "text": "h"},
             {"kind": "stepper", "id": "i", "label": "l", "value": 1, "min": 0, "max": 9}]}, "log": ["hi"]}),
     );
+    let with_cmd = Reply { commands: Some(vec![ToolCommand { id: "mark".into(), label: "Mark".into(), shortcut: Some("Ctrl+Alt+M".into()), context: None }]), ..Reply::default() };
+    rt(with_cmd, json!({"commands": [{"id": "mark", "label": "Mark", "shortcut": "Ctrl+Alt+M"}]}));
+    assert_eq!(serde_json::from_str::<Reply>(r#"{"panel": null, "log": []}"#).unwrap().commands, None, "replies without commands keep working");
     rt(UiNode::Row { children: vec![] }, json!({"kind": "row", "children": []}));
     rt(UiNode::Label { text: "t".into() }, json!({"kind": "label", "text": "t"}));
     rt(UiNode::Button { id: "b".into(), label: "L".into() }, json!({"kind": "button", "id": "b", "label": "L"}));

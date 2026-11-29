@@ -1,0 +1,11 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "{BASE}/collection/v3",
+  "type": "Collection",
+  "label": {"en": ["Sample set v3"]},
+  "items": [
+    {"id": "{BASE}/v3/manifest", "type": "Manifest", "label": {"en": ["Sample herbal"]}},
+    {"id": "{BASE}/v2/manifest", "type": "Manifest", "label": {"none": ["Sample codex"]}},
+    {"id": "{BASE}/collection/v3-sub", "type": "Collection", "label": {"en": ["Nested"]}}
+  ]
+}

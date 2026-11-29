@@ -65,7 +65,9 @@ pub(crate) async fn tile(
 /// The entry page is revalidated on every load (`no-cache`), so a new deploy is picked up at once;
 /// the hashed files under `assets/` never change and may be kept.
 pub(crate) async fn web_index(State(state): State<AppState>, req: Request) -> ApiResult<Response> {
-    let mut res = serve_under(&state.cfg.web_dist, "index.html", req).await.ok_or_else(|| ApiError::not_found("not found"))?;
+    let Some(mut res) = serve_under(&state.cfg.web_dist, "index.html", req).await else {
+        return Ok(crate::auth_page::web_app_missing(&state.cfg));
+    };
     res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
     Ok(res)
 }

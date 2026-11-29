@@ -97,3 +97,23 @@ fn a_changed_page_keeps_its_old_version_when_the_event_fails() {
     assert_eq!(s.get_page("ms-a", "f1r").unwrap(), Some(page("aa")));
     assert_eq!(s.events_since(0, 10).unwrap().len(), 1);
 }
+
+#[test]
+fn empty_and_path_like_page_ids_are_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("t.db")).unwrap();
+    store
+        .upsert_manuscript(&Manuscript { slug: "ms".into(), title: "T".into(), source: Source::Folder { path: "x".into() }, license: None, imported_ms: 0 })
+        .unwrap();
+    for bad in ["", "  ", "a/b", "..", ".hidden", "a\\b", "a\nb", "../x"] {
+        let page = Page {
+            manuscript: "ms".into(),
+            page: bad.into(),
+            label: "l".into(),
+            order: 1,
+            image: ImageVersion { sha256: "00".into(), width: 1, height: 1, rel_path: "x".into() },
+        };
+        assert!(store.upsert_page(&page).is_err(), "{bad:?} must be refused");
+    }
+    assert!(store.list_pages("ms").unwrap().is_empty());
+}

@@ -1,0 +1,31 @@
+[package]
+name = "ws-import"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ws-core = { path = "../ws-core" }
+ws-store = { path = "../ws-store" }
+ws-library = { path = "../ws-library" }
+ws-tiles = { path = "../ws-tiles" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+regex.workspace = true
+rayon.workspace = true
+reqwest.workspace = true
+tokio = { workspace = true, features = ["rt", "time", "net"] }
+futures-util.workspace = true
+image = { workspace = true, features = ["tiff"] }
+lopdf = { version = "0.47", default-features = false }
+csv = "1.4"
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
+tempfile.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+axum.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net"] }

@@ -436,8 +436,8 @@ mod tests {
         assert!(validate("explore_idea", &json!({"text": "maybe"})).is_ok());
         assert!(validate("explore_idea", &json!({"text": "maybe", "crop": {"page": "p", "x": 0, "y": 0, "w": 2, "h": 1}})).is_err());
         assert!(validate("explore_idea", &json!({"text": " "})).is_err());
-        assert!(validate("explore_use", &json!({"title": "Round 60", "annotations": [1, 2]})).is_ok());
-        assert!(validate("explore_use", &json!({"title": "Round 60", "annotations": ["a"]})).is_err());
+        assert!(validate("explore_use", &json!({"title": "Chapter 6", "annotations": [1, 2]})).is_ok());
+        assert!(validate("explore_use", &json!({"title": "Chapter 6", "annotations": ["a"]})).is_err());
         assert!(validate("explore_idea", &json!({"text": "x".repeat(MAX_RECORD_BYTES)})).is_err());
         assert!(validate("explore_idea", &json!([1])).is_err());
     }

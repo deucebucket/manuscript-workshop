@@ -11,13 +11,13 @@ const PNG_1X1: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAY
 #[tokio::test]
 async fn item_crud_transforms_tags_and_bidirectional_links() {
     let fx = Fixture::new();
-    // Add a second page f2r so we can test cross-page item & page links.
+    // Add a second page f13v so we can test cross-page item & page links.
     fx.state
         .store
         .upsert_page(&ws_core::Page {
             manuscript: MS.into(),
-            page: "f2r".into(),
-            label: "f2r".into(),
+            page: "f13v".into(),
+            label: "f13v".into(),
             order: 2,
             image: ws_core::ImageVersion {
                 sha256: SHA.into(),
@@ -53,15 +53,15 @@ async fn item_crud_transforms_tags_and_bidirectional_links() {
     assert_eq!(body["page"], PAGE);
     assert_eq!(body["data"]["tags"], json!(["pod", "held"]));
 
-    // 2. Save item B on f2r (a flower)
+    // 2. Save item B on f13v (pod plant)
     let r2 = send(
         fx.browser(),
         Method::PUT,
-        &format!("/api/manuscripts/{MS}/items/f2r-flower"),
+        &format!("/api/manuscripts/{MS}/items/f13v-pod-plant"),
         &h,
         Some(json!({
-            "title": "Flower on f2r",
-            "page": "f2r",
+            "title": "Pod plant on f13v",
+            "page": "f13v",
             "box": {"x": 0.4, "y": 0.15, "w": 0.25, "h": 0.3},
             "tags": ["pod", "botanical"],
             "thumbnail": PNG_1X1
@@ -75,20 +75,20 @@ async fn item_crud_transforms_tags_and_bidirectional_links() {
     assert_eq!(by_tag.status, StatusCode::OK);
     assert_eq!(by_tag.json().as_array().unwrap().len(), 2);
 
-    let by_page = browser_get(&fx, &format!("/api/manuscripts/{MS}/items?page=f2r")).await;
+    let by_page = browser_get(&fx, &format!("/api/manuscripts/{MS}/items?page=f13v")).await;
     assert_eq!(by_page.status, StatusCode::OK);
     assert_eq!(by_page.json().as_array().unwrap().len(), 1);
-    assert_eq!(by_page.json()[0]["key"], "f2r-flower");
+    assert_eq!(by_page.json()[0]["key"], "f13v-pod-plant");
 
-    // 4. Rotate & invert f2r item and verify persistence
+    // 4. Rotate & invert f13v item and verify persistence
     let r_rot = send(
         fx.browser(),
         Method::PUT,
-        &format!("/api/manuscripts/{MS}/items/f2r-flower"),
+        &format!("/api/manuscripts/{MS}/items/f13v-pod-plant"),
         &h,
         Some(json!({
-            "title": "Flower on f2r",
-            "page": "f2r",
+            "title": "Pod plant on f13v",
+            "page": "f13v",
             "box": {"x": 0.4, "y": 0.15, "w": 0.25, "h": 0.3},
             "tags": ["pod", "botanical"],
             "transform": {"rotation": 90, "invert": true, "mirror": false, "flip_v": false, "contrast": 1.2, "filter": "normal"},
@@ -97,7 +97,7 @@ async fn item_crud_transforms_tags_and_bidirectional_links() {
     )
     .await;
     assert_eq!(r_rot.status, StatusCode::OK, "{}", String::from_utf8_lossy(&r_rot.body));
-    let fetched = browser_get(&fx, &format!("/api/manuscripts/{MS}/items/f2r-flower")).await;
+    let fetched = browser_get(&fx, &format!("/api/manuscripts/{MS}/items/f13v-pod-plant")).await;
     assert_eq!(fetched.status, StatusCode::OK);
     assert_eq!(fetched.json()["data"]["transform"]["rotation"], 90.0);
     assert_eq!(fetched.json()["data"]["transform"]["invert"], true);
@@ -113,7 +113,7 @@ async fn item_crud_transforms_tags_and_bidirectional_links() {
             "from_kind": "item",
             "from_key": "nymph-pod",
             "to_kind": "item",
-            "to_key": "f2r-flower",
+            "to_key": "f13v-pod-plant",
             "label": "pod vs held object"
         })),
     )
@@ -129,7 +129,7 @@ async fn item_crud_transforms_tags_and_bidirectional_links() {
             "from_kind": "item",
             "from_key": "nymph-pod",
             "to_kind": "page",
-            "to_key": "f2r",
+            "to_key": "f13v",
             "label": "see botanical source"
         })),
     )
@@ -140,11 +140,11 @@ async fn item_crud_transforms_tags_and_bidirectional_links() {
     let links_a = browser_get(&fx, &format!("/api/manuscripts/{MS}/links?item=nymph-pod")).await;
     assert_eq!(links_a.json().as_array().unwrap().len(), 2);
 
-    let links_b = browser_get(&fx, &format!("/api/manuscripts/{MS}/links?item=f2r-flower")).await;
+    let links_b = browser_get(&fx, &format!("/api/manuscripts/{MS}/links?item=f13v-pod-plant")).await;
     assert_eq!(links_b.json().as_array().unwrap().len(), 1);
     assert_eq!(links_b.json()[0]["data"]["label"], "pod vs held object");
 
-    let links_p = browser_get(&fx, &format!("/api/manuscripts/{MS}/links?page=f2r")).await;
+    let links_p = browser_get(&fx, &format!("/api/manuscripts/{MS}/links?page=f13v")).await;
     assert_eq!(links_p.json().as_array().unwrap().len(), 1);
 
     // 7. Reject self-link
@@ -159,7 +159,7 @@ async fn item_crud_transforms_tags_and_bidirectional_links() {
     assert_eq!(self_lk.status, StatusCode::BAD_REQUEST);
 
     // 8. Deleting item removes its attached links too
-    let del = send(fx.browser(), Method::DELETE, &format!("/api/manuscripts/{MS}/items/f2r-flower"), &h, None).await;
+    let del = send(fx.browser(), Method::DELETE, &format!("/api/manuscripts/{MS}/items/f13v-pod-plant"), &h, None).await;
     assert_eq!(del.status, StatusCode::NO_CONTENT);
     let links_after = browser_get(&fx, &format!("/api/manuscripts/{MS}/links?item=nymph-pod")).await;
     assert_eq!(links_after.json().as_array().unwrap().len(), 1);

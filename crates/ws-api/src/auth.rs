@@ -2,26 +2,31 @@
 //!
 //! # Trust model
 //!
-//! **Browser listener.** Two modes, chosen in the config.
+//! **Browser listener.** Two modes, chosen in the config (`local_mode`).
 //!
-//! - *Local mode* (the default). The caller is the single local user
-//!   (`local_user`). Only requests whose `Host` is a loopback name
-//!   (`127.0.0.1`, `localhost`, `[::1]`) are accepted, and a request that
-//!   carries proxy headers (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`) is
-//!   refused, so a reverse proxy put in front by mistake does not hand the
+//! - *Local mode* (`local_mode = true`, what `ws init` writes). The caller is
+//!   the single local user (`local_user`). Only a request whose `Host` is a
+//!   loopback name (`127.0.0.1`, `localhost`, `[::1]`) and that carries no
+//!   proxy headers (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`) gets that
+//!   identity, so a reverse proxy put in front by mistake does not hand the
 //!   local identity to remote visitors. Everyone who can open a connection
-//!   to `127.0.0.1` on this machine is trusted: every local account and
-//!   process is inside the trust boundary. On a shared machine use proxy
-//!   mode instead.
+//!   to loopback on this machine is trusted: every local account and process
+//!   is inside the trust boundary. On a shared machine use proxy mode.
 //! - *Proxy mode* (`local_mode = false`). Identity is the request header
 //!   named by `proxy_login_header`, looked up in the `allow_logins`
-//!   allowlist. A header is only a claim; it is trusted for one reason:
-//!   the listener binds loopback, and the only thing meant to connect is an
+//!   allowlist. A header is only a claim; it is trusted for one reason: the
+//!   listener binds loopback, and the only thing meant to connect is an
 //!   authenticating reverse proxy that removes any copy of that header the
-//!   client sent and sets its own. Never bind this listener to a
-//!   non-loopback address (`Config::load` refuses to), never expose the
-//!   proxy without authentication, and remember that any local process can
-//!   connect directly and name any allowlisted login.
+//!   client sent and sets its own. Consequences:
+//!   - Never bind this listener to a non-loopback address (`Config::load`
+//!     refuses to), and never expose the proxy without authentication (a
+//!     public share that carries no identity header lets nobody in, and one
+//!     that passes client headers through lets everybody in).
+//!   - Any local process on this machine can connect directly and name any
+//!     allowlisted login. Local processes are inside the trust boundary.
+//!
+//! A browser that is refused gets a short HTML page saying which mode the
+//! server is in and how to get in; API clients get `{"error": "unauthorized"}`.
 //!
 //! **Agent listener.** Identity is `Authorization: Bearer <token>`, checked
 //! against the stored token hashes. The proxy login header is never read
@@ -71,8 +76,8 @@ use axum::middleware::Next;
 use axum::response::Response;
 use ws_core::Author;
 
-/// Headers that show a request came through a proxy; refused in local mode.
-const PROXY_HEADERS: [&str; 4] = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip"];
+/// Headers that show a request came through a proxy; local mode never trusts such a request.
+const PROXY_HEADERS: [&str; 5] = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip"];
 
 /// Which listener a router serves, and so which credential it accepts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,14 +116,18 @@ pub(crate) async fn authenticate(
         return Err(ApiError::BadOrigin);
     }
     let author = match listener {
-        Listener::Browser => browser_author(&state, &req),
+        Listener::Browser => browser_author(&state, req.headers()),
         Listener::Agent => agent_author(&state, req.headers()).await?,
     };
     let Some(author) = author else {
         tracing::warn!(?listener, path = req.uri().path(), "unauthorized request");
+        if listener == Listener::Browser && crate::auth_page::wants_html(&req) {
+            return Ok(crate::auth_page::unauthorized(&state.cfg, req.headers()));
+        }
         return Err(ApiError::Unauthorized);
     };
     req.extensions_mut().insert(Identity(author));
+    req.extensions_mut().insert(listener);
     Ok(next.run(req).await)
 }
 
@@ -133,7 +142,7 @@ pub(crate) fn single<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> 
 }
 
 /// `127.0.0.1`, `localhost` or `[::1]`, with or without a port.
-fn is_loopback_host(host: &str) -> bool {
+pub(crate) fn is_loopback_host(host: &str) -> bool {
     ["127.0.0.1", "localhost", "[::1]"].iter().any(|name| {
         let Some((head, rest)) = host.split_at_checked(name.len()) else {
             return false;
@@ -180,14 +189,17 @@ fn origin_allowed(state: &AppState, headers: &HeaderMap) -> bool {
     }
 }
 
-fn browser_author(state: &AppState, req: &Request) -> Option<Author> {
-    let headers = req.headers();
+/// Whether a request shows signs of having come through a proxy.
+pub(crate) fn is_proxied(headers: &HeaderMap) -> bool {
+    PROXY_HEADERS.iter().any(|h| headers.contains_key(*h))
+}
+
+fn browser_author(state: &AppState, headers: &HeaderMap) -> Option<Author> {
     if state.cfg.local_mode {
         let loopback = single(headers, HOST.as_str()).is_some_and(is_loopback_host);
-        let proxied = PROXY_HEADERS.iter().any(|h| headers.contains_key(*h));
-        return (loopback && !proxied).then(|| Author::User(state.cfg.local_user.clone()));
+        return (loopback && !is_proxied(headers)).then(|| Author::User(state.cfg.local_user.clone()));
     }
-    let login = single(headers, state.cfg.proxy_login_header.as_deref()?)?;
+    let login = single(headers, state.cfg.login_header())?;
     state.cfg.allow_logins.get(login).cloned().map(Author::User)
 }
 

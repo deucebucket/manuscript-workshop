@@ -267,14 +267,14 @@
   .tools { flex-wrap: wrap; }
   .sp { flex: 1; }
   .chip { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 0.88rem; cursor: pointer; }
-  .chip.on { background: var(--accent); border-color: var(--accent); color: #17120b; font-weight: 700; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
   .chip:disabled { opacity: 0.4; cursor: default; }
   .op { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); }
   .op input { width: 96px; accent-color: var(--accent); min-height: 32px; }
   .cmp { gap: 4px; }
   .side { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 0.85rem; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .side.on { border-color: var(--accent); }
-  .side i, .ab { font-style: normal; font-weight: 800; background: var(--accent); color: #17120b; border-radius: 6px; padding: 0 6px; }
+  .side i, .ab { font-style: normal; font-weight: 800; background: var(--accent); color: var(--on-accent); border-radius: 6px; padding: 0 6px; }
   .swap { width: 44px; font-size: 1.1rem; }
 
   .main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -300,7 +300,7 @@
   .banner { position: absolute; z-index: 6; left: 50%; top: 8px; transform: translateX(-50%); width: min(calc(100% - 16px), 460px); box-sizing: border-box; margin: 0; display: grid; gap: 6px; background: var(--panel); color: var(--text); border: 2px solid var(--accent); border-radius: 12px; padding: 10px 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6); font-size: 0.85rem; }
   .banner.bad { border-color: #e0644f; }
   .banner span { color: var(--muted); }
-  .banner button { justify-self: start; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: #17120b; font-weight: 700; cursor: pointer; }
+  .banner button { justify-self: start; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 700; cursor: pointer; }
   progress { width: 100%; height: 8px; accent-color: var(--accent); }
   .scrim { position: absolute; inset: 0; z-index: 7; background: rgba(0, 0, 0, 0.45); }
   .sheet { position: absolute; z-index: 8; left: 0; right: 0; bottom: 0; max-height: 70%; overflow-y: auto; background: var(--panel); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; padding: 8px 14px 14px; box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5); }

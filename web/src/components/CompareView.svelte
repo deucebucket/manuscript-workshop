@@ -116,8 +116,8 @@
     try {
       const next = normalizeTransform({ ...it.data.transform, ...patch });
       await onUpdateItem(it.key, { ...it.data, transform: next });
-      pane.savedNote = 'Saved ✓';
-      setTimeout(() => { if (pane.savedNote === 'Saved ✓') pane.savedNote = null; }, 2000);
+      pane.savedNote = 'Saved';
+      setTimeout(() => { if (pane.savedNote === 'Saved') pane.savedNote = null; }, 2000);
     } finally {
       pane.saving = false;
     }
@@ -188,7 +188,7 @@
           {#if pageItems.length > 0}
             <span class="sep"></span>
             {#each pageItems as pi (pi.key)}
-              <button type="button" class="item-jump" onclick={() => setSide(which, { kind: 'item', key: pi.key })}>📌 {pi.data.title}</button>
+              <button type="button" class="item-jump" onclick={() => setSide(which, { kind: 'item', key: pi.key })}>{pi.data.title}</button>
             {/each}
           {/if}
         </div>
@@ -234,7 +234,7 @@
               {#each itemLinks as lk (lk.key)}
                 <button type="button" class="lk-chip"
                         onclick={() => setSide(which === 'A' ? 'B' : 'A', lk.otherKind === 'item' ? { kind: 'item', key: lk.otherKey } : { kind: 'page', page: lk.otherKey })}>
-                  🔗 {lk.label || 'linked'}: {lk.otherKind === 'item' ? (lk.otherItem?.data.title ?? lk.otherKey) : pageLabel(lk.otherKey)}
+                  {lk.label || 'linked'}: {lk.otherKind === 'item' ? (lk.otherItem?.data.title ?? lk.otherKey) : pageLabel(lk.otherKey)}
                 </button>
               {/each}
             </div>
@@ -271,7 +271,7 @@
   .pbar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; min-width: 0; }
   .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: none; }
   .seg button { min-height: 32px; padding: 0 9px; border: 0; background: var(--panel-2); color: var(--text); font: 600 0.78rem system-ui, sans-serif; cursor: pointer; }
-  .seg button.on { background: var(--accent); color: #17120b; font-weight: 700; }
+  .seg button.on { background: var(--accent); color: var(--on-accent); font-weight: 700; }
   .pick { flex: 1; min-width: 0; min-height: 32px; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 0.84rem; text-overflow: ellipsis; }
   .sm { min-height: 32px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 600 0.78rem system-ui, sans-serif; cursor: pointer; white-space: nowrap; flex: none; }
   .sm:hover { border-color: var(--accent); }
@@ -285,7 +285,7 @@
 
   .pcontrols { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 5px 8px; background: var(--panel); border-top: 1px solid var(--line); flex: none; }
   .pcontrols button { min-height: 30px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 600 0.76rem system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
-  .pcontrols button.on { background: var(--accent); color: #17120b; border-color: var(--accent); }
+  .pcontrols button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .rot-readout { font: 700 0.76rem ui-monospace, monospace; color: var(--accent); padding: 0 4px; }
   .sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
   .item-jump { border-color: var(--agent, #46d6c8) !important; color: #9ff3ea !important; }
@@ -297,6 +297,6 @@
   .tag { padding: 0 6px; border-radius: 999px; background: rgba(70, 214, 200, 0.16); color: #9ff3ea; font-size: 0.72rem; }
   .if-links { display: flex; flex-wrap: wrap; gap: 4px; }
   .lk-chip { min-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--accent); background: rgba(232, 176, 75, 0.12); color: var(--text); font: 600 0.74rem system-ui, sans-serif; cursor: pointer; }
-  .lk-chip:hover { background: var(--accent); color: #17120b; }
+  .lk-chip:hover { background: var(--accent); color: var(--on-accent); }
   button:disabled { opacity: 0.4; cursor: default; }
 </style>

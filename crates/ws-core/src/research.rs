@@ -361,7 +361,7 @@ mod tests {
 
     #[test]
     fn keys_are_restricted() {
-        assert!(valid_key("test-21:figurecount:f2r"));
+        assert!(valid_key("round-21:plantcount:f2r"));
         assert!(valid_key("a.b_c"));
         for bad in ["", "a b", "a/b", "../x", &"x".repeat(129)] {
             assert!(!valid_key(bad), "{bad}");
@@ -388,14 +388,14 @@ mod tests {
         let mut bad = r.clone();
         bad.chart.as_mut().unwrap().values.pop();
         assert!(bad.validate().is_err());
-        assert_eq!(TestResult::key("test-21", None), "test-21@");
-        assert_eq!(TestResult::key("test-21", Some("f1r")), "test-21@f1r");
+        assert_eq!(TestResult::key("round-21", None), "round-21@");
+        assert_eq!(TestResult::key("round-21", Some("f1r")), "round-21@f1r");
     }
 
     #[test]
     fn text_layer_boxes_stay_on_the_page() {
         let ok: TextLayer = serde_json::from_value(json!({"label": "Diplomatic", "lines": [
-            {"n": "1", "text": "sample text line", "box": {"x": 0.1, "y": 0.1, "w": 0.8, "h": 0.05}},
+            {"n": "1", "text": "lorem ipsum", "box": {"x": 0.1, "y": 0.1, "w": 0.8, "h": 0.05}},
             {"n": "2", "text": "ar"}
         ]})).unwrap();
         assert!(ok.validate().is_ok());

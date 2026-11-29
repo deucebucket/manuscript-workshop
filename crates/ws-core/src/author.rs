@@ -2,7 +2,7 @@ use crate::CoreError;
 use serde::{Deserialize, Serialize};
 use std::{fmt, str::FromStr};
 
-/// Who wrote something. Serializes as `reader`, `agent:<n>` or `model:<n>`.
+/// Who wrote something. Serializes as `reader` (a person), `agent:<n>` or `model:<n>`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Author {
     User(String),
@@ -57,10 +57,10 @@ mod tests {
 
     #[test]
     fn author_roundtrip() {
-        let a = "agent:helper-agent".parse::<Author>().unwrap();
-        assert_eq!(a, Author::Agent("helper-agent".into()));
-        assert_eq!(a.to_string(), "agent:helper-agent");
-        assert_eq!("reader".parse::<Author>().unwrap(), Author::User("reader".into()));
+        let a = "agent:claude-code".parse::<Author>().unwrap();
+        assert_eq!(a, Author::Agent("claude-code".into()));
+        assert_eq!(a.to_string(), "agent:claude-code");
+        assert_eq!("alice".parse::<Author>().unwrap(), Author::User("alice".into()));
         assert_eq!("model:gemma".parse::<Author>().unwrap().to_string(), "model:gemma");
         assert!("model:".parse::<Author>().is_err());
         assert!("".parse::<Author>().is_err());

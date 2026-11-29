@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""Regenerate the README screenshots from the current build and the bundled sample manuscript.
+
+    tools/make_screenshots [--out docs/screenshots] [--sample samples/sample-codex]
+                           [--size 1440x900] [--no-build] [--only NAME[,NAME...]]
+
+Everything runs in a throw-away home directory (config, library, caches, add-on approvals), so no
+real user, path or library can appear in a picture. The sample is the CC0 `samples/sample-codex`
+(three synthetic pages and a plain-text transcription).
+
+* Native app: `ws-native --script` drives the window and writes the PNG itself. It needs a Wayland
+  compositor; with `cage` installed a headless one is started (WLR_BACKENDS=headless), otherwise
+  the current WAYLAND_DISPLAY is used.
+* Browser UI: `ws serve` plus Playwright for Python (`pip install playwright` and
+  `playwright install chromium`). Skipped with a message when Playwright is missing.
+* Every PNG is reduced to at most 256 colours when Pillow is installed (to stay small), and all
+  metadata is stripped with tools/imgmeta.py when it is present.
+
+Requirements: cargo, npm (for the web app build), Python 3.10+.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# name -> (alt text, script body). `{sample}` is the sample folder, `{out}` the PNG path.
+NATIVE: dict[str, tuple[str, str]] = {
+    "native-reading": ("The native app in the Reading layout: library, page and inspector panels around a sample page",
+                       "theme light\nlayout reading\nopen-page sample/p1\nwait-settled\nscreenshot {out}\n"),
+    "native-add-dialog": ("The Add window with a folder of page images previewed before import",
+                          "theme light\nlayout reading\nwait 2500\nwait-settled\nscreenshot {out}\n"),
+    "native-drop": ("Page images dragged onto the window open the Add window with the dropped files",
+                    "theme light\nlayout reading\ndrop {sample}/p1.jpg {sample}/p2.jpg {sample}/p3.jpg\nwait 2500\nwait-settled\nscreenshot {out}\n"),
+    "native-deep-zoom": ("Deep zoom on a sample page",
+                         "theme light\nlayout reading\nopen-page sample/p2\nwait-settled\ncommand view.zoom_in\ncommand view.zoom_in\ncommand view.zoom_in\nwait 800\nwait-settled\nscreenshot {out}\n"),
+    "native-overlays": ("An overlay layer drawn over the page, with its legend and the inspector",
+                        "theme light\nlayout reading\nopen-page sample/p1\ncommand layers.toggle_all\nwait 800\nwait-settled\nscreenshot {out}\n"),
+    "native-transcribing": ("The Transcribing layout: page image beside its transcription",
+                            "theme light\nlayout transcribing\nopen-page sample/p1\nwait-settled\nscreenshot {out}\n"),
+    "native-comparing": ("The Comparing layout: page, transcription and notes side by side, with import jobs and the log below",
+                         "theme light\nlayout comparing\nopen-page sample/p2\nwait-settled\nscreenshot {out}\n"),
+    "native-palette": ("The command palette (Ctrl+K) filtering commands as you type",
+                       "theme light\nlayout reading\nopen-page sample/p1\nwait-settled\npalette zoom\nwait 500\nscreenshot {out}\n"),
+    "native-dark": ("The Reading layout in the dark theme",
+                    "theme dark\nlayout reading\nopen-page sample/p3\nwait-settled\nscreenshot {out}\n"),
+    "native-addon-approval": ("An installed add-on waiting for approval, with the permissions it asks for",
+                              "theme light\nlayout reading\nopen-page sample/p1\nwait-settled\ncommand addons.review\nwait 800\nwait-settled\nscreenshot {out}\n"),
+}
+
+WEB: dict[str, str] = {
+    "web-desktop": "The browser UI on a desktop: library, page viewer and side panel",
+    "web-add-dialog": "The Add dialog of the browser UI with drag and drop",
+    "web-dark": "The browser UI in the dark theme",
+    "web-phone": "The browser UI on a phone-sized screen",
+}
+
+OVERLAY = {
+    "label": "Line guides", "width": 0, "height": 0, "legend": "Ruled lines and the drawn circle (sample data)",
+    "styles": {"line": "#2f6fd0", "figure": "#d0302f"}, "items": [],
+}
+
+
+def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
+    print("+", " ".join(str(c) for c in cmd), file=sys.stderr)
+    return subprocess.run([str(c) for c in cmd], check=True, **kw)
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def http(method: str, url: str, body: object | None = None, token: str | None = None) -> object:
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(url, data=data, method=method)
+    req.add_header("Content-Type", "application/json")
+    req.add_header("Origin", url.split("/api/")[0])
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    with urllib.request.urlopen(req, timeout=30) as r:
+        raw = r.read()
+        return json.loads(raw) if raw else None
+
+
+def wait_http(url: str, secs: float = 60) -> None:
+    end = time.time() + secs
+    while time.time() < end:
+        try:
+            urllib.request.urlopen(url, timeout=2)
+            return
+        except urllib.error.HTTPError:
+            return
+        except OSError:
+            time.sleep(0.3)
+    raise SystemExit(f"server did not answer at {url}")
+
+
+def seed(ws: Path, env: dict, sample: Path, text: Path, port: int, agent_port: int) -> None:
+    """Import the sample, its text, one overlay layer, a note and a finding; install the counts add-on."""
+    run([ws, "import-folder", "--slug", "sample", "--title", "Sample codex", "--dir", sample], env=env)
+    run([ws, "tiles", "--slug", "sample"], env=env)
+    if text.is_file():
+        run([ws, "import-text", "sample", text, "--layer", "transcription"], env=env)
+    token = run([ws, "agent", "add", "screenshots"], env=env, capture_output=True, text=True).stdout.strip().splitlines()[-1]
+    server = subprocess.Popen([str(ws), "serve"], env=env)
+    try:
+        base, agent = f"http://127.0.0.1:{port}", f"http://127.0.0.1:{agent_port}"
+        wait_http(f"{agent}/api/me")
+        pages = http("GET", f"{agent}/api/manuscripts/sample/pages", token=token)
+        rows = pages if isinstance(pages, list) else pages.get("pages", pages.get("data", []))
+        for p in rows:
+            w, h = p["image"]["width"], p["image"]["height"]
+            items = [{"id": f"l{i}", "class": "line", "pts": [int(w * .12), int(h * y), 3, int(w * .88), int(h * y), 3]}
+                     for i, y in enumerate((.2, .3, .4, .5))]
+            items.append({"id": "c", "class": "figure", "pts": [int(w * .5), int(h * .65), 6, int(w * .62), int(h * .75), 6,
+                                                              int(w * .5), int(h * .85), 6, int(w * .38), int(h * .75), 6, int(w * .5), int(h * .65), 6]})
+            http("PUT", f"{agent}/api/manuscripts/sample/pages/{p['page']}/overlays/guides",
+                 {**OVERLAY, "width": w, "height": h, "items": items}, token)
+        http("POST", f"{agent}/api/manuscripts/sample/pages/p1/annotations",
+             {"kind": "note", "body": "The title line is written larger than the body text.", "tags": ["layout"]}, token)
+        http("PUT", f"{agent}/api/manuscripts/sample/findings/ruling",
+             {"page": None, "title": "Four ruled lines per page", "body": "Every page of the sample has four ruled guide lines.",
+              "source": None, "tags": ["layout"], "status": "supported"}, token)
+        del base
+    finally:
+        server.terminate()
+        server.wait(timeout=30)
+
+
+def install_counts_addon(env: dict, data_dir: Path) -> None:
+    """Build the first-party counts add-on and copy it into the add-ons directory, unapproved."""
+    try:
+        run(["cargo", "build", "-p", "addon-counts", "--release", "--target", "wasm32-unknown-unknown"], cwd=ROOT)
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        print("make_screenshots: no wasm32 target, add-on shot skipped", file=sys.stderr)
+        return
+    # Its own id: `counts` is also linked into the app as a first-party add-on.
+    dest = data_dir / "addons" / "tally"
+    dest.mkdir(parents=True, exist_ok=True)
+    manifest = (ROOT / "addons" / "counts" / "addon.toml").read_text()
+    manifest = manifest.replace('id = "counts"', 'id = "tally"').replace('name = "Page counts"', 'name = "Page tally (example)"')
+    (dest / "addon.toml").write_text(manifest)
+    wasm = next((ROOT / "target" / "wasm32-unknown-unknown" / "release").glob("addon_counts*.wasm"))
+    shutil.copy(wasm, dest / "counts.wasm")
+
+
+def compositor_env(env: dict, size: str) -> tuple[list[str], dict]:
+    if shutil.which("cage"):
+        e = dict(env, WLR_BACKENDS="headless", WLR_LIBINPUT_NO_DEVICES="1")
+        if shutil.which("wlr-randr"):
+            # The headless output starts small; give it the screenshot size before the app starts.
+            mode = f'wlr-randr --output "$(wlr-randr | head -n1 | cut -d" " -f1)" --custom-mode {size} >/dev/null 2>&1; '
+            return ["cage", "--", "sh", "-c", mode + 'exec "$@"', "sh"], e
+        return ["cage", "--"], e
+    if env.get("WAYLAND_DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+        return [], env
+    raise SystemExit("make_screenshots: no Wayland compositor (install cage for a headless one)")
+
+
+# Extra command-line options per shot (`--add` opens the Add window with a preview, not started).
+ARGS: dict[str, list[str]] = {"native-add-dialog": ["--add", "{sample}"]}
+
+# Taken first, on an empty library, so the Add window shows a fresh import.
+BEFORE_SEED = ("native-add-dialog", "native-drop")
+
+
+def native_shots(native: Path, env: dict, work: Path, out: Path, sample: Path, size: str, only: set[str],
+                 names: tuple[str, ...]) -> dict[str, str]:
+    prefix, cenv = compositor_env(env, size)
+    done = {}
+    for name, (alt, body) in NATIVE.items():
+        if name not in names or (only and name not in only):
+            continue
+        png = work / f"{name}.png"
+        script = work / f"{name}.ws"
+        script.write_text(body.format(sample=sample, out=png) + "quit\n")
+        extra = [a.format(sample=sample) for a in ARGS.get(name, [])]
+        cmd = prefix + [str(native), "--size", size, "--reduced-motion", "--ui-state", str(work / f"ui-{name}"), *extra, "--script", str(script)]
+        print("+", " ".join(cmd), file=sys.stderr)
+        r = subprocess.run(cmd, env=cenv, timeout=300)
+        if r.returncode or not png.is_file():
+            raise SystemExit(f"make_screenshots: {name} failed (exit {r.returncode})")
+        shutil.copy(png, out / png.name)
+        done[name] = alt
+    return done
+
+
+def web_shots(ws: Path, env: dict, port: int, out: Path, size: str, only: set[str]) -> dict[str, str]:
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("make_screenshots: Playwright for Python not installed, browser shots skipped", file=sys.stderr)
+        return {}
+    w, h = (int(v) for v in size.split("x"))
+    server = subprocess.Popen([str(ws), "serve"], env=env)
+    done = {}
+    try:
+        base = f"http://127.0.0.1:{port}"
+        wait_http(f"{base}/api/features")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            def shot(name: str, url: str, scheme: str = "light", viewport=(w, h), mobile=False, act=None):
+                if only and name not in only:
+                    return
+                ctx = browser.new_context(viewport={"width": viewport[0], "height": viewport[1]}, color_scheme=scheme,
+                                          is_mobile=mobile, has_touch=mobile, device_scale_factor=2 if mobile else 1)
+                page = ctx.new_page()
+                page.goto(url, wait_until="load")
+                # The live event stream keeps a request open, so "network idle" never comes.
+                page.wait_for_timeout(3000)
+                if act:
+                    act(page)
+                    page.wait_for_timeout(800)
+                page.screenshot(path=str(out / f"{name}.png"))
+                ctx.close()
+                done[name] = WEB[name]
+            first = f"{base}/#/m/sample/p/p1"
+            shot("web-desktop", first)
+            shot("web-dark", first, scheme="dark")
+            shot("web-phone", first, viewport=(390, 844), mobile=True)
+            def open_add(page):
+                page.get_by_role("button", name="Add", exact=True).first.click()
+            shot("web-add-dialog", first, act=open_add)
+            browser.close()
+    finally:
+        server.terminate()
+        server.wait(timeout=30)
+    return done
+
+
+def finish(out: Path, names: list[str]) -> None:
+    try:
+        from PIL import Image
+    except ImportError:
+        Image = None
+    imgmeta = ROOT / "tools" / "imgmeta.py"
+    for n in names:
+        p = out / f"{n}.png"
+        if Image is not None:
+            im = Image.open(p).convert("RGB")
+            im.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(p, optimize=True)
+        if imgmeta.is_file():
+            run([sys.executable, imgmeta, "strip", p])
+        kb = p.stat().st_size // 1024
+        print(f"{p.name}: {kb} KB" + ("  (over 300 KB)" if kb > 300 else ""), file=sys.stderr)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--out", type=Path, default=ROOT / "docs" / "screenshots")
+    ap.add_argument("--sample", type=Path, default=ROOT / "samples" / "sample-codex")
+    ap.add_argument("--size", default="1440x900")
+    ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--only", default="")
+    a = ap.parse_args()
+    sample = a.sample.resolve()
+    if not sample.is_dir():
+        raise SystemExit(f"make_screenshots: no sample at {sample}")
+    text = sample.parent / f"{sample.name}.txt"
+    only = {s for s in a.only.split(",") if s}
+    out = a.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    if not a.no_build:
+        run(["cargo", "build", "--release", "-p", "ws-cli", "-p", "ws-native"], cwd=ROOT)
+        run(["npm", "ci"], cwd=ROOT / "web")
+        run(["npm", "run", "build"], cwd=ROOT / "web")
+    bin_dir = ROOT / "target" / "release"
+    ws, native = bin_dir / "ws", bin_dir / "ws-native"
+    # Always under /tmp (where it exists): the Add window shows the sample's path, and a TMPDIR
+    # inside a home directory would put a user name into the picture.
+    base_tmp = "/tmp" if Path("/tmp").is_dir() else None
+    with tempfile.TemporaryDirectory(prefix="mw-", dir=base_tmp) as tmp:
+        t = Path(tmp)
+        home = t / "home"
+        env = {k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR",
+                                                              "VK_ICD_FILENAMES", "WGPU_BACKEND", "RUST_LOG")}
+        env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_DATA_HOME=str(home / ".local/share"),
+                   XDG_CACHE_HOME=str(home / ".cache"), USER="reader", LOGNAME="reader")
+        home.mkdir()
+        # A neutral copy of the sample: the Add window shows this path (no spaces: script
+        # arguments are split on them).
+        demo = t / "sample-codex"
+        shutil.copytree(sample, demo)
+        cfg_dir = home / ".config" / "manuscript-workshop"
+        port, agent_port = free_port(), free_port()
+        cfg = t / "workshop.toml"
+        data = t / "data"
+        cfg.write_text(
+            f'library_dir = "{data}/library"\ndata_dir = "{data}"\ncache_dir = "{t}/cache"\n'
+            f'web_dist = "{ROOT / "web" / "dist"}"\nbrowser_bind = "127.0.0.1:{port}"\n'
+            f'agent_bind = "127.0.0.1:{agent_port}"\nlocal_mode = true\nagent_api = true\n')
+        cfg.chmod(0o600)
+        env["WS_CONFIG"] = str(cfg)
+        del cfg_dir
+        work = t / "work"
+        work.mkdir()
+        alts = native_shots(native, env, work, out, demo, a.size, only, BEFORE_SEED)
+        seed(ws, env, demo, text, port, agent_port)
+        install_counts_addon(env, data)
+        rest = tuple(n for n in NATIVE if n not in BEFORE_SEED)
+        alts.update(native_shots(native, env, work, out, demo, a.size, only, rest))
+        alts.update(web_shots(ws, env, port, out, a.size, only))
+    finish(out, list(alts))
+    (out / "ALT.json").write_text(json.dumps(alts, indent=1) + "\n")
+    print(f"make_screenshots: {len(alts)} screenshots in {out}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -39,13 +39,35 @@ pub(crate) async fn list_manuscripts(State(state): State<AppState>) -> ApiResult
     Ok(Json(blocking(move || store.list_manuscripts()).await?))
 }
 
-pub(crate) async fn list_pages(State(state): State<AppState>, Path(m): Path<String>) -> ApiResult<Json<Vec<Page>>> {
-    let store = state.store;
+/// A page in the page list, with its thumbnail.
+#[derive(Debug, Serialize)]
+pub struct PageEntry {
+    #[serde(flatten)]
+    pub page: Page,
+    /// The smallest whole-page rendition at its versioned, cache-forever URL
+    /// (`/tiles/<m>/<p>/<version>/full/<w>,/0/default.jpg`); absent while the pyramid is missing or stale.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thumb: Option<String>,
+}
+
+/// The versioned thumbnail URL of a page whose pyramid is current: the smallest size its
+/// `info.json` lists (the builder writes exactly those as files).
+pub(crate) fn thumb_url(tiles: &ws_tiles::TileCache, page: &Page) -> Option<String> {
+    let info = tiles.original(page).ok()?;
+    let w = info.info_json["sizes"].as_array()?.iter().filter_map(|s| s["width"].as_u64()).min()?;
+    let size = if w == u64::from(info.width) { "full".to_string() } else { format!("{w},") };
+    let base = format!("{}/{}/{}/{}", crate::routes_tiles::PREFIX, page.manuscript, page.page, info.key.version);
+    Some(format!("{base}/full/{size}/0/default.jpg"))
+}
+
+pub(crate) async fn list_pages(State(state): State<AppState>, Path(m): Path<String>) -> ApiResult<Json<Vec<PageEntry>>> {
+    let (store, tiles) = (state.store, state.tiles);
     let pages = blocking(move || {
         if !store.list_manuscripts()?.iter().any(|ms| ms.slug == m) {
             return Ok(Err(ApiError::not_found(format!("no manuscript {m:?}"))));
         }
-        Ok(Ok(store.list_pages(&m)?))
+        let pages = store.list_pages(&m)?;
+        Ok(Ok(pages.into_iter().map(|page| PageEntry { thumb: thumb_url(&tiles, &page), page }).collect()))
     })
     .await??;
     Ok(Json(pages))

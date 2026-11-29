@@ -93,7 +93,7 @@ pub mod rt {
                 let mut guard = slot.lock().unwrap_or_else(|e| e.into_inner());
                 guard.get_or_insert_with(A::default).handle(ev, &mut WasmHost)
             }
-            Err(e) => Reply { panel: None, log: vec![format!("bad event: {e}")] },
+            Err(e) => Reply { log: vec![format!("bad event: {e}")], ..Reply::default() },
         };
         leak(serde_json::to_vec(&reply).unwrap_or_else(|_| b"{}".to_vec()))
     }

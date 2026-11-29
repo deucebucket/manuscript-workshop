@@ -1,23 +1,24 @@
 # Manuscript Workshop configuration (example).
 #
-# You do not need a config file to start: without one, `ws serve` runs in local
-# mode with its data in your platform's data directory (`ws paths` shows where).
+# `ws init` writes a starter config for you (local mode, agent API off, two free
+# loopback ports) and the native app does the same on its first run; `ws paths`
+# shows where it is. This file explains every key.
 #
-# To customise, copy this file to the platform config location shown by
+# To start from this file instead, copy it to the platform config location shown by
 # `ws paths` (for example `workshop.toml` in the "manuscript-workshop" folder of
 # your user config directory), or pass `--config FILE`, or set WS_CONFIG.
 # Every key is optional. Relative paths are resolved against the directory this
 # file is in. Command-line options and the WS_* environment variables override
 # the matching keys (see docs/configuration.md).
 
-# Where the database, snapshots and caches live. Default: the platform data
-# directory (Linux: $XDG_DATA_HOME/manuscript-workshop, macOS:
+# Where the database, snapshots and add-ons live, and the imported manuscripts
+# (originals, tiles, provenance). `ws init` writes your platform's data
+# directory here (Linux: $XDG_DATA_HOME/manuscript-workshop, macOS:
 # ~/Library/Application Support/manuscript-workshop, Windows:
-# %LOCALAPPDATA%\manuscript-workshop).
-# data_dir = "data"
-
-# Imported manuscripts (originals, tiles, provenance). Default: <data_dir>/library.
-# library_dir = "library"
+# %APPDATA%\manuscript-workshop\data). Relative paths are resolved against the
+# directory of this file.
+data_dir = "data"
+library_dir = "data/library"
 
 # The built web app (`npm run build` output). Default: found next to the `ws`
 # executable (a release download, or web/dist in a source checkout).
@@ -36,18 +37,32 @@ local_user = "me"
 
 # Proxy mode, for advanced setups only: put an authenticating reverse proxy in
 # front, set local_mode = false, name the header the proxy sets to the signed-in
-# login, and list who may use the workshop. The proxy must strip any copy of
-# that header sent by clients.
+# login, and list who may use the workshop in [allow_logins] below. The proxy
+# must strip any copy of that header sent by clients.
 # local_mode = false
 # proxy_login_header = "X-Workshop-Login"
-# browser_hosts = ["127.0.0.1:8460", "localhost:8460", "workshop.example.org"]
-# [allow_logins]
-# "someone@example.org" = "someone"
+
+# The `Host` names a browser reaches the browser listener by; any other host is
+# refused (421), which stops DNS-rebinding attacks. Keep the loopback names; in
+# proxy mode replace the placeholder with the name the proxy reaches this
+# machine by, with and without the port. Writes are accepted only from these
+# origins.
+browser_hosts = [
+    "127.0.0.1:8460",
+    "localhost:8460",
+    "your-machine.example.org:8460",
+    "your-machine.example.org",
+]
 
 # Agent API: a second loopback listener for scripts and AI agents (bearer tokens
 # made with `ws agent add <name>`; used by ws-mcp). Off by default.
 agent_api = false
 agent_bind = "127.0.0.1:8461"
+
+# Proxy mode only: login (as the proxy's header gives it) -> the name written on
+# that person's notes. Ignored in local mode. Replace the placeholder.
+[allow_logins]
+"your-login@example.com" = "reader"
 
 # Per-page counts: whole numbers you enter by hand for each page, shown in the
 # Counts panel and exported as JSON or CSV. Field names: lowercase letters,
@@ -60,8 +75,9 @@ fields = ["figures", "initials", "ornaments"]
 
 # Optional: `ws backup` / `ws restore` through rclone (a remote you configured
 # yourself with `rclone config`). See docs/backup.md.
-# [backup]
-# remote = "your-remote:backups/manuscript-workshop"
+# Replace the placeholder remote before running `ws backup`.
+[backup]
+remote = "your-remote:backups/your-workshop"
 # paths = ["notes"]          # extra files to copy, relative to `root`
 # root = "."                 # relative to this file
 

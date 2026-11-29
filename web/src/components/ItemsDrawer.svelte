@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './ui/Icon.svelte';
   import type { Page, Palette } from '../lib/api';
   import {
     allItemTags, allPaletteTags, encodeCompareTarget, filterItems, linksForItem,
@@ -126,12 +127,12 @@
 <section class="drawer" aria-label="Saved items drawer" data-test="items-drawer">
   <header class="dhead">
     <div class="dtitle">
-      <h2>📌 Items Shelf</h2>
+      <h2>Saved items</h2>
       <span class="cnt">{items.length}</span>
     </div>
     <div class="dacts">
       {#if currentPage}
-        <button type="button" class="crop-btn" data-test="drawer-crop-btn" onclick={onStartCrop}>✂ Crop</button>
+        <button type="button" class="crop-btn" data-test="drawer-crop-btn" onclick={onStartCrop}><Icon name="crop" size={16} /> Crop</button>
       {/if}
       <button type="button" class="sm-btn" data-test="drawer-compare-btn" title="Open side-by-side reading view"
               onclick={() => {
@@ -159,7 +160,7 @@
   <div class="controls">
     <div class="searchrow">
       <input type="search" bind:value={query} placeholder="Filter items by title, page, tag…" aria-label="Search saved items" data-test="drawer-search" />
-      {#if query}<button type="button" class="clr" aria-label="Clear search" onclick={() => (query = '')}>✕</button>{/if}
+      {#if query}<button type="button" class="clr" aria-label="Clear search" onclick={() => (query = '')}><Icon name="x" size={14} /></button>{/if}
     </div>
     {#if tagCounts.length > 0}
       <div class="tagstrip" role="toolbar" aria-label="Filter items by tag" data-test="drawer-tag-filter">
@@ -181,8 +182,8 @@
       <div class="empty">
         {#if items.length === 0}
           <p>No saved items yet.</p>
-          <p class="muted">Click <b>✂ Crop Item</b> on any page to save a motif, tag it, and link it across folios.</p>
-          {#if currentPage}<button type="button" class="primary" onclick={onStartCrop}>✂ Crop on {pageLabel(currentPage)}</button>{/if}
+          <p class="muted">Use <b>Crop an item to the shelf</b> on any page to save a region, tag it, and link it to other pages.</p>
+          {#if currentPage}<button type="button" class="primary" onclick={onStartCrop}>Crop on {pageLabel(currentPage)}</button>{/if}
         {:else}
           <p class="muted">No items match {tagFilter ? `#${tagFilter}` : ''} {query ? `“${query}”` : ''}.</p>
           <button type="button" class="sm-btn" onclick={() => { tagFilter = ''; query = ''; }}>Show all items</button>
@@ -209,16 +210,16 @@
                 </div>
               {/if}
               <div class="subline">
-                <span>🔗 {itemLinks.length}</span>
+                <span><Icon name="columns" size={12} /> {itemLinks.length}</span>
                 {#if tfDesc}<span class="tf-badge">{tfDesc}</span>{/if}
               </div>
             </div>
           </div>
 
           <div class="card-btns">
-            <button type="button" class:on={isOpen && tab === 'links'} data-test={`item-links-btn-${it.key}`} onclick={() => toggleExpand(it.key, 'links')}>🔗 Links ({itemLinks.length})</button>
+            <button type="button" class:on={isOpen && tab === 'links'} data-test={`item-links-btn-${it.key}`} onclick={() => toggleExpand(it.key, 'links')}>Links ({itemLinks.length})</button>
             <button type="button" class:on={isOpen && tab === 'transform'} data-test={`item-tf-btn-${it.key}`} onclick={() => toggleExpand(it.key, 'transform')}>↻ Rotate / Inv</button>
-            <button type="button" class:on={isOpen && tab === 'tags'} data-test={`item-tags-btn-${it.key}`} onclick={() => toggleExpand(it.key, 'tags')}>🏷 Tags</button>
+            <button type="button" class:on={isOpen && tab === 'tags'} data-test={`item-tags-btn-${it.key}`} onclick={() => toggleExpand(it.key, 'tags')}>Tags</button>
             <button type="button" title="Pin item for side-by-side compare"
                     class:on={(pinA?.kind === 'item' && pinA.key === it.key) || (pinB?.kind === 'item' && pinB.key === it.key)}
                     onclick={() => pinTarget({ kind: 'item', key: it.key })}>◫ Pin</button>
@@ -277,7 +278,7 @@
                           <div class="lk-head">
                             <span class="lk-dir" title={lk.direction === 'out' ? 'Outgoing link' : 'Incoming link'}>{lk.direction === 'out' ? '→' : '←'}</span>
                             <span class="lk-lbl">{lk.label || 'connected'}</span>
-                            <button type="button" class="lk-del" title="Remove connection" onclick={() => onDeleteLink(lk.key)}>✕</button>
+                            <button type="button" class="lk-del" title="Remove connection" aria-label="Remove connection" onclick={() => onDeleteLink(lk.key)}><Icon name="x" size={14} /></button>
                           </div>
                           <div class="lk-target">
                             {#if lk.otherKind === 'item' && lk.otherItem}
@@ -375,7 +376,7 @@
   .clr { border: 0; background: none; color: var(--muted); cursor: pointer; }
   .tagstrip { display: flex; flex-wrap: wrap; gap: 4px; max-height: 76px; overflow-y: auto; }
   .tchip { min-height: 28px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 600 0.76rem system-ui, sans-serif; cursor: pointer; }
-  .tchip.on { background: var(--accent); color: #17120b; border-color: var(--accent); }
+  .tchip.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .tchip small { opacity: 0.75; }
 
   .err { margin: 6px 10px 0; padding: 6px 8px; border-radius: 8px; background: #4a1d17; color: #ffd6cf; font-size: 0.8rem; flex: none; }
@@ -399,12 +400,12 @@
 
   .card-btns { display: flex; flex-wrap: wrap; gap: 4px; }
   .card-btns button { flex: 1 1 auto; min-height: 30px; padding: 0 7px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: 600 0.74rem system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
-  .card-btns button.on { background: var(--accent); color: #17120b; border-color: var(--accent); }
+  .card-btns button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 
   .card-body { border-top: 1px solid var(--line); padding-top: 7px; display: grid; gap: 7px; min-width: 0; }
   .tf-bar { display: flex; flex-wrap: wrap; gap: 4px; }
   .tf-bar button { min-height: 32px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: 600 0.76rem system-ui, sans-serif; cursor: pointer; }
-  .tf-bar button.on { background: var(--accent); color: #17120b; border-color: var(--accent); }
+  .tf-bar button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .angle-row { display: grid; gap: 2px; font-size: 0.76rem; color: var(--muted); }
   .angle-row input { width: 100%; accent-color: var(--accent); }
   .tf-extra { display: flex; gap: 6px; justify-content: space-between; flex-wrap: wrap; }
@@ -434,9 +435,9 @@
   .nl-row select:first-child { flex: 0 0 72px; }
   .nl-row select:last-child, .nl-row input { flex: 1; }
 
-  .primary { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 0; background: var(--accent); color: #17120b; font: 700 0.82rem system-ui, sans-serif; cursor: pointer; }
+  .primary { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 0; background: var(--accent); color: var(--on-accent); font: 700 0.82rem system-ui, sans-serif; cursor: pointer; }
   .primary.sm { min-height: 32px; font-size: 0.78rem; }
   .xs { min-height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 600 0.74rem system-ui, sans-serif; cursor: pointer; }
-  .primary.xs { background: var(--accent); color: #17120b; border: 0; font-weight: 700; }
+  .primary.xs { background: var(--accent); color: var(--on-accent); border: 0; font-weight: 700; }
   button:disabled { opacity: 0.4; cursor: default; }
 </style>

@@ -106,7 +106,7 @@ async fn post_focus(fx: &Fixture, body: Value) -> Reply {
 
 /// Write an event to the log without telling the bus.
 fn append(fx: &Fixture, n: i64) -> Event {
-    fx.state.store.append_event(&Author::User("reader".into()), "focus", json!({ "n": n })).unwrap()
+    fx.state.store.append_event(&Author::User("alice".into()), "focus", json!({ "n": n })).unwrap()
 }
 
 fn log(fx: &Fixture) -> Vec<Event> {
@@ -140,7 +140,7 @@ async fn two_streams_both_receive() {
     for client in [&mut browser, &mut agent] {
         let m = client.message().await;
         assert_eq!((m.id, m.kind.as_str()), (1, "annotation.created"));
-        assert_eq!(m.data["author"], "reader");
+        assert_eq!(m.data["author"], "alice");
     }
 }
 
@@ -149,7 +149,7 @@ async fn focus_is_broadcast() {
     let fx = Fixture::new();
     let mut client = Client::browser(&fx, None).await;
     let region = json!({"image": SHA, "shape": {"type": "rect", "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4}});
-    let r = post_focus(&fx, json!({"manuscript": MS, "page": PAGE, "region": region, "author": "reader"})).await;
+    let r = post_focus(&fx, json!({"manuscript": MS, "page": PAGE, "region": region, "author": "alice"})).await;
     assert_eq!(r.status, StatusCode::CREATED);
     let event = r.json();
     assert_eq!(event["seq"], 1);

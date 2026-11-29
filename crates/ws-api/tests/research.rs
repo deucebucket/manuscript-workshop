@@ -33,14 +33,14 @@ async fn research_routes_need_credentials() {
 #[tokio::test]
 async fn findings_are_idempotent_versioned_and_searchable() {
     let mut fx = Fixture::new();
-    let body = json!({"page": null, "title": "Round 1", "body": "Openers are *unique*.", "source": "REPORT.md",
+    let body = json!({"page": null, "title": "Note 1", "body": "Openers are *unique*.", "source": "REPORT.md",
                       "tags": ["round"], "status": "supported", "round": "1"});
-    let r = agent_put(&fx, &finding_uri("finding-1"), body.clone()).await;
+    let r = agent_put(&fx, &finding_uri("round-1"), body.clone()).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", String::from_utf8_lossy(&r.body));
     assert_eq!((r.json()["version"].clone(), r.json()["author"].clone()), (json!(1), json!("agent:scribe")));
     assert_eq!(fx.bus_rx.try_recv().unwrap().kind, "record.updated");
     // Same again: same version, no event.
-    let r = agent_put(&fx, &finding_uri("finding-1"), body.clone()).await;
+    let r = agent_put(&fx, &finding_uri("round-1"), body.clone()).await;
     assert_eq!(r.json()["version"], json!(1));
     assert!(fx.bus_rx.try_recv().is_err());
     // A page finding.
@@ -51,7 +51,7 @@ async fn findings_are_idempotent_versioned_and_searchable() {
     let on_page = browser_get(&fx, &format!("/api/manuscripts/{MS}/findings?page={PAGE}")).await.json();
     assert_eq!(on_page[0]["key"], json!("p"));
     let book = browser_get(&fx, &format!("/api/manuscripts/{MS}/findings?scope=book")).await.json();
-    assert_eq!(book[0]["key"], json!("finding-1"));
+    assert_eq!(book[0]["key"], json!("round-1"));
     let hit = browser_get(&fx, &format!("/api/manuscripts/{MS}/findings?q=UNIQUE")).await.json();
     assert_eq!(hit.as_array().unwrap().len(), 1);
     let tagged = browser_get(&fx, &format!("/api/manuscripts/{MS}/findings?tag=plants")).await.json();
@@ -59,8 +59,8 @@ async fn findings_are_idempotent_versioned_and_searchable() {
     // Update keeps the history.
     let mut b2 = body.clone();
     b2["status"] = json!("mixed");
-    assert_eq!(agent_put(&fx, &finding_uri("finding-1"), b2).await.json()["version"], json!(2));
-    let hist = browser_get(&fx, &format!("{}/history", finding_uri("finding-1"))).await.json();
+    assert_eq!(agent_put(&fx, &finding_uri("round-1"), b2).await.json()["version"], json!(2));
+    let hist = browser_get(&fx, &format!("{}/history", finding_uri("round-1"))).await.json();
     assert_eq!(hist.as_array().unwrap().len(), 2);
     // Delete hides it.
     let r = send(fx.agent(), Method::DELETE, &finding_uri("p"), &[("Authorization", &fx.bearer())], None).await;
@@ -88,12 +88,12 @@ async fn bad_findings_are_refused() {
 #[tokio::test]
 async fn tests_have_definitions_book_and_page_results() {
     let fx = Fixture::new();
-    let t = format!("/api/manuscripts/{MS}/tests/test-21");
+    let t = format!("/api/manuscripts/{MS}/tests/round-21");
     let res = format!("{t}/results");
     // A result before its test is refused.
     assert_eq!(agent_put(&fx, &res, json!({"verdict": "pass"})).await.status, StatusCode::NOT_FOUND);
     let def = json!({"name": "Plant key", "round": "21", "explanation": "Counts parts.", "controls": "Shuffles.",
-                     "rule": "z > 3", "source": "scripts21/REPORT.md", "order": 21, "tags": []});
+                     "rule": "z > 3", "source": "notes/REPORT.md", "order": 21, "tags": []});
     assert_eq!(agent_put(&fx, &t, def).await.status, StatusCode::OK);
     let book = json!({"page": null, "verdict": "fail", "summary": "No order.", "numbers": {"z": 1.2},
                       "chart": {"kind": "bar", "title": "z", "labels": ["sample", "control"], "values": [1.2, 5.0]}, "source": null});
@@ -107,7 +107,7 @@ async fn tests_have_definitions_book_and_page_results() {
     agent_put(&fx, &res, rerun).await;
 
     let list = browser_get(&fx, &format!("/api/manuscripts/{MS}/tests")).await.json();
-    assert_eq!(list[0]["key"], json!("test-21"));
+    assert_eq!(list[0]["key"], json!("round-21"));
     assert_eq!(list[0]["result"]["data"]["verdict"], json!("mixed"));
     assert_eq!(list[0]["pages_with_results"], json!(1));
     let detail = browser_get(&fx, &t).await.json();
@@ -121,14 +121,14 @@ async fn tests_have_definitions_book_and_page_results() {
 async fn text_layers_per_page() {
     let fx = Fixture::new();
     let u = format!("/api/manuscripts/{MS}/pages/{PAGE}/text");
-    let layer = json!({"label": "Diplomatic", "font": true, "lines": [{"n": "1", "text": "sample", "box": {"x": 0.1, "y": 0.1, "w": 0.5, "h": 0.05}}, {"n": "2", "text": "ykal", "box": null}]});
+    let layer = json!({"label": "Diplomatic", "font": true, "lines": [{"n": "1", "text": "lorem", "box": {"x": 0.1, "y": 0.1, "w": 0.5, "h": 0.05}}, {"n": "2", "text": "ipsum", "box": null}]});
     assert_eq!(agent_put(&fx, &format!("{u}/diplomatic"), layer).await.status, StatusCode::OK);
     assert_eq!(agent_put(&fx, &format!("{u}/a@b"), json!({"label": "x", "lines": []})).await.status, StatusCode::BAD_REQUEST);
     assert_eq!(agent_put(&fx, &format!("{u}/bad"), json!({"label": "x", "lines": [{"n": "1", "text": "a", "box": {"x": 0.9, "y": 0, "w": 0.5, "h": 0.1}}]})).await.status, StatusCode::BAD_REQUEST);
     let sum = browser_get(&fx, &format!("/api/manuscripts/{MS}/text/summary")).await.json();
     assert_eq!(sum, json!([{"page": PAGE, "layer": "diplomatic", "label": "Diplomatic", "lines": 2, "boxed": 1}]));
     let got = browser_get(&fx, &u).await.json();
-    assert_eq!((got[0]["layer"].clone(), got[0]["font"].clone(), got[0]["lines"][1]["text"].clone()), (json!("diplomatic"), json!(true), json!("ykal")));
+    assert_eq!((got[0]["layer"].clone(), got[0]["font"].clone(), got[0]["lines"][1]["text"].clone()), (json!("diplomatic"), json!(true), json!("ipsum")));
 }
 
 #[tokio::test]
@@ -195,15 +195,15 @@ async fn fonts_upload_and_serve() {
     };
     let mut ttf2 = vec![0u8, 1, 0, 0];
     ttf2.extend(std::iter::repeat_n(9u8, 5000));
-    let r = send_request(fx.agent(), put_to(format!("{u}?label=Workshop%20font%20v3%20(rc1)&family=SampleFont"), ttf.clone())).await;
+    let r = send_request(fx.agent(), put_to(format!("{u}?label=Workshop%20font%20v3%20(rc1)&family=SampleScript"), ttf.clone())).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", String::from_utf8_lossy(&r.body));
-    let r = send_request(fx.agent(), put_to(format!("{u}?variant=hand_1&label=v3%20Hand%201&family=SampleFont-Hand1&hand=1&borrowed=%E2%82%AC%C3%A9"), ttf2.clone())).await;
+    let r = send_request(fx.agent(), put_to(format!("{u}?variant=hand_1&label=v3%20Hand%201&family=SampleScript-Hand1&hand=1&borrowed=%E2%82%AC%C3%A9"), ttf2.clone())).await;
     assert_eq!(r.status, StatusCode::OK);
     for bad in ["variant=a.b", "variant=x%20y", "label=%00x"] {
         assert_eq!(send_request(fx.agent(), put_to(format!("{u}?{bad}"), ttf2.clone())).await.status, StatusCode::BAD_REQUEST, "{bad}");
     }
     let info = browser_get(&fx, &format!("{u}/info")).await.json();
-    assert_eq!((info["data"]["label"].clone(), info["data"]["family"].clone()), (json!("Workshop font v3 (rc1)"), json!("SampleFont")));
+    assert_eq!((info["data"]["label"].clone(), info["data"]["family"].clone()), (json!("Workshop font v3 (rc1)"), json!("SampleScript")));
     let vars = browser_get(&fx, &format!("{u}/variants")).await.json();
     assert_eq!((vars.as_array().unwrap().len(), vars[0]["variant"].clone(), vars[1]["variant"].clone(), vars[1]["hand"].clone()), (2, json!("default"), json!("hand_1"), json!("1")));
     assert_eq!(vars[1]["borrowed"], json!("\u{20ac}\u{e9}"));
@@ -231,7 +231,7 @@ async fn tag_palette_is_manuscript_data() {
     let r = send(fx.browser(), Method::PUT, &u, &[(LOGIN_HEADER, LOGIN)], Some(pal.clone())).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", String::from_utf8_lossy(&r.body));
     let got = browser_get(&fx, &u).await.json();
-    assert_eq!((got["groups"].clone(), got["version"].clone(), got["author"].clone()), (pal["groups"].clone(), json!(1), json!("reader")));
+    assert_eq!((got["groups"].clone(), got["version"].clone(), got["author"].clone()), (pal["groups"].clone(), json!(1), json!("alice")));
     for bad in [json!({"groups": [{"name": "", "tags": []}]}), json!({"groups": [{"name": "x", "tags": [" "]}]}), json!({"groups": [], "x": 1})] {
         assert_eq!(send(fx.browser(), Method::PUT, &u, &[(LOGIN_HEADER, LOGIN)], Some(bad.clone())).await.status, StatusCode::BAD_REQUEST, "{bad}");
     }

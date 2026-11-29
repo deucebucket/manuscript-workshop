@@ -1,0 +1,22 @@
+{
+  "@context": "http://iiif.io/api/presentation/2/context.json",
+  "@id": "{BASE}/v2/manifest",
+  "@type": "sc:Manifest",
+  "label": "Sample codex",
+  "metadata": [
+    {"label": "Shelfmark", "value": "MS Sample 1"},
+    {"label": "Repository", "value": "Example Library"},
+    {"label": "Date", "value": "c. 1450"}
+  ],
+  "attribution": "Provided by the Example Library",
+  "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "sequences": [{
+    "@type": "sc:Sequence",
+    "canvases": [
+      {"@id": "{BASE}/v2/c1", "@type": "sc:Canvas", "label": "1r", "width": 40, "height": 50,
+       "images": [{"resource": {"@id": "{BASE}/img/1.jpg", "width": 40, "height": 50}}]},
+      {"@id": "{BASE}/v2/c2", "@type": "sc:Canvas", "label": "1v", "width": 40, "height": 50,
+       "images": [{"resource": {"@id": "{BASE}/img/2.jpg", "width": 40, "height": 50}}]}
+    ]
+  }]
+}

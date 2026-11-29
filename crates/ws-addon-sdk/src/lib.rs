@@ -64,6 +64,28 @@ pub struct Reply {
     pub panel: Option<UiNode>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub log: Vec<String>,
+    /// Commands for the host's command palette, menus and toolbars (needs `ui:tool`). `None`
+    /// keeps the add-on's current commands; `Some` replaces them (`Some(vec![])` removes them).
+    /// Running one sends a [`Event::UiEvent`] whose `id` is the command id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commands: Option<Vec<ToolCommand>>,
+}
+
+/// A command an add-on offers (see [`Reply::commands`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ToolCommand {
+    /// 1-40 of `a-z 0-9 . _ -`; unique within the add-on.
+    pub id: String,
+    /// Shown in menus and the palette (at most 80 characters).
+    pub label: String,
+    /// A suggested shortcut such as `Ctrl+Alt+K`. The host ignores it when it is taken; core
+    /// shortcuts always win.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shortcut: Option<String>,
+    /// When it applies: `page` (a page is open), `selection` (an item is selected), `panel`
+    /// (the add-on's panel has focus); anything else or none means always.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<String>,
 }
 
 /// Declarative UI: a tree the host draws.

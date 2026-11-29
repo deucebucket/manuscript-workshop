@@ -5,6 +5,7 @@
   import TaskRunner from './TaskRunner.svelte';
   import TraceRunner from './TraceRunner.svelte';
   import CheckRunner from './CheckRunner.svelte';
+  import { extras } from '../extras';
   import { checkDone } from './check';
   import Contributions from './Contributions.svelte';
   import Ideas from './Ideas.svelte';
@@ -52,6 +53,15 @@
   }
 
   $effect(() => { m; loaded = false; load(); });
+  // Task kinds an extra adds (see lib/extras.ts) keep per-manuscript state, loaded only when such tasks exist.
+  let extraState = $state<Record<string, unknown>>({});
+  async function refreshKind(kind: string) {
+    const k = extras.taskKinds.find((x) => x.kind === kind);
+    if (!k) return;
+    const s = await k.state(m).catch(() => undefined);
+    if (s !== undefined) extraState = { ...extraState, [kind]: s };
+  }
+  $effect(() => { for (const k of extras.taskKinds) if (tasks.some((t) => t.data.kind === k.kind)) refreshKind(k.kind); });
   onMount(() => {
     const back = async () => { const sent = (await flushOutbox()) + (await flushTraces()); if (sent) refreshMine(); pending = pendingCount() + pendingTraces(); };
     addEventListener('online', back);
@@ -67,6 +77,9 @@
     const done = new Set([...prog0.tasksDone, ...tracedTasks(traces, me)]);
     // A check queue is done only when every item in it has an answer, not at the first one.
     for (const t of tasks) if (t.data.kind === 'check' && !checkDone(t, myNotes)) done.delete(t.key);
+    for (const k of extras.taskKinds) {
+      for (const t of tasks) if (t.data.kind === k.kind) { if (k.done(t, extraState[k.kind] ?? null)) done.add(t.key); else done.delete(t.key); }
+    }
     return { ...prog0, tasksDone: done };
   });
   const nextTask = $derived(sorted.find((t) => !prog.tasksDone.has(t.key)) ?? null);
@@ -76,7 +89,8 @@
     const i = sorted.findIndex((t) => t.key === current.key);
     return [...sorted.slice(i + 1), ...sorted.slice(0, i)].find((t) => !prog.tasksDone.has(t.key)) ?? null;
   });
-  const KINDS: TaskKind[] = ['spot', 'count', 'compare', 'build', 'trace', 'check'];
+  const KINDS: TaskKind[] = ['spot', 'count', 'compare', 'build', 'trace', 'check', ...extras.taskKinds.map((k) => k.kind as TaskKind)];
+  const extraKind = $derived(current ? extras.taskKinds.find((k) => k.kind === current.data.kind) ?? null : null);
   const byKind = $derived(KINDS.map((k) => [k, sorted.filter((t) => t.data.kind === k)] as const).filter(([, ts]) => ts.length));
 
   const TABS = [['', 'Investigate'], ['yours', 'Yours'], ['ideas', 'Ideas'], ['concepts', 'Concepts']] as const;
@@ -97,6 +111,11 @@
     {#if current}
       {#if current.data.kind === 'trace'}
         <TraceRunner {m} task={current} onSaved={refreshMine} onBack={() => go('')} onNext={nextAfter ? () => go(`task/${nextAfter.key}`) : null} />
+      {:else if extraKind}
+        {@const kind = extraKind}
+        {#await kind.load() then { default: R }}
+          <R {m} task={current} state={extraState[kind.kind] ?? new Map()} onSaved={() => refreshKind(kind.kind)} onBack={() => go('')} onNext={nextAfter ? () => go(`task/${nextAfter.key}`) : null} />
+        {/await}
       {:else if current.data.kind === 'check'}
         <CheckRunner {m} task={current} {myNotes} onSaved={refreshMine} onBack={() => go('')} onNext={nextAfter ? () => go(`task/${nextAfter.key}`) : null} />
       {:else}

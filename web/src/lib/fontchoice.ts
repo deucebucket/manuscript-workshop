@@ -34,10 +34,10 @@ export function saveChoice(m: string, id: string): void {
 
 /**
  * The layer's caption with the font named from the font record, not from the words the layer was
- * written with ("in Sample glyphs (draft font)" becomes "in Sample font v2").
+ * written with: an "in <old font name> glyphs (...)" phrase becomes "in <current font label>".
  */
 export function captionFor(label: string, fontLabel: string | null): string {
   if (!fontLabel) return label;
-  const re = /\bin [\w .-]+? glyphs(?:\s*\([^)]*\))?/i;
+  const re = /\bin [^,()]+? glyphs(?:\s*\([^)]*\))?/i;
   return re.test(label) ? label.replace(re, `in ${fontLabel}`) : label;
 }

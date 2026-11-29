@@ -1,12 +1,21 @@
 //! Top-level state: the library (manuscripts and pages), the viewer, page navigation with
-//! prefetch, and the optional automation used for benchmarks and screenshots.
+//! prefetch, the workspace (dock layout, toolbars, theme) and the command registry. Drawing a
+//! frame is in `frame.rs`, running commands in `commands/run.rs`, automation in `automate.rs`.
 use crate::addons::Addons;
+use crate::commands::{core::core, Ctx, Registry};
+use crate::dialogs::{palette::Palette, SaveLayout};
+use crate::import::ImportUi;
 use crate::overlay::{gpu::OverlayGpu, Overlays};
+use crate::panels::{inspector::MetaLoader, page_data::PageDataLoader, LogView};
+use crate::theme::{self, ThemePref};
+use crate::toolbar::editor::Editor;
 use crate::viewer::Viewer;
+use crate::workspace::persist::{from_saved, Saver, UiState};
+use crate::workspace::{presets, Panel, Workspace};
 use crate::RunOptions;
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use ws_core::{Manuscript, Page};
 use ws_store::Store;
 use ws_tiles::{PyramidInfo, TileCache, TileError};
@@ -27,23 +36,79 @@ pub struct NativeApp {
     pub(crate) viewer: Viewer,
     pub(crate) overlays: Overlays,
     pub(crate) addons: Addons,
-    building: Option<Building>,
+    pub(crate) import: ImportUi,
+    pub(crate) building: Option<Building>,
     pub(crate) status: String,
-    opts: RunOptions,
-    tour: Vec<(String, Duration, Duration)>,
-    settled_frames: u32,
-    shot_requested: bool,
+    pub(crate) opts: RunOptions,
+    pub(crate) tour: Vec<(String, Duration, Duration)>,
+    pub(crate) settled_frames: u32,
+    pub(crate) shot_requested: bool,
+    // Workspace and commands.
+    pub(crate) registry: Registry,
+    pub(crate) cmd_ctx: Ctx,
+    /// Commands chosen this frame, run after drawing.
+    pub(crate) queue: Vec<String>,
+    pub(crate) ws: Workspace,
+    pub(crate) ui_state: UiState,
+    pub(crate) saver: Saver,
+    pub(crate) last_save: Instant,
+    pub(crate) palette: Palette,
+    pub(crate) sheet_open: bool,
+    pub(crate) save_layout: SaveLayout,
+    pub(crate) toolbar_editor: Editor,
+    pub(crate) page_data: PageDataLoader,
+    pub(crate) meta: MetaLoader,
+    pub(crate) log: LogView,
+    /// The page row a context menu was opened on.
+    pub(crate) pages_target: Option<usize>,
+    /// Scroll the page list to this row on the next frame.
+    pub(crate) scroll_pages: Option<usize>,
+    pub(crate) dyn_sig: u64,
+    /// The viewer's rectangle last frame (where a torn-off panel appears).
+    pub(crate) viewer_rect: Option<egui::Rect>,
+    /// Automation: tear this panel off once the first frame is laid out.
+    pub(crate) float_pending: Option<Panel>,
+    pub(crate) thumbs: crate::panels::thumbs::Thumbs,
+    pub(crate) events: crate::library::EventWatch,
+    /// Another app has this data directory open (from the instance lock).
+    pub(crate) other_instance: bool,
+    pub(crate) script: Option<crate::script::run::Runner>,
 }
 
 impl NativeApp {
-    pub fn new(cc: &eframe::CreationContext<'_>, store: Store, tiles: TileCache, overlay_cache: ws_overlay::OverlayCache, addons: Addons, opts: RunOptions) -> NativeApp {
+    pub fn new(cc: &eframe::CreationContext<'_>, store: Store, tiles: TileCache, overlay_cache: ws_overlay::OverlayCache, addons: Addons, opts: RunOptions, import: ImportUi) -> NativeApp {
+        theme::install_fonts(&cc.egui_ctx);
         let viewer = Viewer::new(tiles.clone(), &cc.egui_ctx, opts.texture_budget);
         if let Some(rs) = cc.wgpu_render_state.as_ref() {
             OverlayGpu::install(rs);
         }
         let overlays = Overlays::new(store.clone(), overlay_cache, &opts.overlays);
         let manuscripts = store.list_manuscripts().unwrap_or_default();
+        let (mut ui_state, problem) = opts.ui_dir.as_deref().map(UiState::load).unwrap_or_default();
+        if let Some(p) = problem {
+            crate::applog::warn(p);
+        }
+        if let Some(t) = opts.theme {
+            ui_state.theme = t;
+        }
+        ui_state.reduced_motion |= opts.reduced_motion;
+        theme::apply(&cc.egui_ctx, ui_state.theme, ui_state.reduced_motion);
+        let addon_ids: Vec<String> = addons.list().into_iter().map(|(id, _)| id).collect();
+        let known = |a: &str| addon_ids.iter().any(|x| x == a);
+        let dock = match opts.layout.as_deref() {
+            Some(name) if presets::is_preset(name) => presets::build(name, &addon_ids),
+            Some(name) => ui_state.saved.get(name).and_then(|d| from_saved(d, known)).unwrap_or_else(|| presets::build(presets::DEFAULT, &addon_ids)),
+            None => ui_state.layout.as_ref().and_then(|d| from_saved(d, known)).unwrap_or_else(|| presets::build(presets::DEFAULT, &addon_ids)),
+        };
+        let saver = Saver::new(opts.persist.then(|| opts.ui_dir.clone()).flatten(), ui_state.to_json());
+        let float_pending = opts.float.as_deref().and_then(|f| Panel::parse(f, known));
         let mut app = NativeApp {
+            page_data: PageDataLoader::new(store.clone()),
+            thumbs: crate::panels::thumbs::Thumbs::new(tiles.clone(), &cc.egui_ctx),
+            events: crate::library::EventWatch::start(store.clone(), &cc.egui_ctx),
+            other_instance: opts.other_instance,
+            script: opts.script.clone().map(crate::script::run::Runner::new),
+            meta: MetaLoader::new(opts.library_dir.clone()),
             store,
             tiles,
             manuscripts,
@@ -53,13 +118,41 @@ impl NativeApp {
             viewer,
             overlays,
             addons,
+            import,
             building: None,
             status: String::new(),
-            opts,
             tour: Vec::new(),
             settled_frames: 0,
             shot_requested: false,
+            registry: Registry::new(core()),
+            cmd_ctx: Ctx::default(),
+            queue: Vec::new(),
+            ws: Workspace::new(dock),
+            ui_state,
+            saver,
+            last_save: Instant::now(),
+            palette: Palette::default(),
+            sheet_open: false,
+            save_layout: SaveLayout::default(),
+            toolbar_editor: Editor::default(),
+            log: LogView::default(),
+            pages_target: None,
+            scroll_pages: None,
+            dyn_sig: 0,
+            viewer_rect: None,
+            float_pending,
+            opts,
         };
+        // An add-on waiting for approval shows its card even if its panel is not in the layout.
+        for id in app.addons.pending() {
+            let p = Panel::Addon(id);
+            if !app.ws.has(&p) {
+                app.ws.add(p);
+            }
+        }
+        if let Some(q) = app.opts.palette.clone() {
+            app.palette.open(crate::dialogs::palette::Mode::Commands, &q);
+        }
         let (want_ms, want_page) = match app.opts.page.as_deref().and_then(|s| s.split_once('/')) {
             Some((m, p)) => (Some(m.to_string()), Some(p.to_string())),
             None => (None, None),
@@ -73,6 +166,7 @@ impl NativeApp {
                 app.open_page(i);
             }
         }
+        crate::applog::info(format!("{} manuscript(s) in the library", app.manuscripts.len()));
         app
     }
 
@@ -88,11 +182,12 @@ impl NativeApp {
     pub(crate) fn open_page(&mut self, i: usize) {
         let Some(page) = self.pages.get(i).cloned() else { return };
         self.current = Some(i);
+        self.scroll_pages = Some(i);
         match self.tiles.original(&page) {
             Ok(info) => self.show(i, page, info),
             Err(TileError::Missing(_) | TileError::Stale(_)) => {
                 // Build once from the mirrored original, off the UI thread.
-                self.status = format!("building tiles for {} ...", page.label);
+                self.status = format!("Preparing {} …", page.label);
                 let (tx, rx) = channel();
                 let tiles = self.tiles.clone();
                 let id_url = format!("/iiif/{}/{}", page.manuscript, page.page);
@@ -101,7 +196,10 @@ impl NativeApp {
                 });
                 self.building = Some((i, rx));
             }
-            Err(e) => self.status = format!("{}: {e}", page.label),
+            Err(e) => {
+                self.status = format!("{}: {e}", page.label);
+                crate::applog::error(self.status.clone());
+            }
         }
     }
 
@@ -123,7 +221,7 @@ impl NativeApp {
         }
     }
 
-    fn poll_build(&mut self) {
+    pub(crate) fn poll_build(&mut self) {
         let Some((i, rx)) = &self.building else { return };
         let i = *i;
         match rx.try_recv() {
@@ -137,209 +235,50 @@ impl NativeApp {
             Ok(Err(e)) => {
                 self.building = None;
                 self.status = e.to_string();
+                crate::applog::error(format!("tiles: {e}"));
             }
             Err(_) => {}
         }
     }
 
-    fn keys(&mut self, ctx: &egui::Context) {
-        use egui::Key;
-        if ctx.egui_wants_keyboard_input() {
+    /// The state commands depend on, taken once per frame.
+    pub(crate) fn command_ctx(&mut self, dark: bool) -> Ctx {
+        let page_open = self.viewer.page().is_some();
+        Ctx {
+            focused: self.ws.focused(),
+            open_panels: self.ws.panels(),
+            has_manuscript: !self.manuscripts.is_empty(),
+            page_open,
+            has_prev: page_open && self.current.is_some_and(|i| i > 0),
+            has_next: page_open && self.current.is_some_and(|i| i + 1 < self.pages.len()),
+            selection: self.overlays.selection.is_some(),
+            layers: self.overlays.layers.iter().map(|l| l.layer.clone()).collect(),
+            layers_on: self.overlays.layers.iter().filter(|l| self.overlays.is_on(&l.layer)).map(|l| l.layer.clone()).collect(),
+            mirror: self.viewer.mirror,
+            theme: self.ui_state.theme,
+            dark,
+            reduced_motion: self.ui_state.reduced_motion,
+            perf: self.ui_state.perf,
+            web: self.opts.web_url.is_some(),
+            jobs_finished: self.import.any_finished(),
+            pending_addons: !self.addons.pending().is_empty(),
+            log_lines: crate::applog::len() > 0,
+        }
+    }
+
+    pub(crate) fn set_theme(&mut self, ctx: &egui::Context, pref: ThemePref, reduced_motion: bool) {
+        self.ui_state.theme = pref;
+        self.ui_state.reduced_motion = reduced_motion;
+        theme::apply(ctx, pref, reduced_motion);
+    }
+
+    /// Keep the workspace file current (throttled; the write happens on a worker thread).
+    pub(crate) fn persist(&mut self, force: bool) {
+        if !force && self.last_save.elapsed() < Duration::from_secs(1) {
             return;
         }
-        let (prev, next, home, mirror, ovl) = ctx.input(|i| {
-            (
-                i.key_pressed(Key::ArrowLeft) || i.key_pressed(Key::PageUp),
-                i.key_pressed(Key::ArrowRight) || i.key_pressed(Key::PageDown),
-                i.key_pressed(Key::Home),
-                i.key_pressed(Key::M),
-                i.key_pressed(Key::O),
-            )
-        });
-        if ovl {
-            self.overlays.toggle_all();
-        }
-        if prev {
-            self.step(-1);
-        }
-        if next {
-            self.step(1);
-        }
-        if home {
-            self.viewer.fit();
-        }
-        if mirror {
-            self.viewer.mirror = !self.viewer.mirror;
-        }
-    }
-
-    /// Benchmark tour and screenshot automation (command-line options only).
-    fn automate(&mut self, ctx: &egui::Context) {
-        if !self.viewer.is_settled() || self.building.is_some() || !self.overlays.settled() {
-            self.settled_frames = 0;
-            return;
-        }
-        self.settled_frames += 1;
-        ctx.request_repaint();
-        if self.settled_frames < 3 {
-            return;
-        }
-        if self.opts.tour > 0 {
-            let t = self.viewer.timings();
-            if let (Some(p), Some(f), Some(page)) = (t.first_paint, t.full_view, self.viewer.page()) {
-                if self.tour.last().map(|x| &x.0) != Some(&page.page) {
-                    let ovl: Vec<String> = self
-                        .overlays
-                        .timings()
-                        .iter()
-                        .map(|(l, n, pts, build, vis)| format!("{{\"layer\": {l:?}, \"items\": {n}, \"points\": {pts}, \"build_ms\": {build:.1}, \"visible_ms\": {:.1}}}", vis.unwrap_or(-1.0)))
-                        .collect();
-                    println!("{{\"page\": {:?}, \"first_paint_ms\": {:.1}, \"full_view_ms\": {:.1}, \"overlays\": [{}]}}", page.page, p.as_secs_f64() * 1e3, f.as_secs_f64() * 1e3, ovl.join(", "));
-                    self.tour.push((page.page.clone(), p, f));
-                }
-            }
-            if self.tour.len() >= self.opts.tour || self.current.is_some_and(|i| i + 1 >= self.pages.len()) {
-                self.opts.tour = 0;
-                let n = self.tour.len().max(1) as f64;
-                let avg = |f: fn(&(String, Duration, Duration)) -> Duration| self.tour.iter().map(|x| f(x).as_secs_f64() * 1e3).sum::<f64>() / n;
-                println!("{{\"pages\": {}, \"avg_first_paint_ms\": {:.1}, \"avg_full_view_ms\": {:.1}}}", self.tour.len(), avg(|x| x.1), avg(|x| x.2));
-                if self.opts.screenshot.is_none() {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                }
-            } else {
-                self.step(1);
-            }
-            return;
-        }
-        if let (Some(_), false) = (self.opts.screenshot.as_ref(), self.shot_requested) {
-            if !self.overlays_ready() {
-                return;
-            }
-            self.shot_requested = true;
-            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
-            ctx.request_repaint();
-        }
-    }
-
-    /// Save the screenshot asked for in [`Self::automate`] when it arrives, then quit.
-    fn take_screenshot(&mut self, ctx: &egui::Context) {
-        let Some(path) = self.opts.screenshot.clone() else { return };
-        let shot = ctx.input(|i| {
-            i.events.iter().find_map(|e| match e {
-                egui::Event::Screenshot { image, .. } => Some(image.clone()),
-                _ => None,
-            })
-        });
-        let Some(img) = shot else { return };
-        let [w, h] = img.size;
-        let rgba: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
-        match image::RgbaImage::from_raw(w as u32, h as u32, rgba).map(|i| i.save(&path)) {
-            Some(Ok(())) => eprintln!("ws-native: screenshot written to {}", path.display()),
-            other => eprintln!("ws-native: screenshot failed: {other:?}"),
-        }
-        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-    }
-
-    fn overlays_ready(&self) -> bool {
-        self.overlays.settled()
-    }
-
-    fn top_bar(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            let names: Vec<String> = self.manuscripts.iter().map(|m| m.title.clone()).collect();
-            let mut ms = self.ms;
-            egui::ComboBox::from_id_salt("manuscript")
-                .selected_text(names.get(ms).cloned().unwrap_or_else(|| "no manuscripts".into()))
-                .show_ui(ui, |ui| {
-                    for (i, n) in names.iter().enumerate() {
-                        ui.selectable_value(&mut ms, i, n);
-                    }
-                });
-            if ms != self.ms {
-                self.select_manuscript(ms);
-            }
-            if ui.button("◀").on_hover_text("Previous page (←, PgUp)").clicked() {
-                self.step(-1);
-            }
-            if let Some(p) = self.viewer.page() {
-                ui.strong(&p.label);
-            }
-            if ui.button("▶").on_hover_text("Next page (→, PgDn)").clicked() {
-                self.step(1);
-            }
-            if ui.button("Fit").on_hover_text("Fit the page (Home)").clicked() {
-                self.viewer.fit();
-            }
-            ui.toggle_value(&mut self.viewer.mirror, "Mirror").on_hover_text("Show the page mirrored (M)");
-            ui.separator();
-            let (n, bytes, pending) = self.viewer.stats();
-            let t = self.viewer.timings();
-            let ms_of = |d: Option<Duration>| d.map_or("-".to_string(), |d| format!("{:.0} ms", d.as_secs_f64() * 1e3));
-            ui.weak(format!(
-                "view {} · {} textures {:.0} MiB · {} loading · tile cache {:.0} MiB",
-                ms_of(t.full_view),
-                n,
-                bytes as f64 / 1048576.0,
-                pending,
-                self.tiles.memory_bytes() as f64 / 1048576.0
-            ));
-            if !self.status.is_empty() {
-                ui.colored_label(egui::Color32::from_rgb(230, 180, 80), &self.status);
-            }
-        });
-    }
-
-    fn page_list(&mut self, ui: &mut egui::Ui) {
-        let row_h = ui.text_style_height(&egui::TextStyle::Body) + 4.0;
-        let mut clicked = None;
-        egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, row_h, self.pages.len(), |ui, range| {
-            for i in range {
-                let selected = self.current == Some(i);
-                if ui.selectable_label(selected, &self.pages[i].label).clicked() {
-                    clicked = Some(i);
-                }
-            }
-        });
-        if let Some(i) = clicked {
-            self.open_page(i);
-        }
-    }
-}
-
-impl eframe::App for NativeApp {
-    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        let ctx = ui.ctx().clone();
-        let rs = frame.wgpu_render_state().cloned();
-        self.poll_build();
-        self.keys(&ctx);
-        if let Some(p) = self.viewer.page().cloned() {
-            self.overlays.set_page(rs.as_ref(), &p.manuscript, &p.page);
-            self.addons.set_page(&p.manuscript, &p.page);
-        }
-        egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));
-        egui::Panel::left("pages").default_size(140.0).resizable(true).show(ui, |ui| self.page_list(ui));
-        egui::Panel::right("layers").default_size(240.0).resizable(true).show(ui, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                self.overlays.panel(ui);
-                ui.separator();
-                ui.heading("Add-ons");
-                self.addons.ui(ui);
-            });
-        });
-        egui::CentralPanel::no_frame().show(ui, |ui| match self.viewer.ui(ui) {
-            Some((response, placement)) => {
-                self.overlays.draw(ui, rs.as_ref(), &placement);
-                if response.clicked() {
-                    if let Some(at) = response.interact_pointer_pos() {
-                        self.overlays.click(&placement, at, ctx.pixels_per_point());
-                    }
-                }
-            }
-            None => {
-                ui.centered_and_justified(|ui| ui.label("No page"));
-            }
-        });
-        self.take_screenshot(&ctx);
-        self.automate(&ctx);
+        self.last_save = Instant::now();
+        self.ui_state.layout = Some(crate::workspace::persist::to_saved(&self.ws.dock));
+        self.saver.save(&self.ui_state);
     }
 }

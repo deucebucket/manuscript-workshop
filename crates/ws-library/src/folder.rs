@@ -9,7 +9,7 @@ use ws_core::{now_ms, Manuscript, Source};
 use ws_store::Store;
 
 /// Compare names with digit runs taken as numbers, ignoring case.
-fn natural_cmp(a: &str, b: &str) -> Ordering {
+pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     let (mut x, mut y) = (a.chars().peekable(), b.chars().peekable());
     loop {
         match (x.peek().copied(), y.peek().copied()) {

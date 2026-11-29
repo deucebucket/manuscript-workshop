@@ -23,8 +23,8 @@ async fn browser_refuses_hosts_outside_the_list() {
         "127.0.0.1:8461",
         "localhost",
         "[::1]:8460",
-        "workshop.example.net:443",
-        "workshop.example.net.evil.example",
+        "workshop.example.org:443",
+        "workshop.example.org.evil.example",
         "",
     ];
     for host in refused {
@@ -64,7 +64,7 @@ async fn browser_refuses_missing_repeated_or_contradicted_host() {
 #[tokio::test]
 async fn browser_accepts_listed_hosts() {
     let fx = Fixture::new();
-    for host in BROWSER_HOSTS.into_iter().chain(["LOCALHOST:8460", "Workshop.Example.net"]) {
+    for host in BROWSER_HOSTS.into_iter().chain(["LOCALHOST:8460", "Workshop.Example.org"]) {
         let r = get(fx.browser(), "/api/manuscripts", &[("Host", host), (LOGIN_HEADER, LOGIN)]).await;
         assert_eq!(r.status, StatusCode::OK, "{host}");
         assert_unauthorized(&get(fx.browser(), "/api/manuscripts", &[("Host", host)]).await);
@@ -79,7 +79,7 @@ async fn agent_requires_a_loopback_host() {
         "evil.example",
         "evil.example:8461",
         PROXY_HOST,
-        "workshop.example.net:8460",
+        "workshop.example.org:8460",
         "127.0.0.1.evil.example",
         "localhost.evil.example:8461",
         "127.0.0.2:8461",
@@ -121,12 +121,12 @@ async fn browser_refuses_cross_origin_writes() {
         "null",
         "",
         // http is only an origin of the loopback names.
-        "http://workshop.example.net:8460",
-        "http://workshop.example.net",
-        "https://workshop.example.net:443",
-        "https://workshop.example.net.evil.example",
-        "https://workshop.example.net/",
-        "https://user@workshop.example.net",
+        "http://workshop.example.org:8460",
+        "http://workshop.example.org",
+        "https://workshop.example.org:443",
+        "https://workshop.example.org.evil.example",
+        "https://workshop.example.org/",
+        "https://user@workshop.example.org",
         "ftp://localhost:8460",
         "localhost:8460",
         "http://127.0.0.1:8461",
@@ -140,7 +140,7 @@ async fn browser_refuses_cross_origin_writes() {
         // Reads are not state-changing.
         assert_eq!(get(fx.browser(), &annotations_uri(), &h).await.status, StatusCode::OK, "{origin}");
     }
-    let repeated = [(LOGIN_HEADER, LOGIN), ("Origin", "https://workshop.example.net"), ("Origin", "https://evil.example")];
+    let repeated = [(LOGIN_HEADER, LOGIN), ("Origin", "https://workshop.example.org"), ("Origin", "https://evil.example")];
     assert_error(&send(fx.browser(), Method::POST, &annotations_uri(), &repeated, Some(note())).await, StatusCode::FORBIDDEN, "bad_origin");
 
     let stored = fx.state.store.list_annotations(MS, PAGE).unwrap();
@@ -152,9 +152,9 @@ async fn browser_refuses_cross_origin_writes() {
 async fn browser_accepts_same_origin_writes() {
     let fx = Fixture::new();
     let same = [
-        "https://workshop.example.net:8460",
-        "https://workshop.example.net",
-        "HTTPS://Workshop.Example.net",
+        "https://workshop.example.org:8460",
+        "https://workshop.example.org",
+        "HTTPS://Workshop.Example.org",
         "http://127.0.0.1:8460",
         "http://localhost:8460",
     ];

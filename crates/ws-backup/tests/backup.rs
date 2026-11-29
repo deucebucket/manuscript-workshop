@@ -42,7 +42,7 @@ fn fixture() -> Fixture {
     let root = dir.path().join("project");
     fs::create_dir_all(root.join("var")).unwrap();
     let store = Store::open(&root.join("var/workshop.db")).unwrap();
-    let author = Author::User("reader".into());
+    let author = Author::User("alice".into());
     for i in 0..3 {
         store.create_annotation(&note(&format!("note {i}")), &author).unwrap();
     }

@@ -3,7 +3,7 @@
 //! name after its bytes were hashed and checked, so a second run fetches
 //! just what is missing.
 use crate::iiif::parse_manifest;
-use crate::net_policy::{blocked_reason, NetPolicy};
+use crate::net_policy::{blocked_reason, dns_failure, NetPolicy};
 pub use crate::provenance::{ImportError, Result};
 use crate::provenance::{self, io_err, FileFacts, Layout, PageProvenance, PageSpec, Provenance};
 use crate::slug::page_slugs;
@@ -63,18 +63,25 @@ impl RetryPolicy {
 }
 
 /// The guarded client and the policy it was built from.
-struct Http {
-    client: reqwest::Client,
-    policy: NetPolicy,
+pub struct Http {
+    pub client: reqwest::Client,
+    pub policy: NetPolicy,
 }
 
-enum Failure {
+impl Http {
+    pub fn new(policy: NetPolicy) -> std::result::Result<Http, String> {
+        let client = policy.client().map_err(|e| format!("HTTP client: {e}"))?;
+        Ok(Http { client, policy })
+    }
+}
+
+pub enum Failure {
     /// Worth trying again.
     Transient(String),
     Permanent(String),
 }
 
-async fn with_retry<T, F, Fut>(policy: RetryPolicy, mut attempt: F) -> std::result::Result<T, String>
+pub async fn with_retry<T, F, Fut>(policy: RetryPolicy, mut attempt: F) -> std::result::Result<T, String>
 where
     F: FnMut() -> Fut,
     Fut: Future<Output = std::result::Result<T, Failure>>,
@@ -96,13 +103,20 @@ where
 }
 
 /// A request the [`NetPolicy`] refuses is a permanent failure.
-async fn get(http: &Http, url: &str) -> std::result::Result<reqwest::Response, Failure> {
+pub async fn get(http: &Http, url: &str) -> std::result::Result<reqwest::Response, Failure> {
     let refused = |why: String| Failure::Permanent(format!("blocked by network policy: {why}"));
     http.policy.check_url(url).map_err(|b| refused(b.to_string()))?;
     let sent = http.client.get(url).header(reqwest::header::USER_AGENT, USER_AGENT).send().await;
-    let resp = sent.map_err(|e| match blocked_reason(&e) {
-        Some(why) => refused(why),
-        None => Failure::Transient(e.to_string()),
+    let resp = sent.map_err(|e| {
+        if let Some(why) = blocked_reason(&e) {
+            return refused(why);
+        }
+        // A name that does not exist fails at once: asking again never helps.
+        match dns_failure(&e) {
+            Some(d) if !d.transient => Failure::Permanent(d.to_string()),
+            Some(d) => Failure::Transient(d.to_string()),
+            None => Failure::Transient(e.to_string()),
+        }
     })?;
     let status = resp.status();
     if status.is_success() {
@@ -115,7 +129,7 @@ async fn get(http: &Http, url: &str) -> std::result::Result<reqwest::Response, F
     Err(if transient { Failure::Transient(msg) } else { Failure::Permanent(msg) })
 }
 
-async fn fetch_manifest(http: &Http, url: &str) -> std::result::Result<Vec<u8>, Failure> {
+pub async fn fetch_manifest(http: &Http, url: &str) -> std::result::Result<Vec<u8>, Failure> {
     let mut resp = get(http, url).await?;
     let mut body = Vec::new();
     while let Some(chunk) = resp.chunk().await.map_err(|e| Failure::Transient(e.to_string()))? {
@@ -153,7 +167,9 @@ async fn load_manifest(
 async fn download_once(http: &Http, url: &str, part: &Path) -> std::result::Result<String, Failure> {
     let mut resp = get(http, url).await?;
     let disk = |e: std::io::Error| Failure::Permanent(format!("{}: {e}", part.display()));
-    let mut file = tokio::fs::File::create(part).await.map_err(disk)?;
+    // A fresh file: never write through a planted link or into a stale file.
+    let _ = tokio::fs::remove_file(part).await;
+    let mut file = tokio::fs::OpenOptions::new().write(true).create_new(true).open(part).await.map_err(disk)?;
     let mut hasher = Sha256::new();
     let mut bytes = 0u64;
     while let Some(chunk) = resp.chunk().await.map_err(|e| Failure::Transient(e.to_string()))? {
@@ -170,7 +186,7 @@ async fn download_once(http: &Http, url: &str, part: &Path) -> std::result::Resu
 
 /// Download one page to `<name>.part`, then verify and rename it. On
 /// failure nothing is left behind for the page.
-async fn fetch_page(
+pub async fn fetch_page(
     http: &Http,
     layout: &Layout,
     spec: &PageSpec,
@@ -188,7 +204,7 @@ async fn fetch_page(
 }
 
 /// Run file hashing and SQLite work off the async threads.
-async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T> {
+pub async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T> {
     tokio::task::spawn_blocking(work).await.map_err(|e| ImportError::Worker(e.to_string()))
 }
 

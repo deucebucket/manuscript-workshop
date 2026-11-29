@@ -1,5 +1,7 @@
 //! Align parsed pages to a manuscript's pages: by label, else by image file name, else by order
-//! when the counts are equal. The method that matched is reported.
+//! when the counts are equal. The method that matched is reported. [`align_with`] adds the
+//! alignments a caller can ask for (by order from a start page, an explicit map).
+use crate::align_opts::{by_map, by_order, sorted, AlignMode, AlignOptions};
 use crate::ParsedText;
 use serde::Serialize;
 use ws_core::Page;
@@ -22,6 +24,10 @@ pub struct Alignment {
     /// Manuscript page ids no parsed page matched.
     pub unmatched_pages: Vec<String>,
     pub method: AlignMethod,
+    /// The alignment in words, e.g. `by order, starting at f12r`.
+    pub how: String,
+    /// Problems with the options (an unknown start page, a map entry that names nothing).
+    pub warnings: Vec<String>,
 }
 
 const PREFIXES: [&str; 12] = ["folio", "fol.", "fol", "page", "pag.", "pg.", "pp.", "leaf", "p.", "f.", "p", "f"];
@@ -65,8 +71,42 @@ fn pair(parsed: &[Option<String>], pages: &[(&Page, Vec<String>)]) -> Vec<(usize
 }
 
 pub fn align(parsed: &ParsedText, pages: &[Page]) -> Alignment {
-    let mut sorted: Vec<&Page> = pages.iter().collect();
-    sorted.sort_by(|a, b| (a.order, &a.page).cmp(&(b.order, &b.page)));
+    align_with(parsed, pages, &AlignOptions::default())
+}
+
+/// [`align`] as the caller asks: automatically (the default), by order from a start page, or
+/// through an explicit map. An explicit request is never second-guessed: pages the request does
+/// not cover are reported as unmatched.
+pub fn align_with(parsed: &ParsedText, pages: &[Page], opts: &AlignOptions) -> Alignment {
+    let sorted = sorted(pages);
+    let (method, (pairs, mut warnings), how) = match opts.mode() {
+        AlignMode::Auto => return auto(parsed, pages, &sorted),
+        AlignMode::Order => {
+            let found = by_order(parsed, &sorted, opts);
+            let how = found.0.first().map_or("by order".to_string(), |&(_, j)| format!("by order, starting at {}", sorted[j].label));
+            (AlignMethod::Order, found, how)
+        }
+        AlignMode::Map => {
+            let found = by_map(parsed, &sorted, opts);
+            let how = format!("by the given map ({} pair(s))", found.0.len());
+            (AlignMethod::Label, found, how)
+        }
+    };
+    if pairs.is_empty() {
+        warnings.push("the alignment matches no page".into());
+    }
+    finish(parsed, &sorted, pairs, method, how, warnings)
+}
+
+fn finish(parsed: &ParsedText, sorted: &[&Page], pairs: Vec<(usize, usize)>, method: AlignMethod, how: String, warnings: Vec<String>) -> Alignment {
+    let matches: Vec<(usize, String)> = pairs.iter().map(|&(i, j)| (i, sorted[j].page.clone())).collect();
+    let unmatched_parsed = (0..parsed.pages.len()).filter(|i| !matches.iter().any(|(m, _)| m == i)).collect();
+    let unmatched_pages = sorted.iter().map(|p| p.page.clone()).filter(|id| !matches.iter().any(|(_, m)| m == id)).collect();
+    let method = if matches.is_empty() { AlignMethod::None } else { method };
+    Alignment { matches, unmatched_parsed, unmatched_pages, method, how, warnings }
+}
+
+fn auto(parsed: &ParsedText, pages: &[Page], sorted: &[&Page]) -> Alignment {
     let by_label: Vec<(&Page, Vec<String>)> = sorted.iter().map(|p| (*p, vec![norm_label(&p.label), norm_label(&p.page)])).collect();
     let by_image: Vec<(&Page, Vec<String>)> = sorted.iter().map(|p| (*p, vec![stem(&p.image.rel_path), stem(&p.label)])).collect();
 
@@ -83,8 +123,11 @@ pub fn align(parsed: &ParsedText, pages: &[Page]) -> Alignment {
     if pairs.is_empty() {
         method = AlignMethod::None;
     }
-    let matches: Vec<(usize, String)> = pairs.iter().map(|&(i, j)| (i, sorted[j].page.clone())).collect();
-    let unmatched_parsed = (0..parsed.pages.len()).filter(|i| !matches.iter().any(|(m, _)| m == i)).collect();
-    let unmatched_pages = sorted.iter().map(|p| p.page.clone()).filter(|id| !matches.iter().any(|(_, m)| m == id)).collect();
-    Alignment { matches, unmatched_parsed, unmatched_pages, method }
+    let how = match method {
+        AlignMethod::Label => "by page label",
+        AlignMethod::ImageName => "by image file name",
+        AlignMethod::Order => "by order (the counts are equal)",
+        AlignMethod::None => "nothing matches",
+    };
+    finish(parsed, sorted, pairs, method, how.to_string(), Vec::new())
 }

@@ -39,7 +39,7 @@
   .label { font-size: 0.85rem; color: var(--muted); }
   .opts { display: flex; flex-wrap: wrap; gap: 6px; }
   .opt { min-height: 38px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 0.88rem; }
-  .opt.on { background: var(--accent); color: #17120b; border-color: var(--accent); font-weight: 700; }
+  .opt.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
   input, textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-height: 40px; width: 100%; box-sizing: border-box; overflow-wrap: anywhere; resize: none; }
   button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 </style>

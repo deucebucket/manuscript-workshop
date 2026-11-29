@@ -18,3 +18,5 @@ tokio = { workspace = true, features = ["net", "sync"] }
 ws-api = { path = "../ws-api" }
 ws-core = { path = "../ws-core" }
 ws-store = { path = "../ws-store" }
+ws-discover = { path = "../ws-discover" }
+image.workspace = true

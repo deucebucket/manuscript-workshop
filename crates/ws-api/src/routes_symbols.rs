@@ -1,4 +1,4 @@
-//! Symbol Lab data: symbol sets with SVG items, and saved compositions.
+//! Reference symbols: symbol sets with SVG items, and saved compositions.
 //!
 //! SVG is stored as text and only ever drawn by the web app as an image
 //! (`<img>` / SVG `<image>` with a data URL), where scripts do not run; the
@@ -448,7 +448,7 @@ pub(crate) async fn composition_text(state: &AppState, m: &str, key: &str) -> Ap
     let (comp, symbols) = blocking(move || Ok((store.get_record(COLLECTION_COMPOSITION, &mm, &kk)?, store.list_records(COLLECTION_SYMBOL, &mm, None)?))).await?;
     let comp = comp.ok_or_else(|| ApiError::not_found("no such composition"))?;
     let b = &comp.body;
-    let mut out = format!("Symbol Lab composition \"{}\"", b["name"].as_str().unwrap_or(key));
+    let mut out = format!("Symbol composition \"{}\"", b["name"].as_str().unwrap_or(key));
     if let Some(n) = b["notes"].as_str().filter(|n| !n.is_empty()) {
         out.push_str(&format!("\nNotes: {n}"));
     }
@@ -665,7 +665,7 @@ pub(crate) async fn equation_text(state: &AppState, m: &str, key: &str) -> ApiRe
         if tf.is_empty() { base } else { format!("{base} ({})", tf.join(", ")) }
     };
     let b = &eq.body;
-    let mut out = format!("Symbol Lab equation \"{}\": ", b["name"].as_str().unwrap_or(key));
+    let mut out = format!("Symbol equation \"{}\": ", b["name"].as_str().unwrap_or(key));
     for (i, t) in b["left"].as_array().into_iter().flatten().enumerate() {
         if i > 0 {
             out.push_str(&format!(" {} ", b["ops"][i - 1].as_str().unwrap_or("+")));

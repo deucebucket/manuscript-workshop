@@ -27,7 +27,8 @@
     api.page(m, d.region.page).then((p) => (aspect = p.image.width / p.image.height), () => {});
     if (r.text) {
       api.pageText(m, d.region.page).then((ls) => {
-        const layer = (r.text?.layer ? ls.find((l) => l.layer === r.text?.layer) : undefined) ?? ls[0];
+        const want = r.text?.layer;
+        const layer = (want ? ls.find((l) => l.layer === want) : undefined) ?? ls[0];
         lines = layer ? linesInCrop(layer.lines, d.region) : [];
       }, () => (lines = []));
     }
@@ -166,7 +167,7 @@
   .lines li { display: flex; gap: 8px; }
   .ln { color: var(--muted); min-width: 2ch; text-align: right; }
   .tx { overflow-wrap: anywhere; }
-  mark { background: var(--accent); color: #17120b; border-radius: 3px; padding: 0 1px; }
+  mark { background: var(--accent); color: var(--on-accent); border-radius: 3px; padding: 0 1px; }
   .sym-row { display: flex; gap: 10px; flex-wrap: wrap; }
   figure { margin: 0; background: var(--paper, #fbf7ec); border-radius: 10px; padding: 6px; width: 110px; text-align: center; }
   figure img { width: 96px; height: 96px; object-fit: contain; }

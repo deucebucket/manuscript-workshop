@@ -7,12 +7,15 @@
   import { pickScale, tilesFor, type Tile } from './tiles';
   import type { Crop } from './types';
   import type { Pt } from './reveal';
+  import { growCrop, lineNumber, linePitch, ownedExtent, type Grown, type StrokeItem } from '../linecrop';
 
-  let { m, crop, markers = [], refs = [], hits = [], interactive = false, onTap, onMarker, label = 'Page crop', maxHeight = '62dvh', zoomable = false }: {
-    m: string; crop: Crop; markers?: Pt[]; refs?: (Pt & { label?: string })[]; hits?: number[];
+  let { m, crop: given, line = null, markers = [], refs = [], hits = [], interactive = false, onTap, onMarker, label = 'Page crop', maxHeight = '62dvh', zoomable = false }: {
+    m: string; crop: Crop; /** A line ("p43:10" or "10") the crop shows: it then grows to the line's own ink, the rest is dimmed. */ line?: string | null; markers?: Pt[]; refs?: (Pt & { label?: string })[]; hits?: number[];
     interactive?: boolean; onTap?: (p: Pt) => void; onMarker?: (i: number) => void; label?: string; maxHeight?: string; zoomable?: boolean;
   } = $props();
   let zoom = $state(1);
+  let grown = $state<Grown | null>(null);
+  const crop = $derived<Crop>(grown ? { page: given.page, ...grown.crop } : given);
 
   let size = $state<{ W: number; H: number } | null>(null);
   let failed = $state(false);
@@ -20,9 +23,38 @@
   let boxW = $state(400);
 
   $effect(() => {
-    const page = crop.page;
+    const page = given.page;
     size = null; failed = false;
     api.page(m, page).then((d) => (size = { W: d.image.width, H: d.image.height }), () => (failed = true));
+  });
+
+  // Never cut the line's own ink: grow the crop to the strokes the tracer attributes to the line.
+  $effect(() => {
+    const ln = line, g = given;
+    grown = null;
+    if (!ln || !size) return;
+    const { W, H } = size, n = lineNumber(ln);
+    let live = true;
+    (async () => {
+      let items: StrokeItem[] = [], ow = W, oh = H;
+      try {
+        const metas = await api.pageOverlays(m, g.page);
+        const meta = metas.find((x) => x.layer === 'inktrace') ?? metas.find((x) => x.layer.startsWith('inktrace'));
+        if (meta) { const d = await api.overlayLayer(m, g.page, meta); items = d.items as StrokeItem[]; ow = d.width; oh = d.height; }
+      } catch { /* no stroke data: the pitch fallback applies */ }
+      let boxes: { x: number; y: number; w: number; h: number }[] = [];
+      try { const ls = await api.pageText(m, g.page); boxes = (ls.find((l) => l.lines.some((x) => x.box)) ?? ls[0])?.lines.flatMap((x) => (x.box ? [x.box] : [])) ?? []; } catch { /* none */ }
+      if (!live) return;
+      const unit = g.w < 0.5;   // a unit of the line, not the whole line: only strokes over it count
+      const ext = items.length ? ownedExtent(items, ow, oh, n, unit ? [g.x, g.x + g.w] : undefined) : null;
+      grown = growCrop(g, ext, linePitch(boxes, g.h), W, H);
+    })();
+    return () => { live = false; };
+  });
+  const dimPath = $derived.by(() => {
+    if (!grown || !size || !vb) return '';
+    const o = { x: grown.own.x * size.W, y: grown.own.y * size.H, w: grown.own.w * size.W, h: grown.own.h * size.H };
+    return `M${vb.x} ${vb.y}h${vb.w}v${vb.h}h${-vb.w}Z M${o.x} ${o.y}v${o.h}h${o.w}v${-o.h}Z`;
   });
 
   const base = $derived(`/iiif/${encodeURIComponent(m)}/${encodeURIComponent(crop.page)}`);
@@ -50,6 +82,7 @@
     <svg bind:this={el} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} role={interactive ? 'application' : 'img'} aria-label={label}
          class:interactive onclick={tap} style:aspect-ratio={`${vb.w} / ${vb.h}`} style:width={`${zoom * 100}%`}>
       {#each tiles as t (t.url)}<image href={t.url} x={t.x} y={t.y} width={t.w} height={t.h} preserveAspectRatio="none" />{/each}
+      {#if dimPath}<path d={dimPath} fill-rule="evenodd" class="dim" data-test="line-dim" />{/if}
       {#each refs as p, i}
         <g class="ref" class:hit={hits.includes(i)}>
           <circle cx={p.x * size.W} cy={p.y * size.H} r={r * 1.15} />
@@ -80,12 +113,13 @@
   .crop.zoomed svg { max-height: none; }
   .zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
   .zoom button { width: 44px; height: 44px; border: 0; background: rgba(20, 16, 12, 0.85); color: #f1e9da; font: inherit; font-weight: 700; cursor: pointer; }
-  .zoom button.on { background: var(--accent); color: #17120b; }
+  .zoom button.on { background: var(--accent); color: var(--on-accent); }
   .crop { width: 100%; display: flex; justify-content: center; background: var(--x-sunk, #000); border-radius: 14px; overflow: hidden; }
   svg { display: block; width: 100%; height: auto; max-height: var(--maxh); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   svg.interactive { cursor: crosshair; }
   .ph { width: 100%; aspect-ratio: 4 / 3; background: linear-gradient(90deg, transparent, rgba(255,255,255,.04), transparent); }
   .msg { padding: 24px; color: var(--muted); margin: 0; }
+  .dim { fill: rgba(18, 14, 10, 0.62); pointer-events: none; }
   .mk { cursor: pointer; }
   .mk circle { fill: color-mix(in srgb, var(--human) 55%, transparent); stroke: #17120b; stroke-width: 2; vector-effect: non-scaling-stroke; }
   .mk text { fill: #17120b; text-anchor: middle; font-weight: 800; font-family: system-ui, sans-serif; pointer-events: none; }

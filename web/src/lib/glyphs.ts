@@ -31,7 +31,6 @@ export const FLAG_LABEL: Record<string, string> = {
   'seen-in-training': 'seen in training: not an independent reading',
   weak: 'weak: low confidence line',
   'unmapped-row': 'row not matched to a transcription line',
-  'single-source': 'position from one source only',
 };
 export const flagLabel = (f: string): string => FLAG_LABEL[f] ?? f;
 
@@ -41,7 +40,7 @@ export const GLYPH_FLAG_LABEL: Record<string, string> = {
   strong: 'missed symbol, two detectors agree',
   excess: 'transcription unit without its own ink',
   'no-ink': 'transcription unit without its own ink',
-  'disagrees-all': 'differs from every reference reading',
+  'disagrees-all': 'differs from every other transcription',
   low: 'low confidence',
 };
 export const glyphFlagLabel = (f: string): string => GLYPH_FLAG_LABEL[f] ?? f;

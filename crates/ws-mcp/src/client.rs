@@ -82,6 +82,62 @@ impl AgentClient {
         Ok(serde_json::from_str(&text)?)
     }
 
+    /// POST `body` as the raw request body (a text, not JSON).
+    async fn post_raw(&self, path: &[&str], query: &[(&str, String)], body: String) -> Result<Value, ClientError> {
+        let mut url = self.url(path)?;
+        url.query_pairs_mut().extend_pairs(query.iter().map(|(key, value)| (*key, value.as_str())));
+        let response = self.http.post(url).bearer_auth(&self.token).header("content-type", "text/plain; charset=utf-8").body(body).send().await?;
+        let status = response.status();
+        let text = response.text().await?;
+        if !status.is_success() {
+            let message = serde_json::from_str::<Value>(&text).ok().and_then(|b| b.get("error")?.as_str().map(str::to_string)).unwrap_or(text);
+            return Err(ClientError::Http { status, message });
+        }
+        Ok(serde_json::from_str(&text)?)
+    }
+
+    pub async fn import_preview(&self, input: &str) -> Result<Value, ClientError> {
+        self.request(Method::POST, &["api", "import", "preview"], &[], Some(serde_json::json!({"input": input}))).await
+    }
+
+    pub async fn import_start(&self, plan_id: &str, edits: Value) -> Result<Value, ClientError> {
+        self.request(Method::POST, &["api", "import"], &[], Some(serde_json::json!({"plan_id": plan_id, "edits": edits}))).await
+    }
+
+    pub async fn import_status(&self, job: Option<u64>) -> Result<Value, ClientError> {
+        match job {
+            Some(id) => self.request(Method::GET, &["api", "import", "jobs", &id.to_string()], &[], None).await,
+            None => self.request(Method::GET, &["api", "import", "jobs"], &[], None).await,
+        }
+    }
+
+    pub async fn texts_preview(&self, manuscript: &str, text: String, format: Option<&str>, name: Option<&str>) -> Result<Value, ClientError> {
+        let mut query = Vec::new();
+        if let Some(f) = format {
+            query.push(("format", f.to_string()));
+        }
+        if let Some(n) = name {
+            query.push(("name", n.to_string()));
+        }
+        self.post_raw(&["api", "manuscripts", manuscript, "texts", "preview"], &query, text).await
+    }
+
+    pub async fn texts_import(&self, manuscript: &str, text_id: &str, layer: &str) -> Result<Value, ClientError> {
+        let body = serde_json::json!({"text_id": text_id, "layer": layer});
+        self.request(Method::POST, &["api", "manuscripts", manuscript, "texts"], &[], Some(body)).await
+    }
+
+    pub async fn discover_search(&self, q: &str, source: Option<&str>, page: Option<u32>) -> Result<Value, ClientError> {
+        let mut query = vec![("q", q.to_string())];
+        if let Some(s) = source {
+            query.push(("source", s.to_string()));
+        }
+        if let Some(p) = page {
+            query.push(("page", p.to_string()));
+        }
+        self.request(Method::GET, &["api", "discover"], &query, None).await
+    }
+
     pub async fn list_manuscripts(&self) -> Result<Value, ClientError> {
         self.request(Method::GET, &["api", "manuscripts"], &[], None)
             .await

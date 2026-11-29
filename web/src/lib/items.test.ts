@@ -54,50 +54,50 @@ describe('reading connections helpers', () => {
   });
 
   it('generates collision-free item and link keys', () => {
-    expect(newItemKey('p2', 'Left small motif', [])).toBe('p2-left-small-motif');
-    expect(newItemKey('p2', 'Left small motif', ['p2-left-small-motif'])).toBe('p2-left-small-motif-2');
+    expect(newItemKey('f8v', 'Figure holding a leaf', [])).toBe('f8v-figure-holding-a-leaf');
+    expect(newItemKey('f8v', 'Figure holding a leaf', ['f8v-figure-holding-a-leaf'])).toBe('f8v-figure-holding-a-leaf-2');
     const lk = newLinkKey('item', 'a', 'item', 'b', []);
     expect(lk).toBe('lk-item-a--item-b');
     expect(newLinkKey('item', 'a', 'item', 'b', [lk])).toBe('lk-item-a--item-b-2');
   });
 
   it('resolves bidirectional links for both endpoints', () => {
-    const a = mkItem('p2-motif', 'p2', 'Small motif', ['motif']);
-    const b = mkItem('p3-motif', 'p3', 'Motif sketch', ['motif', 'sketch']);
+    const a = mkItem('f8v-leaf', 'f8v', 'Held leaf', ['leaf']);
+    const b = mkItem('f3v-leaf', 'f3v', 'Leaf plant', ['leaf', 'plant']);
     const map = new Map([[a.key, a], [b.key, b]]);
     const links = [
-      mkLink('lk1', 'item', 'p2-motif', 'item', 'p3-motif', 'motif vs small object'),
-      mkLink('lk2', 'item', 'p2-motif', 'page', 'p3', 'source page'),
+      mkLink('lk1', 'item', 'f8v-leaf', 'item', 'f3v-leaf', 'leaf vs held object'),
+      mkLink('lk2', 'item', 'f8v-leaf', 'page', 'f3v', 'source page'),
     ];
-    const fromA = linksForItem(links, 'p2-motif', map);
+    const fromA = linksForItem(links, 'f8v-leaf', map);
     expect(fromA).toHaveLength(2);
-    expect(fromA[0]).toMatchObject({ direction: 'out', otherKind: 'item', otherKey: 'p3-motif', label: 'motif vs small object' });
-    expect(fromA[0].otherItem?.data.title).toBe('Motif sketch');
-    const fromB = linksForItem(links, 'p3-motif', map);
+    expect(fromA[0]).toMatchObject({ direction: 'out', otherKind: 'item', otherKey: 'f3v-leaf', label: 'leaf vs held object' });
+    expect(fromA[0].otherItem?.data.title).toBe('Leaf plant');
+    const fromB = linksForItem(links, 'f3v-leaf', map);
     expect(fromB).toHaveLength(1);
-    expect(fromB[0]).toMatchObject({ direction: 'in', otherKind: 'item', otherKey: 'p2-motif', label: 'motif vs small object' });
+    expect(fromB[0]).toMatchObject({ direction: 'in', otherKind: 'item', otherKey: 'f8v-leaf', label: 'leaf vs held object' });
   });
 
   it('aggregates tags and filters items by tag and query', () => {
     const items = [
-      mkItem('a', 'p2', 'Small motif', ['motif', 'figure']),
-      mkItem('b', 'p3', 'Motif sketch', ['motif', 'ornament']),
+      mkItem('a', 'f8v', 'Held leaf', ['leaf', 'figure']),
+      mkItem('b', 'f3v', 'Leaf plant', ['leaf', 'botanical']),
       mkItem('c', 'f20v', 'Notched root', ['root']),
     ];
     expect(allItemTags(items)).toEqual([
-      { tag: 'motif', count: 2 },
+      { tag: 'leaf', count: 2 },
+      { tag: 'botanical', count: 1 },
       { tag: 'figure', count: 1 },
-      { tag: 'ornament', count: 1 },
       { tag: 'root', count: 1 },
     ]);
-    expect(filterItems(items, 'motif', '').map((x) => x.key)).toEqual(['a', 'b']);
-    expect(filterItems(items, 'motif', 'p3').map((x) => x.key)).toEqual(['b']);
-    expect(allPaletteTags({ groups: [{ name: 'Motifs', tags: ['motif', 'star'] }], templates: [{ name: 'Motif', tag: 'motif', fields: [] }] })).toEqual(['motif', 'star']);
+    expect(filterItems(items, 'leaf', '').map((x) => x.key)).toEqual(['a', 'b']);
+    expect(filterItems(items, 'leaf', 'f3v').map((x) => x.key)).toEqual(['b']);
+    expect(allPaletteTags({ groups: [{ name: 'Motifs', tags: ['leaf', 'star'] }], templates: [{ name: 'Pod', tag: 'leaf', fields: [] }] })).toEqual(['leaf', 'star']);
   });
 
   it('round-trips compare targets', () => {
-    expect(decodeCompareTarget(encodeCompareTarget({ kind: 'page', page: 'p2' }))).toEqual({ kind: 'page', page: 'p2' });
-    expect(decodeCompareTarget(encodeCompareTarget({ kind: 'item', key: 'p3-motif' }))).toEqual({ kind: 'item', key: 'p3-motif' });
+    expect(decodeCompareTarget(encodeCompareTarget({ kind: 'page', page: 'f8v' }))).toEqual({ kind: 'page', page: 'f8v' });
+    expect(decodeCompareTarget(encodeCompareTarget({ kind: 'item', key: 'f3v-leaf' }))).toEqual({ kind: 'item', key: 'f3v-leaf' });
     expect(decodeCompareTarget('invalid')).toBeNull();
   });
 });

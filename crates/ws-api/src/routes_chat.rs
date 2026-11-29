@@ -1,7 +1,7 @@
 //! Multi-turn chat with the research assistant, streamed.
 //!
-//! The model is reached only through the configured client program
-//! (`[assistant] command`): argv only, never a shell, one request at a time
+//! The model is reached only through the configured client program (the
+//! guarded Python client): argv only, never a shell, one request at a time
 //! with a FIFO queue whose positions are broadcast, and a hard timeout.
 //! Conversations are stored as chat messages; deltas go out live on
 //! `GET /api/chat/stream`, and each stored message is also an event on the
@@ -182,17 +182,6 @@ async fn check_owner(state: &AppState, id: &str, who: &Author) -> ApiResult<()> 
     }
 }
 
-
-/// `GET /api/chat/sources`: the allowlisted files a question may be grounded in.
-/// 404 when the assistant is not configured, which is how the web app knows to hide it.
-pub async fn sources(State(state): State<AppState>) -> ApiResult<Json<Vec<String>>> {
-    let cfg = state.cfg.assistant.clone().ok_or_else(|| ApiError::not_found("assistant is not configured"))?;
-    let list = tokio::task::spawn_blocking(move || assistant_sources::list(&cfg.root, &cfg.sources))
-        .await
-        .map_err(|e| ApiError::internal("list assistant sources", e))??;
-    Ok(Json(list))
-}
-
 pub(crate) async fn conversations(State(state): State<AppState>, Identity(who): Identity) -> ApiResult<Json<Value>> {
     assistant(&state)?;
     let store = state.store.clone();
@@ -200,8 +189,21 @@ pub(crate) async fn conversations(State(state): State<AppState>, Identity(who): 
     Ok(Json(json!(list)))
 }
 
+/// `GET /api/chat/sources`: the allowlisted files a question may be grounded in, or
+/// `{"enabled": false}` when no assistant is configured.
+pub(crate) async fn sources(State(state): State<AppState>) -> ApiResult<Json<Value>> {
+    let Some(cfg) = state.cfg.assistant.clone() else { return Ok(Json(json!({"enabled": false}))) };
+    let list = tokio::task::spawn_blocking(move || assistant_sources::list(&cfg.root, &cfg.sources))
+        .await
+        .map_err(|e| ApiError::internal("list assistant sources", e))??;
+    Ok(Json(json!(list)))
+}
+
+/// `GET /api/chat/status`: the queue, or `{"enabled": false}` when no assistant is configured.
 pub(crate) async fn status(State(state): State<AppState>, Identity(who): Identity) -> ApiResult<Json<Value>> {
-    assistant(&state)?;
+    if state.cfg.assistant.is_none() {
+        return Ok(Json(json!({"enabled": false})));
+    }
     let queue = ChatUpdate::Queue { jobs: state.chat.jobs() }.for_viewer(&who.to_string());
     let jobs = match queue {
         Some(ChatUpdate::Queue { jobs }) => jobs,
@@ -258,10 +260,10 @@ pub(crate) struct SendBody {
     attach_page: bool,
     /// An allowlisted research source to attach.
     source: Option<String>,
-    /// A Symbol Lab composition to attach, as `manuscript/key`.
+    /// A Symbol composition to attach, as `manuscript/key`.
     #[serde(default)]
     composition: Option<String>,
-    /// A Symbol Lab equation to attach, as `manuscript/key`.
+    /// A Symbol equation to attach, as `manuscript/key`.
     #[serde(default)]
     equation: Option<String>,
 }
@@ -498,13 +500,14 @@ async fn run_job(state: AppState, cfg: AssistantConfig, conversation: String, sl
     // sees the answer also sees the queue without this job.
     drop(_turn);
     drop(slot);
+    let cfg_author = cfg.author_name();
     let (role, author, content, meta, label) = match outcome {
         Outcome::Answer { text, looped } => {
             let text = if text.trim().is_empty() { "(no answer)".to_string() } else { text };
-            ("assistant", Author::Model("assistant".into()), text, json!({"looped": looped, "page_id": page_id, "grounded": grounded}), if looped { "looped" } else { "answer" })
+            ("assistant", Author::Model(cfg_author.clone()), text, json!({"looped": looped, "page_id": page_id, "grounded": grounded}), if looped { "looped" } else { "answer" })
         }
-        Outcome::Refused => ("notice", Author::Model("assistant".into()), BUSY.to_string(), json!({"refused": true}), "refused"),
-        Outcome::Failed => ("notice", Author::Model("assistant".into()), FAILED.to_string(), json!({"failed": true}), "failed"),
+        Outcome::Refused => ("notice", Author::Model(cfg_author.clone()), BUSY.to_string(), json!({"refused": true}), "refused"),
+        Outcome::Failed => ("notice", Author::Model(cfg_author.clone()), FAILED.to_string(), json!({"failed": true}), "failed"),
     };
     let store = state.store.clone();
     let c = conversation.clone();
@@ -636,7 +639,7 @@ mod tests {
         let mut p = std::fs::metadata(&script).unwrap().permissions();
         p.set_mode(0o755);
         std::fs::set_permissions(&script, p).unwrap();
-        AssistantConfig { command: vec![script.to_string_lossy().into_owned()], root: dir.to_path_buf(), workdir: None, sources: vec![] }
+        AssistantConfig { command: vec![script.to_string_lossy().into_owned()], root: dir.to_path_buf(), workdir: None, sources: vec![], label: None, author: None }
     }
 
     #[tokio::test]

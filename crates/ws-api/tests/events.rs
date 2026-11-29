@@ -95,7 +95,7 @@ async fn focus_without_a_region_is_attributed_to_the_caller() {
     let r = focus(&fx, json!({"manuscript": MS, "page": PAGE, "author": "agent:scribe"})).await;
     assert_eq!(r.status, StatusCode::CREATED);
     let event = r.json();
-    assert_eq!(event["author"], "reader");
+    assert_eq!(event["author"], "alice");
     assert_eq!(event["payload"], json!({"manuscript": MS, "page": PAGE, "region": null}));
     assert_eq!(serde_json::to_value(fx.bus_rx.try_recv().unwrap()).unwrap(), event);
     assert_eq!(serde_json::to_value(fx.state.store.events_since(0, 10).unwrap()).unwrap(), json!([event]));

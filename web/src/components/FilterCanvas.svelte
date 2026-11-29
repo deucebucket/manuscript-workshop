@@ -219,7 +219,7 @@
   .tag.b { right: 8px; }
   .divider { position: absolute; top: 0; bottom: 0; z-index: 3; width: 56px; margin-left: -28px; cursor: ew-resize; touch-action: none; display: grid; place-items: center; outline: none; }
   .line { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 8px rgba(0, 0, 0, 0.6); }
-  .grip { position: relative; width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: #17120b; display: grid; place-items: center; font-size: 0.75rem; letter-spacing: -2px; border: 2px solid #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
+  .grip { position: relative; width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-size: 0.75rem; letter-spacing: -2px; border: 2px solid #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
   .divider.drag .grip, .divider:focus-visible .grip { box-shadow: 0 0 0 4px var(--focus), 0 2px 10px rgba(0, 0, 0, 0.6); }
   .spin { position: absolute; z-index: 4; right: 10px; bottom: 10px; width: 22px; height: 22px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.35); border-top-color: var(--accent); animation: spin 0.8s linear infinite; pointer-events: none; }
   @keyframes spin { to { transform: rotate(360deg); } }

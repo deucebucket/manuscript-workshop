@@ -178,7 +178,7 @@ async fn serves_both_listeners_over_tcp() {
     let browser = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let agent = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let (browser_addr, agent_addr) = (browser.local_addr().unwrap(), agent.local_addr().unwrap());
-    let server = tokio::spawn(ws_api::serve_on(fx.state.clone(), browser, Some(agent)));
+    let server = tokio::spawn(ws_api::serve_on(fx.state.clone(), browser, agent));
 
     let login = format!("{LOGIN_HEADER}: {LOGIN}\r\n");
     let bearer = format!("Authorization: {}\r\n", fx.bearer());

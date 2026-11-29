@@ -108,7 +108,7 @@ async fn the_assistant_context_carries_counts_and_pinned_notes() {
     p.set_mode(0o755);
     std::fs::set_permissions(&script, p).unwrap();
     let mut cfg = (*fx.state.cfg).clone();
-    cfg.assistant = Some(ws_api::AssistantConfig { command: vec![script.to_string_lossy().into_owned()], root: fx.dir.path().to_path_buf(), workdir: None, sources: vec![] });
+    cfg.assistant = Some(ws_api::AssistantConfig { command: vec![script.to_string_lossy().into_owned()], root: fx.dir.path().to_path_buf(), workdir: None, sources: vec![], label: None, author: None });
     fx.state.cfg = std::sync::Arc::new(cfg);
 
     put(&fx, &field_uri("leaf_colours"), json!({"name": "leaf colours", "group": ["Leaves"], "kind": "sequence", "legend": {"y": "yellow", "g": "green"}})).await;

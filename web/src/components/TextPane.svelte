@@ -35,7 +35,7 @@
     {#if alphabet && layer.layer !== alphabet}<p class="muted legend" data-test="alphabet-missing">This alphabet's transliteration does not cover this page; showing the ordinary transcription.</p>{/if}
     {#if useFont && fontOptions.length > 1}
       <div class="scribes" role="radiogroup" aria-label="Read as one scribe" data-test="scribes">
-        {#each fontOptions as o}<button type="button" role="radio" aria-checked={fontChoice === o.id} class:on={fontChoice === o.id} data-test={`scribe-${o.id}`} onclick={() => (fontChoice = o.id)}>{o.id === 'default' ? 'All' : o.label}</button>{/each}
+        {#each fontOptions as o}<button type="button" role="radio" aria-checked={fontChoice === o.id} class:on={fontChoice === o.id} data-test={`scribe-${o.id}`} onclick={() => (fontChoice = o.id)}>{o.id === 'default' ? 'All' : o.label.replace(/^v\d+ /, '')}</button>{/each}
       </div>
     {/if}
     {#if useFont && fontBorrowed.size}<p class="muted legend">Tinted letters are borrowed: this scribe never wrote them, so their shape is from another hand.</p>{/if}

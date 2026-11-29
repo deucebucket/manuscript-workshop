@@ -1,8 +1,7 @@
 # Configuration
 
-The workshop runs without any configuration: on first use `ws` writes a
-starter config (the same one `ws init` writes) and uses your platform's
-standard directories. Every key is optional and explained in
+`ws init` writes a starter config (the native app writes the same one on its
+first run) and the workshop uses your platform's standard directories. Every key is optional and explained in
 [`config/workshop.example.toml`](../config/workshop.example.toml).
 
 ## Where files live
@@ -48,7 +47,7 @@ others can write to. Fix it with `chmod go-w` on the file and its directory.
 | `cache_dir` | `<data_dir>/cache` | Rebuildable caches |
 | `web_dist` | next to the `ws` binary, or `web/dist` in a source checkout | The built web app |
 | `browser_bind` | `127.0.0.1:8460` | The browser listener; loopback addresses only |
-| `local_mode` | `true` | A browser on this computer is the local user, no login |
+| `local_mode` | `true` | A browser on this computer is the local user, no login; `false` is proxy mode, which needs `proxy_login_header` |
 | `local_user` | `"me"` | The name written on notes made in local mode |
 | `proxy_login_header`, `allow_logins`, `browser_hosts` | unset | Proxy mode, see [security model](security-model.md#proxy-mode) |
 | `agent_api` | `false` | Turn on the agent listener (tokens, MCP, scripts) |

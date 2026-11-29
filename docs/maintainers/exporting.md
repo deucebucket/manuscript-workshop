@@ -20,6 +20,13 @@ The export *policy* (which source files to publish, which to leave out and
 why, text rewrites and patches) is a rules file the maintainer keeps with the
 source, not here, because it necessarily names what is left out.
 
+`README.md`, `docs/` (except this folder) and `tools/make_screenshots` come
+from the source too, so the published documentation always describes the
+published code; edit them in the source, not here. The screenshots in
+`docs/screenshots/` are regenerated with `tools/make_screenshots` from a build
+of this repository and the bundled sample, checked by eye, and carried back to
+the source with the next export.
+
 ## Running an export
 
 ```sh

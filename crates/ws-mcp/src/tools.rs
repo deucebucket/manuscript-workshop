@@ -147,6 +147,58 @@ pub struct KbGetParams {
     pub id: String,
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ImportPreviewParams {
+    /// An https link to a IIIF manifest, a IIIF collection, or a catalogue or viewer page; or a path
+    /// on the machine the workshop runs on (a folder of page images, a zip, a PDF).
+    pub input: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ImportStartParams {
+    /// The plan_id from import_preview (a plan is kept for one hour).
+    pub plan_id: String,
+    /// Optional changes to what the source said: {"title", "slug", "shelfmark", "institution", "date",
+    /// "licence", "attribution", "allow_duplicate"}. Licence and attribution are always kept.
+    pub edits: Option<Value>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ImportStatusParams {
+    /// A job id from import_start; omit to list every job.
+    pub job: Option<u64>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct TextsPreviewParams {
+    pub manuscript: String,
+    /// The transcription itself (plain text, TEI, PAGE-XML, ALTO, IVTFF, CSV/TSV or hOCR), at most 32 MiB.
+    pub text: String,
+    /// plain, tei, page-xml, alto, ivtff, csv, tsv or hocr; omit to detect it from the content.
+    pub format: Option<String>,
+    /// The file name, to help detection.
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct TextsImportParams {
+    pub manuscript: String,
+    /// The text_id from texts_preview.
+    pub text_id: String,
+    /// Layer name (1-128 of A-Z a-z 0-9 . _ : -); importing the same text again changes nothing.
+    pub layer: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct DiscoverParams {
+    /// Plain words to look for.
+    pub q: String,
+    /// Search only this source id (see "available" in an earlier answer); omit for all.
+    pub source: Option<String>,
+    /// Result page, from 1.
+    pub page: Option<u32>,
+}
+
 fn reply(result: Result<Value, ClientError>) -> CallToolResult {
     match result {
         Ok(value) => CallToolResult::structured(value),
@@ -295,18 +347,18 @@ impl Workshop {
         reply(self.client.put_presets(&params.manuscript, body).await)
     }
 
-    #[tool(description = "List the Symbol Lab symbol sets of a manuscript with their SVG symbols")]
+    #[tool(description = "List the reference symbol sets of a manuscript with their SVG symbols")]
     pub async fn list_symbols(&self, Parameters(params): Parameters<ManuscriptParams>) -> CallToolResult {
         reply(self.client.list_symbols(&params.manuscript).await)
     }
 
-    #[tool(description = "Create or update a Symbol Lab symbol set (versioned)")]
+    #[tool(description = "Create or update a reference symbol set (versioned)")]
     pub async fn put_symbol_set(&self, Parameters(p): Parameters<PutSymbolSetParams>) -> CallToolResult {
         let body = json!({"name": p.name, "description": p.description.unwrap_or_default(), "order": p.order.unwrap_or(0), "source": p.source});
         reply(self.client.put_symbol_set(&p.manuscript, &p.set, body).await)
     }
 
-    #[tool(description = "Create or update one SVG symbol in a Symbol Lab set (versioned)")]
+    #[tool(description = "Create or update one SVG symbol in a reference symbol set (versioned)")]
     pub async fn put_symbol(&self, Parameters(p): Parameters<PutSymbolParams>) -> CallToolResult {
         let mut body = json!({"name": p.name, "svg": p.svg, "anchors": p.anchors.unwrap_or_else(|| json!([])),
                           "tags": p.tags.unwrap_or_default(), "source": p.source});
@@ -316,14 +368,44 @@ impl Workshop {
         reply(self.client.put_symbol(&p.manuscript, &p.set, &p.id, body).await)
     }
 
-    #[tool(description = "List the saved Symbol Lab compositions of a manuscript")]
+    #[tool(description = "List the saved symbol compositions of a manuscript")]
     pub async fn list_compositions(&self, Parameters(params): Parameters<ManuscriptParams>) -> CallToolResult {
         reply(self.client.list_compositions(&params.manuscript).await)
     }
 
-    #[tool(description = "List the saved Symbol Lab equations of a manuscript (terms A + B → … = C, with each term's symbol/crop/composition and transform)")]
+    #[tool(description = "List the saved symbol equations of a manuscript (terms A + B → … = C, with each term's symbol/crop/composition and transform)")]
     pub async fn list_equations(&self, Parameters(params): Parameters<ManuscriptParams>) -> CallToolResult {
         reply(self.client.list_equations(&params.manuscript).await)
+    }
+
+    #[tool(description = "Read an import source (a link to a IIIF manifest, collection or catalogue page, or a local folder, zip or PDF) and return a plan_id and a plan: title, shelfmark, institution, date, licence, attribution, page count, warnings and a duplicate warning. Nothing is imported yet.")]
+    pub async fn import_preview(&self, Parameters(p): Parameters<ImportPreviewParams>) -> CallToolResult {
+        reply(self.client.import_preview(&p.input).await)
+    }
+
+    #[tool(description = "Start importing the plan from import_preview (optionally with metadata edits). Returns a job; the manuscript can be browsed as soon as its first pages exist. Poll import_status.")]
+    pub async fn import_start(&self, Parameters(p): Parameters<ImportStartParams>) -> CallToolResult {
+        reply(self.client.import_start(&p.plan_id, p.edits.unwrap_or_else(|| json!({}))).await)
+    }
+
+    #[tool(description = "Progress of import jobs: one job by id, or all of them (state, phase, pages done and total, errors)")]
+    pub async fn import_status(&self, Parameters(p): Parameters<ImportStatusParams>) -> CallToolResult {
+        reply(self.client.import_status(p.job).await)
+    }
+
+    #[tool(description = "Read a transcription and show how it would be added to a manuscript: detected format, pages matched, sample lines, warnings, and a text_id. Writes nothing.")]
+    pub async fn texts_preview(&self, Parameters(p): Parameters<TextsPreviewParams>) -> CallToolResult {
+        reply(self.client.texts_preview(&p.manuscript, p.text, p.format.as_deref(), p.name.as_deref()).await)
+    }
+
+    #[tool(description = "Add the previewed transcription to the manuscript as a text layer with the given name. Returns how many pages were written and how many were unchanged.")]
+    pub async fn texts_import(&self, Parameters(p): Parameters<TextsImportParams>) -> CallToolResult {
+        reply(self.client.texts_import(&p.manuscript, &p.text_id, &p.layer).await)
+    }
+
+    #[tool(description = "Search open IIIF aggregators for manuscripts. Each source answers separately (hits with manifest links, or why it could not); pass a hit's manifest_url to import_preview.")]
+    pub async fn discover_search(&self, Parameters(p): Parameters<DiscoverParams>) -> CallToolResult {
+        reply(self.client.discover_search(&p.q, p.source.as_deref(), p.page).await)
     }
 
     #[tool(description = "Get workshop events after a sequence number")]

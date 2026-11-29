@@ -50,7 +50,7 @@ export function ideaMarkdown(idea: Pick<Idea, 'key' | 'author' | 'ts_ms' | 'data
     '',
   ];
   if (d.crop) lines.push(`Page crop: ${d.crop.page} at x ${d.crop.x.toFixed(3)}, y ${d.crop.y.toFixed(3)}, w ${d.crop.w.toFixed(3)}, h ${d.crop.h.toFixed(3)} (fractions of the page image).`, '');
-  if (d.composition) lines.push(`Symbol Lab composition: \`${d.composition}\``, '');
+  if (d.composition) lines.push(`Symbol composition: \`${d.composition}\``, '');
   if (d.checked?.hits.length) {
     lines.push('## Already looked at (from the knowledge base)', '');
     for (const h of d.checked.hits) lines.push(`- ${h.title}${h.status ? ` (${h.status})` : ''}${h.source ? `: ${h.source}` : ''}`);

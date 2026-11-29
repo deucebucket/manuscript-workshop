@@ -59,14 +59,18 @@ impl Loader {
         self.shared.cv.notify_all();
     }
 
-    /// Tiles waiting plus being decoded.
+    /// Tiles waiting, being decoded, or decoded and not yet taken.
     pub fn pending(&self) -> usize {
         let q = self.shared.queue.lock().unwrap_or_else(|e| e.into_inner());
         q.0.len() + q.1.len()
     }
 
     pub fn try_recv(&self) -> Option<Decoded> {
-        self.rx.try_recv().ok()
+        let d = self.rx.try_recv().ok()?;
+        // Only now can it be asked for again: a decoded tile waiting in the channel is never
+        // decoded a second time, so the backlog is bounded by what is wanted.
+        self.shared.queue.lock().unwrap_or_else(|e| e.into_inner()).1.remove(&d.id);
+        Some(d)
     }
 }
 
@@ -86,7 +90,6 @@ fn worker(shared: Arc<Shared>, tx: Sender<Decoded>, cache: TileCache, wake: impl
             .tile(&req.info, req.id.scale, req.id.col, req.id.row)
             .map_err(|e| e.to_string())
             .and_then(|bytes| decode(&bytes));
-        shared.queue.lock().unwrap_or_else(|e| e.into_inner()).1.remove(&req.id);
         if tx.send(Decoded { id: req.id, image }).is_err() {
             return; // the viewer is gone
         }
