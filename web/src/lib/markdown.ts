@@ -1,5 +1,5 @@
 /**
- * A small, safe Markdown renderer for research text: everything is HTML-escaped
+ * A small, safe Markdown renderer for findings and notes: everything is HTML-escaped
  * first, then a fixed set of constructs is turned into tags. Links are allowed
  * only for http(s) and same-site relative URLs.
  */

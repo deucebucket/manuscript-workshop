@@ -9,22 +9,22 @@ describe('dates', () => {
     expect(spanOf(undefined)).toBeNull();
     expect(spanOf(d(null, null))).toBeNull();
     expect(spanOf(d(1375, null))).toEqual({ start: 1375, end: 1375 });
-    expect(spanOf(d(1450, 1350))).toEqual({ start: 1350, end: 1450 });
+    expect(spanOf(d(1450, 1360))).toEqual({ start: 1360, end: 1450 });
   });
   it('badges', () => {
     expect(dateBadge(d(1375, 1375))).toBe('1375');
-    expect(dateBadge(d(1350, 1450))).toBe('1350–1450');
+    expect(dateBadge(d(1360, 1450))).toBe('1360–1450');
     expect(dateBadge(d(1250, 1500, { date_confidence: 'low' }))).toBe('c.1250–1500?');
     expect(dateBadge(d(-300, -200))).toBe('300 BCE–200 BCE');
     expect(dateBadge(d(null, null))).toBeNull();
-    expect(yearsOf(d(1350, 1450))).toEqual({ min: 1350, max: 1450, label: '1350–1450' });
+    expect(yearsOf(d(1360, 1450))).toEqual({ min: 1360, max: 1450, label: '1360–1450' });
   });
   it('overlap filter', () => {
-    const range = f({ from: 1350, to: 1450 });
+    const range = f({ from: 1360, to: 1450 });
     expect(passesFilter(d(1400, 1400), range)).toBe(true);
-    expect(passesFilter(d(1300, 1350), range)).toBe(true);   // touches the edge
+    expect(passesFilter(d(1300, 1360), range)).toBe(true);   // touches the edge
     expect(passesFilter(d(1450, 1600), range)).toBe(true);
-    expect(passesFilter(d(1100, 1349), range)).toBe(false);
+    expect(passesFilter(d(1100, 1359), range)).toBe(false);
     expect(passesFilter(d(1451, 1500), range)).toBe(false);
     expect(passesFilter(d(1000, 1900), range)).toBe(true);   // spans the whole range
   });
@@ -35,8 +35,8 @@ describe('dates', () => {
     expect(rangeOf(f())).toBeNull();
   });
   it('undated and verified', () => {
-    expect(passesFilter(undefined, f({ from: 1350, to: 1450 }))).toBe(false);
-    expect(passesFilter(undefined, f({ from: 1350, to: 1450, includeUndated: true }))).toBe(true);
+    expect(passesFilter(undefined, f({ from: 1360, to: 1450 }))).toBe(false);
+    expect(passesFilter(undefined, f({ from: 1360, to: 1450, includeUndated: true }))).toBe(true);
     expect(passesFilter(undefined, f())).toBe(true);
     expect(passesFilter(d(1400, 1400, { verified: false }), f({ verifiedOnly: true }))).toBe(false);
     expect(passesFilter(d(1400, 1400, { verified: true }), f({ verifiedOnly: true }))).toBe(true);
@@ -64,6 +64,6 @@ describe('faulty tracings', () => {
     expect(passesFilter(bad, base)).toBe(false);
     expect(passesFilter(bad, { ...base, showFaulty: true })).toBe(true);
     expect(passesFilter(ok, base)).toBe(true);
-    expect(passesFilter(bad, { ...base, from: 1350, to: 1450, showFaulty: true })).toBe(true);
+    expect(passesFilter(bad, { ...base, from: 1360, to: 1450, showFaulty: true })).toBe(true);
   });
 });

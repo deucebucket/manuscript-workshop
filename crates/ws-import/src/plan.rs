@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
+use ws_library::iiif_image::DEFAULT_MAX_PX;
 use ws_library::mirror::RetryPolicy;
 use ws_library::net_policy::NetPolicy;
 use ws_store::Store;
@@ -57,6 +58,11 @@ pub struct PlannedPage {
     pub height: Option<u32>,
     /// SHA-256 of the bytes that will be stored, for local sources.
     pub sha256: Option<String>,
+    /// For an IIIF page: the image service the full-size image is requested from. `Url` is then
+    /// the image the manifest names, used when the service does not work; `width` and `height`
+    /// are the size that will be requested (the canvas size, within `iiif_max_px`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<ws_library::iiif::ImageService>,
 }
 
 /// One manuscript listed by a collection or a catalogue.
@@ -114,6 +120,9 @@ pub struct PreviewCtx {
     /// Finds the manifest of a web page; default [`crate::HtmlResolver`].
     pub resolver: Option<Arc<dyn ManifestResolver>>,
     pub retry: Option<RetryPolicy>,
+    /// Longest side requested from IIIF image services; `None`: the default.
+    pub iiif_max_px: Option<u32>,
+    pub pdf_limits: crate::PdfLimits,
 }
 
 /// What `start`, `remove` and `import_rows` run in. Cheap to clone.
@@ -125,11 +134,14 @@ pub struct ImportCtx {
     pub net: NetPolicy,
     pub pdf_renderer: Option<PdfRenderer>,
     pub retry: RetryPolicy,
+    /// Longest side, in pixels, requested from IIIF image services (`0`: no limit).
+    pub iiif_max_px: u32,
+    pub pdf_limits: crate::PdfLimits,
 }
 
 impl ImportCtx {
     pub fn new(store: Store, library_dir: PathBuf, tiles: TileCache, net: NetPolicy) -> ImportCtx {
-        ImportCtx { store, library_dir, tiles, net, pdf_renderer: None, retry: RetryPolicy::default() }
+        ImportCtx { store, library_dir, tiles, net, pdf_renderer: None, retry: RetryPolicy::default(), iiif_max_px: DEFAULT_MAX_PX, pdf_limits: crate::PdfLimits::default() }
     }
 
     pub fn preview_ctx(&self) -> PreviewCtx {
@@ -140,6 +152,8 @@ impl ImportCtx {
             pdf_renderer: self.pdf_renderer.clone(),
             resolver: None,
             retry: Some(self.retry),
+            iiif_max_px: Some(self.iiif_max_px),
+            pdf_limits: self.pdf_limits,
         }
     }
 }

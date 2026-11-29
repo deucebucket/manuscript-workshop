@@ -2,15 +2,16 @@
 name = "ws-api"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# Optional modules (`src/extras/`, `src/config/legacy.rs`) that not every source tree carries; a tree
+# without them does not declare the features, and this keeps their `cfg`s known to the lint.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("extras", "legacy-defaults"))'] }
 
 [features]
 default = []
-# Extra views and routes for one research project's workflow (`src/extras/`). A generic build
-# leaves them out.
-research-extras = []
-# Config defaults of configs written before local mode existed (proxy mode with a default identity
-# header, agent listener on). Without it, a config that leaves those keys out is local-first.
-legacy-defaults = []
 
 [dependencies]
 ws-core = { path = "../ws-core" }
@@ -22,6 +23,7 @@ ws-overlay = { path = "../ws-overlay" }
 ws-import = { path = "../ws-import" }
 ws-texts = { path = "../ws-texts" }
 ws-addon = { path = "../ws-addon" }
+ws-filters = { path = "../ws-filters" }
 rand.workspace = true
 rayon.workspace = true
 axum.workspace = true

@@ -6,9 +6,14 @@ use rmcp::{tool, tool_handler, tool_router, ServerHandler};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+// Tools of the extras build (cargo feature `extras`).
+#[cfg(feature = "extras")]
+#[path = "extras.rs"]
+pub mod extras;
+
 #[derive(Clone)]
 pub struct Workshop {
-    client: AgentClient,
+    pub(crate) client: AgentClient,
     tool_router: ToolRouter<Self>,
 }
 
@@ -111,12 +116,6 @@ pub struct PutSymbolParams {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
-pub struct TestParams {
-    pub manuscript: String,
-    pub key: String,
-}
-
-#[derive(Debug, Deserialize, JsonSchema)]
 pub struct EventsParams {
     pub seq: u64,
     pub limit: Option<u64>,
@@ -127,24 +126,6 @@ pub struct FocusParams {
     pub manuscript: String,
     pub page: String,
     pub region: Option<Value>,
-}
-
-#[derive(Debug, Deserialize, JsonSchema)]
-pub struct KbSearchParams {
-    /// Plain-words query.
-    pub q: String,
-    /// Results wanted (1-30, default 10).
-    pub k: Option<u32>,
-    /// Comma-separated chunk types to keep (e.g. "report,finding").
-    pub types: Option<String>,
-    /// Only chunks that mention this page id.
-    pub page: Option<String>,
-}
-
-#[derive(Debug, Deserialize, JsonSchema)]
-pub struct KbGetParams {
-    /// A chunk id from kb_search, or a record key.
-    pub id: String,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -199,7 +180,7 @@ pub struct DiscoverParams {
     pub page: Option<u32>,
 }
 
-fn reply(result: Result<Value, ClientError>) -> CallToolResult {
+pub(crate) fn reply(result: Result<Value, ClientError>) -> CallToolResult {
     match result {
         Ok(value) => CallToolResult::structured(value),
         Err(error) => CallToolResult::structured_error(json!({"error": error.to_string()})),
@@ -211,18 +192,11 @@ impl Workshop {
     pub fn new(client: AgentClient) -> Self {
         Self {
             client,
+            #[cfg(not(feature = "extras"))]
             tool_router: Self::tool_router(),
+            #[cfg(feature = "extras")]
+            tool_router: Self::tool_router() + Self::extra_tool_router(),
         }
-    }
-
-    #[tool(description = "Search the project knowledge base (keyword + meaning). Read-only. Every hit has a path:line or path:p.N citation, a type and a status badge from the project's board; quote the citation when you use a hit.")]
-    pub async fn kb_search(&self, Parameters(p): Parameters<KbSearchParams>) -> CallToolResult {
-        reply(self.client.kb_search(&p.q, p.k, p.types.as_deref(), p.page.as_deref()).await)
-    }
-
-    #[tool(description = "Get one knowledge-base chunk in full by the id from kb_search (or every chunk of a record key). Read-only.")]
-    pub async fn kb_get(&self, Parameters(p): Parameters<KbGetParams>) -> CallToolResult {
-        reply(self.client.kb_get(&p.id).await)
     }
 
     #[tool(description = "List manuscripts in the workshop library")]
@@ -297,12 +271,12 @@ impl Workshop {
         reply(self.client.export_counts(&params.manuscript).await)
     }
 
-    #[tool(description = "List research findings of a manuscript (optionally one page, or matching words)")]
+    #[tool(description = "List the findings of a manuscript (optionally one page, or matching words)")]
     pub async fn list_findings(&self, Parameters(params): Parameters<ListFindingsParams>) -> CallToolResult {
         reply(self.client.list_findings(&params.manuscript, params.page.as_deref(), params.q.as_deref()).await)
     }
 
-    #[tool(description = "Create or update a research finding (page-level or whole-manuscript). Idempotent by key; changes are versioned.")]
+    #[tool(description = "Create or update a finding (page-level or whole-manuscript). Idempotent by key; changes are versioned.")]
     pub async fn put_finding(&self, Parameters(params): Parameters<PutFindingParams>) -> CallToolResult {
         let body = json!({
             "page": params.page,
@@ -314,21 +288,6 @@ impl Workshop {
             "round": params.round,
         });
         reply(self.client.put_finding(&params.manuscript, &params.key, body).await)
-    }
-
-    #[tool(description = "List the tests run on a manuscript with their whole-manuscript results")]
-    pub async fn list_tests(&self, Parameters(params): Parameters<ManuscriptParams>) -> CallToolResult {
-        reply(self.client.list_tests(&params.manuscript).await)
-    }
-
-    #[tool(description = "Get one test: definition, whole-manuscript result with history, and per-page results")]
-    pub async fn get_test(&self, Parameters(params): Parameters<TestParams>) -> CallToolResult {
-        reply(self.client.get_test(&params.manuscript, &params.key).await)
-    }
-
-    #[tool(description = "Get every test result recorded for one page")]
-    pub async fn get_page_tests(&self, Parameters(params): Parameters<PageParams>) -> CallToolResult {
-        reply(self.client.page_tests(&params.manuscript, &params.page).await)
     }
 
     #[tool(description = "Get the transcription text layers of one page")]

@@ -3,15 +3,17 @@ import { applyTheme, effective, loadTheme, saveTheme, toggled } from './theme';
 import { fitCount } from './overflow';
 
 describe('theme', () => {
-  it('follows the system until chosen, and survives blocked storage', () => {
+  it('is dark until chosen, and survives blocked storage', () => {
     const m = new Map<string, string>();
     const s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
-    expect(loadTheme(s)).toBe('system');
+    expect(loadTheme(s)).toBe('dark');
     saveTheme(s, 'light');
     expect(loadTheme(s)).toBe('light');
     saveTheme(s, 'system');
+    expect(loadTheme(s)).toBe('system');
+    saveTheme(s, 'dark');
     expect(m.size).toBe(0);
-    expect(loadTheme({ getItem: () => { throw new Error('x'); } })).toBe('system');
+    expect(loadTheme({ getItem: () => { throw new Error('x'); } })).toBe('dark');
   });
   it('toggles against what is shown', () => {
     expect(effective('system', true)).toBe('dark');

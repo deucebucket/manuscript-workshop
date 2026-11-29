@@ -2,17 +2,17 @@
 //!
 //! ```json
 //! {"page": <page detail>, "annotations": [...], "overlays": [...], "texts": [...],
-//!  "counts": <page counts> | null, "tests": [...] | null}
+//!  "counts": <page counts> | null}
 //! ```
 //!
 //! Each part is the body of the route it stands for (`/pages/{p}`, `/annotations`, `/overlays`,
-//! `/text`, `/counts`, `/tests`). `counts` and `tests` are `null` when `GET /api/features` turns
-//! those views off; `?parts=annotations,overlays` asks for only the listed parts (the page detail
+//! `/text`, `/counts`); a build with extras adds theirs (see `extras`). A part is `null` when
+//! `GET /api/features` turns its view off; `?parts=annotations,overlays` asks for only the listed parts (the page detail
 //! always comes) and the others are `null`. The response carries an `ETag` of its body and
 //! `Cache-Control: private, no-cache`, so a revisit with `If-None-Match` costs a 304.
 use crate::error::{ApiError, ApiResult};
 use crate::routes_overlays::{not_modified, unchanged, with_etag};
-use crate::{routes_annotations, routes_counts, routes_library, routes_overlays, routes_research, AppState};
+use crate::{routes_annotations, routes_counts, routes_library, routes_overlays, routes_records, AppState};
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue};
 use axum::response::{IntoResponse, Response};
@@ -20,8 +20,17 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-/// The optional parts, in response order.
-pub(crate) const PARTS: [&str; 5] = ["annotations", "overlays", "texts", "counts", "tests"];
+/// The optional parts every build has, in response order.
+const CORE_PARTS: [&str; 4] = ["annotations", "overlays", "texts", "counts"];
+
+/// Every optional part of this build.
+pub(crate) fn parts() -> Vec<&'static str> {
+    #[allow(unused_mut)]
+    let mut out = CORE_PARTS.to_vec();
+    #[cfg(feature = "extras")]
+    out.extend_from_slice(crate::extras::BUNDLE_PARTS);
+    out
+}
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct BundleQuery {
@@ -39,12 +48,13 @@ pub(crate) async fn bundle(
     Query(q): Query<BundleQuery>,
     headers: HeaderMap,
 ) -> ApiResult<Response> {
+    let all = parts();
     let wanted: Vec<&str> = match q.parts.as_deref() {
-        None => PARTS.to_vec(),
+        None => all.clone(),
         Some(list) => {
             let asked: Vec<&str> = list.split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
-            if let Some(bad) = asked.iter().find(|a| !PARTS.contains(a)) {
-                return Err(ApiError::BadRequest(format!("unknown part {bad:?}; parts are {}", PARTS.join(", "))));
+            if let Some(bad) = asked.iter().find(|a| !all.contains(a)) {
+                return Err(ApiError::BadRequest(format!("unknown part {bad:?}; parts are {}", all.join(", "))));
             }
             asked
         }
@@ -54,21 +64,25 @@ pub(crate) async fn bundle(
     let views = crate::routes_features::views(&state).await?;
     let on = |part: &str| wanted.contains(&part) && views.get(part).copied().unwrap_or(true);
     let at = || (State(state.clone()), Path((m.clone(), p.clone())));
-    let (annotations, overlays, texts, counts, tests) = tokio::join!(
+    let (annotations, overlays, texts, counts) = tokio::join!(
         async { if on("annotations") { let (s, pp) = at(); to_value(routes_annotations::list(s, pp).await).map(Some) } else { Ok(None) } },
         async { if on("overlays") { let (s, pp) = at(); to_value(routes_overlays::page_overlays(s, pp).await).map(Some) } else { Ok(None) } },
-        async { if on("texts") { let (s, pp) = at(); to_value(routes_research::page_text(s, pp).await).map(Some) } else { Ok(None) } },
+        async { if on("texts") { let (s, pp) = at(); to_value(routes_records::page_text(s, pp).await).map(Some) } else { Ok(None) } },
         async { if on("counts") { let (s, pp) = at(); to_value(routes_counts::get_page(s, pp).await).map(Some) } else { Ok(None) } },
-        async { if on("tests") { let (s, pp) = at(); to_value(routes_research::page_tests(s, pp).await).map(Some) } else { Ok(None) } },
     );
-    let body = json!({
+    #[allow(unused_mut)]
+    let mut body = json!({
         "page": page,
         "annotations": annotations?,
         "overlays": overlays?,
         "texts": texts?,
         "counts": counts?,
-        "tests": tests?,
     });
+    #[cfg(feature = "extras")]
+    for part in crate::extras::BUNDLE_PARTS {
+        let v = if on(part) { Some(to_value(crate::extras::bundle_part(state.clone(), m.clone(), p.clone(), part).await)?) } else { None };
+        body[*part] = json!(v);
+    }
     let bytes = serde_json::to_vec(&body).map_err(|e| ApiError::internal("bundle", e))?;
     let digest = Sha256::digest(&bytes);
     let etag = format!("\"b-{}\"", digest[..12].iter().map(|b| format!("{b:02x}")).collect::<String>());

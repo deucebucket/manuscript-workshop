@@ -2,6 +2,8 @@
 name = "ws-library"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
 
 [dependencies]
 ws-core = { path = "../ws-core" }

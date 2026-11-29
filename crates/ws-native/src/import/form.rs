@@ -145,7 +145,7 @@ mod tests {
                 ..Default::default()
             },
             pages: (1..=20)
-                .map(|n| PlannedPage { label: format!("p{n}"), source: PageSource::Url(format!("u{n}")), width: None, height: None, sha256: None })
+                .map(|n| PlannedPage { label: format!("p{n}"), source: PageSource::Url(format!("u{n}")), width: None, height: None, sha256: None, service: None })
                 .collect(),
             warnings: vec![],
             duplicate_of: None,

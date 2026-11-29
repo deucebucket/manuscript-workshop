@@ -12,9 +12,11 @@ mod file;
 mod legacy;
 mod sections;
 
-pub use access::{ViewsConfig, DEFAULT_LOGIN_HEADER, VIEW_NAMES};
+pub use access::{view_names, ViewsConfig, DEFAULT_LOGIN_HEADER, VIEW_NAMES};
 pub use file::{FileTrust, LoadOptions};
-pub use sections::{AssistantConfig, BackupConfig, CountsConfig, ImportConfig, KbConfig, LayersConfig};
+pub use sections::{AssistantConfig, BackupConfig, CountsConfig, ImportConfig, LayersConfig};
+#[cfg(feature = "extras")]
+pub use crate::extras::KbConfig;
 use file::read_config_file;
 
 #[derive(Debug, thiserror::Error)]
@@ -85,17 +87,18 @@ pub struct Config {
     /// Defaults for `ws backup` / `ws restore`; the whole table is optional.
     #[serde(default)]
     pub backup: BackupConfig,
-    /// The optional research assistant (`[assistant]`); without it the chat routes answer 404.
+    /// The optional assistant (`[assistant]`); without it the chat routes answer 404.
     #[serde(default)]
     pub assistant: Option<AssistantConfig>,
     /// Per-page count fields (`[counts]`); without it the Counts panel is empty.
     #[serde(default)]
     pub counts: CountsConfig,
-    /// On-demand alternative renderings of a page image (`[layers]`); without it the feature is off.
+    /// On-demand alternative renderings of a page image (`[layers]`) as written in the file.
+    /// Without it the built-in filter set is on; [`Config::layers_effective`] says what is used.
     #[serde(default)]
     pub layers: Option<LayersConfig>,
-    /// The optional knowledge base (`[kb]`); without it the `/api/kb/*` routes answer 404
-    /// and the web app hides the "What's known" drawers and the "Check my idea" box.
+    /// `[kb]` of the extras build (see `extras`).
+    #[cfg(feature = "extras")]
     #[serde(default)]
     pub kb: Option<KbConfig>,
     /// Search across open IIIF aggregators (`[discover]`); every field is optional.
@@ -107,10 +110,29 @@ pub struct Config {
 }
 
 impl Config {
-    /// Where layer renderings are cached (only meaningful with `[layers]`).
-    /// Whether the config names programs to run (`[assistant]`, `[layers]` or `[kb]` commands).
+    /// Whether the config names programs to run (`[assistant]` or `[layers]` commands, a PDF renderer).
     pub fn names_programs(&self) -> bool {
-        self.assistant.is_some() || self.layers.is_some() || self.kb.is_some() || !self.import.pdf_renderer.is_empty()
+        #[cfg(feature = "extras")]
+        if self.kb.is_some() {
+            return true;
+        }
+        self.assistant.is_some() || self.layers.as_ref().is_some_and(|l| !l.is_builtin()) || !self.import.pdf_renderer.is_empty()
+    }
+
+    /// The image-layer settings in force: the external renderer when `[layers] command` is set,
+    /// else the built-in filter set (also without a `[layers]` table), or `None` when
+    /// `[layers] builtin = false` turned the built-in set off and no command is given.
+    pub fn layers_effective(&self) -> Option<LayersConfig> {
+        match &self.layers {
+            None => Some(LayersConfig::default()),
+            Some(l) if !l.is_builtin() || l.builtin => Some(l.clone()),
+            Some(_) => None,
+        }
+    }
+
+    /// Whether image layers (filters) are offered at all (cheap: no clone).
+    pub fn layers_enabled(&self) -> bool {
+        self.layers.as_ref().is_none_or(|l| !l.is_builtin() || l.builtin)
     }
 
     /// Where rebuildable caches go.
@@ -128,7 +150,7 @@ impl Config {
         }
     }
 
-    /// Where layer renderings are cached (only meaningful with `[layers]`).
+    /// Where layer renderings are cached: `[layers] cache_dir`, default `<data_dir>/layers`.
     pub fn layers_cache_dir(&self) -> PathBuf {
         self.layers.as_ref().and_then(|l| l.cache_dir.clone()).unwrap_or_else(|| self.data_dir.join("layers"))
     }
@@ -203,6 +225,7 @@ impl Config {
         cfg.web_dist = if cfg.web_dist.as_os_str().is_empty() { crate::paths::find_web_dist() } else { base.join(&cfg.web_dist) };
         cfg.cache_dir = cfg.cache_dir.as_ref().map(|c| base.join(c));
         cfg.backup.root = base.join(&cfg.backup.root);
+        #[cfg(feature = "extras")]
         if let Some(k) = &mut cfg.kb {
             k.workdir = base.join(&k.workdir);
         }
@@ -237,10 +260,12 @@ impl Config {
             eprintln!("warning: {}: --dev ignores these keys and uses built-in defaults: {}", path.display(), keys.join(", "));
             tracing::warn!(config = %path.display(), "--dev ignores keys: {}", keys.join(", "));
         }
-        let (data, cache) = match crate::paths::platform_dirs() {
-            Some(d) => (d.data.join("dev"), d.cache.join("dev")),
-            None => (std::env::temp_dir().join("manuscript-workshop-dev"), std::env::temp_dir().join("manuscript-workshop-dev-cache")),
-        };
+        // No fallback to a fixed name under the shared temp directory: another account could
+        // have created it first.
+        let d = crate::paths::platform_dirs().ok_or_else(|| {
+            ConfigError::Invalid("--dev needs the platform data and cache directories (none found); give --data-dir and --cache-dir with a normal config instead".into())
+        })?;
+        let (data, cache) = (d.data.join("dev"), d.cache.join("dev"));
         let mut cfg = Config::from_text(path, &crate::paths::default_config_text(&data, &cache))?;
         if let Some(counts) = table.get("counts") {
             cfg.counts = counts.clone().try_into().map_err(|source| ConfigError::Parse { path: path.to_path_buf(), source })?;
@@ -282,6 +307,7 @@ impl Config {
         if let Some(a) = &self.assistant {
             a.validate()?;
         }
+        #[cfg(feature = "extras")]
         if let Some(k) = &self.kb {
             if k.command.first().is_none_or(|c| c.trim().is_empty()) {
                 return Err(ConfigError::Invalid("kb.command must name a program".to_string()));
@@ -319,12 +345,10 @@ const KNOWN: &[(&str, Option<&[&str]>)] = &[
     ("agent_api", None),
     // Read by the native app, not by `ws`: known, so a shared config file does not warn.
     ("native", None),
-    ("views", Some(VIEW_NAMES)),
     ("backup", Some(&["remote", "paths", "root"])),
-    ("assistant", Some(&["command", "root", "workdir", "sources", "label", "author"])),
+    ("assistant", Some(&["command", "args", "grounded_args", "root", "workdir", "sources", "label", "author"])),
     ("counts", Some(&["fields", "manuscripts"])),
-    ("layers", Some(&["command", "workdir", "cache_dir", "max_concurrent", "timeout_s", "nice", "env", "prerender"])),
-    ("kb", Some(&["command", "workdir", "timeout_secs", "idea_timeout_secs"])),
+    ("layers", Some(&["command", "builtin", "workdir", "cache_dir", "max_concurrent", "timeout_s", "nice", "env", "prerender"])),
     ("import", Some(&["pdf_renderer", "pdf_renderer_timeout_s", "max_upload_mb", "max_upload_files", "max_inbox_mb"])),
     ("discover", Some(&["enabled", "europeana_key", "min_interval_ms", "max_concurrency", "request_timeout_secs"])),
 ];
@@ -333,9 +357,14 @@ const KNOWN: &[(&str, Option<&[&str]>)] = &[
 /// `backup.colour`). Text that is not valid TOML has none: parsing reports it.
 pub fn unknown_keys(text: &str) -> Vec<String> {
     let Ok(table) = text.parse::<toml::Table>() else { return Vec::new() };
+    let views = access::known_view_keys();
+    let mut known: Vec<(&str, Option<&[&str]>)> = KNOWN.to_vec();
+    known.push(("views", Some(&views)));
+    #[cfg(feature = "extras")]
+    known.extend_from_slice(crate::extras::CONFIG_KEYS);
     let mut out = Vec::new();
     for (key, value) in &table {
-        match KNOWN.iter().find(|(k, _)| k == key) {
+        match known.iter().find(|(k, _)| k == key) {
             None => out.push(key.clone()),
             Some((_, Some(inner))) => {
                 if let Some(t) = value.as_table() {

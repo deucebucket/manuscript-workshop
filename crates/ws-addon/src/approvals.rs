@@ -13,6 +13,72 @@ pub enum ApprovalError {
     Invalid(String),
 }
 
+enum TrustError {
+    Missing,
+    Io(std::io::Error),
+    Untrusted(Vec<String>),
+}
+
+/// Open once without following a symlink, check the handle, and read from it. Mirrors the config
+/// loader (`ws-api` `config/file.rs`); `ws-addon` cannot depend on `ws-api`, so the checks are
+/// ported rather than shared.
+fn read_trusted(path: &Path) -> Result<String, TrustError> {
+    use std::io::Read;
+    let mut problems: Vec<String> = Vec::new();
+    let mut opts = std::fs::OpenOptions::new();
+    opts.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    }
+    let mut file = match opts.open(path) {
+        Ok(f) => f,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(TrustError::Missing),
+        #[cfg(unix)]
+        Err(e) if e.raw_os_error() == Some(libc::ELOOP) => return Err(TrustError::Untrusted(vec!["it is a symlink".into()])),
+        Err(e) => return Err(TrustError::Io(e)),
+    };
+    let meta = file.metadata().map_err(TrustError::Io)?;
+    if !meta.is_file() {
+        return Err(TrustError::Untrusted(vec!["it is not a regular file".into()]));
+    }
+    owner_problems(&meta, path, &mut problems);
+    if !problems.is_empty() {
+        return Err(TrustError::Untrusted(problems));
+    }
+    let mut text = String::new();
+    file.read_to_string(&mut text).map_err(TrustError::Io)?;
+    Ok(text)
+}
+
+#[cfg(unix)]
+fn owner_problems(meta: &std::fs::Metadata, path: &Path, problems: &mut Vec<String>) {
+    use std::os::unix::fs::MetadataExt;
+    // SAFETY: geteuid has no preconditions and cannot fail.
+    let me = unsafe { libc::geteuid() };
+    if meta.uid() != me {
+        problems.push(format!("it is owned by uid {}, not by you (uid {me})", meta.uid()));
+    }
+    if meta.mode() & 0o022 != 0 {
+        problems.push("group or others can write to it (run `chmod go-w` on it)".into());
+    }
+    // A directory others can write to (without the sticky bit) lets them replace the file.
+    let dir = std::path::absolute(path).ok().and_then(|p| p.parent().map(Path::to_path_buf));
+    if let Some(dir) = dir {
+        match std::fs::metadata(&dir) {
+            Ok(d) if d.mode() & 0o022 != 0 && d.mode() & 0o1000 == 0 => {
+                problems.push(format!("its directory {} is writable by group or others", dir.display()));
+            }
+            Ok(_) => {}
+            Err(_) => problems.push("its directory cannot be checked".into()),
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn owner_problems(_meta: &std::fs::Metadata, _path: &Path, _problems: &mut Vec<String>) {}
+
 /// One approved add-on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Approval {
@@ -44,25 +110,46 @@ pub struct Resolved {
 }
 
 impl Approvals {
-    /// Read the file; a missing file is an empty list, a malformed one an error.
+    /// Read the file; a missing file is an empty list, a malformed one an error. The file gets
+    /// the same trust checks as the config file: opened without following a symlink, owned by the
+    /// current user, not writable by group or others, in a directory others cannot swap it in.
+    /// A file that fails them is an error, never an approval.
     pub fn load(path: &Path) -> Result<Approvals, ApprovalError> {
         let fail = |msg: String| ApprovalError::File { path: path.to_path_buf(), msg };
-        match std::fs::read_to_string(path) {
-            Ok(t) => toml::from_str(&t).map_err(|e| fail(e.to_string())),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Approvals::default()),
-            Err(e) => Err(fail(e.to_string())),
-        }
+        let text = match read_trusted(path) {
+            Ok(t) => t,
+            Err(TrustError::Missing) => return Ok(Approvals::default()),
+            Err(TrustError::Io(e)) => return Err(fail(e.to_string())),
+            Err(TrustError::Untrusted(problems)) => return Err(fail(format!("{}; refusing to load it, so no add-on is approved", problems.join(", ")))),
+        };
+        toml::from_str(&text).map_err(|e| fail(e.to_string()))
     }
 
-    /// Write the file atomically (temp file in the same directory, then rename).
+    /// Write the file atomically (temp file in the same directory created with mode 0600, then
+    /// renamed over the target).
     pub fn save(&self, path: &Path) -> Result<(), ApprovalError> {
+        use std::io::Write;
         let fail = |msg: String| ApprovalError::File { path: path.to_path_buf(), msg };
         let text = toml::to_string_pretty(self).map_err(|e| fail(e.to_string()))?;
         let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
         std::fs::create_dir_all(dir).map_err(|e| fail(e.to_string()))?;
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let tmp = dir.join(format!(".{name}.tmp{}", std::process::id()));
-        std::fs::write(&tmp, text).map_err(|e| fail(e.to_string()))?;
+        let _ = std::fs::remove_file(&tmp);
+        let mut opts = std::fs::OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+        }
+        let mut f = opts.open(&tmp).map_err(|e| fail(e.to_string()))?;
+        if let Err(e) = f.write_all(text.as_bytes()).and_then(|()| f.sync_all()) {
+            drop(f);
+            let _ = std::fs::remove_file(&tmp);
+            return Err(fail(e.to_string()));
+        }
+        drop(f);
         std::fs::rename(&tmp, path).map_err(|e| {
             let _ = std::fs::remove_file(&tmp);
             fail(e.to_string())

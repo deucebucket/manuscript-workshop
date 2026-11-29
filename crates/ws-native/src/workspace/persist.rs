@@ -40,7 +40,7 @@ pub struct UiState {
 
 impl Default for UiState {
     fn default() -> UiState {
-        UiState { version: VERSION, layout: None, saved: BTreeMap::new(), toolbars: crate::toolbar::default_toolbars(), theme: ThemePref::System, reduced_motion: false, perf: false, recent: Vec::new(), closed_addons: Vec::new() }
+        UiState { version: VERSION, layout: None, saved: BTreeMap::new(), toolbars: crate::toolbar::default_toolbars(), theme: ThemePref::Dark, reduced_motion: false, perf: false, recent: Vec::new(), closed_addons: Vec::new() }
     }
 }
 

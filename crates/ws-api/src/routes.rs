@@ -25,23 +25,16 @@ fn api_routes() -> Router<AppState> {
         .route("/api/manuscripts/{m}/pages/{p}/counts/history", get(routes_counts::history))
         .route("/api/manuscripts/{m}/count-fields", get(routes_counts::list_fields))
         .route("/api/manuscripts/{m}/count-fields/{id}", put(routes_counts::put_field))
-        .route("/api/manuscripts/{m}/findings", get(routes_research::list_findings))
+        .route("/api/manuscripts/{m}/findings", get(routes_records::list_findings))
         .route(
             "/api/manuscripts/{m}/findings/{key}",
-            put(routes_research::put_finding).delete(routes_research::delete_finding),
+            put(routes_records::put_finding).delete(routes_records::delete_finding),
         )
-        .route("/api/manuscripts/{m}/findings/{key}/history", get(routes_research::finding_history))
-        .route("/api/manuscripts/{m}/tests", get(routes_research::list_tests))
-        .route(
-            "/api/manuscripts/{m}/tests/{key}",
-            get(routes_research::get_test).put(routes_research::put_test).delete(routes_research::delete_test),
-        )
-        .route("/api/manuscripts/{m}/tests/{key}/results", put(routes_research::put_test_result))
-        .route("/api/manuscripts/{m}/pages/{p}/tests", get(routes_research::page_tests))
-        .route("/api/manuscripts/{m}/pages/{p}/text", get(routes_research::page_text))
-        .route("/api/manuscripts/{m}/text/summary", get(routes_research::text_summary))
-        .route("/api/manuscripts/{m}/presets", get(routes_research::get_presets).put(routes_research::put_presets))
-        .route("/api/manuscripts/{m}/notes/export", get(routes_research::export_notes))
+        .route("/api/manuscripts/{m}/findings/{key}/history", get(routes_records::finding_history))
+        .route("/api/manuscripts/{m}/pages/{p}/text", get(routes_records::page_text))
+        .route("/api/manuscripts/{m}/text/summary", get(routes_records::text_summary))
+        .route("/api/manuscripts/{m}/presets", get(routes_records::get_presets).put(routes_records::put_presets))
+        .route("/api/manuscripts/{m}/notes/export", get(routes_records::export_notes))
         .route("/api/manuscripts/{m}/symbols", get(routes_symbols::list))
         .route("/api/manuscripts/{m}/symbols/{set}", put(routes_symbols::put_set))
         .route(
@@ -65,7 +58,7 @@ fn api_routes() -> Router<AppState> {
         )
         .route("/api/manuscripts/{m}/equations", get(routes_symbols::list_equations))
         .route("/api/manuscripts/{m}/equations/{key}", put(routes_symbols::put_equation))
-        .route("/api/manuscripts/{m}/pages/{p}/text/{layer}", put(routes_research::put_page_text).layer(DefaultBodyLimit::max(routes_research::MAX_TEXT_BYTES)))
+        .route("/api/manuscripts/{m}/pages/{p}/text/{layer}", put(routes_records::put_page_text).layer(DefaultBodyLimit::max(routes_records::MAX_TEXT_BYTES)))
         .route("/api/manuscripts/{m}/pages/{p}/layers", get(layers::get_layers))
         .route("/api/manuscripts/{m}/pages/{p}/overlays", get(routes_overlays::page_overlays))
         .route("/api/manuscripts/{m}/pages/{p}/overlays/{layer}/bin", get(routes_overlays::get_page_overlay_bin))
@@ -73,33 +66,18 @@ fn api_routes() -> Router<AppState> {
         .route(
             "/api/manuscripts/{m}/pages/{p}/overlays/{layer}",
             get(routes_overlays::get_page_overlay)
-                .put(routes_research::put_page_overlay)
-                .delete(routes_research::delete_page_overlay)
-                .layer(DefaultBodyLimit::max(routes_research::MAX_OVERLAY_BYTES)),
+                .put(routes_records::put_page_overlay)
+                .delete(routes_records::delete_page_overlay)
+                .layer(DefaultBodyLimit::max(routes_records::MAX_OVERLAY_BYTES)),
         )
         .route(
             "/api/manuscripts/{m}/font",
-            get(routes_research::get_font)
-                .put(routes_research::put_font)
-                .layer(DefaultBodyLimit::max(routes_research::MAX_FONT_BYTES)),
+            get(routes_records::get_font)
+                .put(routes_records::put_font)
+                .layer(DefaultBodyLimit::max(routes_records::MAX_FONT_BYTES)),
         )
-        .route("/api/manuscripts/{m}/font/info", get(routes_research::font_info))
-        .route("/api/manuscripts/{m}/font/variants", get(routes_research::font_variants))
-        .route(
-            "/api/manuscripts/{m}/explore/trace-sets",
-            post(routes_trace::post_set).layer(DefaultBodyLimit::max(routes_trace::MAX_SET_BYTES)),
-        )
-        .route(
-            "/api/manuscripts/{m}/explore/trace-submissions",
-            get(routes_trace::list_submissions).post(routes_trace::post_submission).layer(DefaultBodyLimit::max(routes_trace::MAX_SUBMISSION_BYTES)),
-        )
-        .route("/api/manuscripts/{m}/explore/trace-export", get(routes_trace::export))
-        .route("/api/manuscripts/{m}/overlay-corrections", get(routes_trace::corrections))
-        .route("/api/manuscripts/{m}/explore/{kind}", get(routes_explore::list))
-        .route(
-            "/api/manuscripts/{m}/explore/{kind}/{key}",
-            put(routes_explore::put).delete(routes_explore::delete),
-        )
+        .route("/api/manuscripts/{m}/font/info", get(routes_records::font_info))
+        .route("/api/manuscripts/{m}/font/variants", get(routes_records::font_variants))
         .route("/api/import/preview", post(routes_import::preview))
         .route("/api/import", post(routes_import::start))
         .route("/api/import/jobs", get(routes_import::jobs))
@@ -113,11 +91,6 @@ fn api_routes() -> Router<AppState> {
             post(routes_texts::preview).layer(DefaultBodyLimit::max(routes_texts::MAX_TEXT_BODY)),
         )
         .route("/api/manuscripts/{m}/texts", post(routes_texts::import))
-        .route("/api/kb/status", get(routes_kb::status))
-        .route("/api/kb/search", get(routes_kb::search))
-        .route("/api/kb/known", get(routes_kb::known))
-        .route("/api/kb/get", get(routes_kb::get))
-        .route("/api/kb/idea", post(routes_kb::idea))
         .route("/api/annotations/{id}", patch(routes_annotations::update))
         .route("/api/me", get(me))
         .route("/api/features", get(routes_features::features))
@@ -129,7 +102,7 @@ fn api_routes() -> Router<AppState> {
         .route("/iiif/{m}/{p}/{*path}", get(static_files::tile))
         .route("/iiif-layers/{m}/{p}/{key}/{layer}/{*path}", get(layers::tile))
         .route("/tiles/{m}/{p}/{version}/{*path}", get(routes_tiles::tile));
-    #[cfg(feature = "research-extras")]
+    #[cfg(feature = "extras")]
     let router = router.merge(extras::api_routes());
     router
 }
@@ -152,6 +125,8 @@ fn guarded(router: Router<AppState>, state: AppState, listener: Listener) -> Rou
         // event streams are left alone.
         .layer(tower_http::compression::CompressionLayer::new().quality(tower_http::CompressionLevel::Fastest))
         .layer(middleware::from_fn_with_state((state.clone(), listener), auth::authenticate))
+        // Outside authentication, so refusals carry the headers too.
+        .layer(middleware::map_response(crate::security_headers::add))
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }
@@ -172,7 +147,7 @@ pub fn browser_router(state: AppState) -> Router {
         .route("/api/chat/{id}/messages", post(routes_chat::send))
         .route("/", get(static_files::web_index))
         .route("/{*path}", get(static_files::web_file));
-    #[cfg(feature = "research-extras")]
+    #[cfg(feature = "extras")]
     let web_app = web_app.merge(extras::browser_routes());
     guarded(web_app, state, Listener::Browser)
 }

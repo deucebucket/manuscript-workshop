@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Annotation, Finding, Region } from '../../lib/api';
+  import type { Annotation, Region } from '../../lib/api';
   import type { AppCtx } from '../../lib/appcommands';
   import type { Nav } from '../../lib/app/nav.svelte';
   import type { Notes } from '../../lib/app/notes.svelte';
@@ -11,8 +11,6 @@
   import { feat } from '../../lib/featurestore.svelte';
   import { viewEnabled } from '../../lib/features';
   import type { CropBox } from '../../lib/items';
-  import { kb } from '../../lib/kb.svelte';
-  import { INTERPRETATION_TAGS } from '../../lib/kb';
   import { showable } from '../../lib/offline';
   import { PANELS } from '../../lib/panels';
   import { preview } from '../../lib/stamp';
@@ -37,9 +35,8 @@
   const detail = $derived(p && showable(page.load, pageKey(m, p)) ? page.detail : null);
   const markers = $derived(page.annotations.filter((a) => a.region && a.parent === null && a.status !== 'deleted'));
   const popup = $derived(markers.find((a) => a.id === notes.popupId) ?? null);
-  // Findings pinned to a spot show as markers too (negative ids). Fresh eyes: interpretations stay hidden until asked for.
-  const freshHidden = (f: Finding) => kb.freshEyes && f.data.tags.some((t) => INTERPRETATION_TAGS.includes(t));
-  const findingMarkers = $derived(page.pageFindings.filter((f) => !freshHidden(f) && f.data.region).map((f, i): Annotation => ({
+  // Findings pinned to a spot show as markers too (negative ids); an extra may keep some out of view (see `hideFinding`).
+  const findingMarkers = $derived(page.pageFindings.filter((f) => !extras.hideFinding(f) && f.data.region).map((f, i): Annotation => ({
     id: -(i + 1), author: f.author, created_ms: f.ts_ms, updated_ms: f.ts_ms, status: null, manuscript: m,
     page: f.page ?? '', region: f.data.region, kind: 'finding', body: f.data.title, tags: f.data.tags, parent: null,
   })));

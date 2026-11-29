@@ -57,8 +57,8 @@ export function startLive(d: { nav: Nav; page: PageState; shelf: Shelf; onFocus:
     } else if (e.kind === 'record.updated') {
       if (e.payload?.manuscript !== m) return;
       if (e.payload?.collection === 'item' || e.payload?.collection === 'item_link') { shelf.refresh(m); return; }
-      if (!e.payload?.page || e.payload.page === nav.route.p) page.refreshResearch();
-      if (nav.route.view === 'research' && m) page.refreshAllFindings(m);
+      if (!e.payload?.page || e.payload.page === nav.route.p) page.refreshRecords();
+      if (nav.route.view === 'findings' && m) page.refreshAllFindings(m);
     } else if (e.payload?.manuscript === m && e.payload?.page === nav.route.p) {
       page.refreshAnnotations();
     }

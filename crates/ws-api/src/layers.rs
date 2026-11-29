@@ -1,7 +1,8 @@
 //! On-demand image layers: alternative renderings of a page image, made by
-//! an external command and served as IIIF tiles.
+//! the built-in filter set (`layers_builtin`, in-process) or an external
+//! command, and served as IIIF tiles.
 //!
-//! The renderer is a program from the config (an argv array, never a shell
+//! The external renderer is a program from the config (an argv array, never a shell
 //! string). It is run as `<command...> render --image <abs path> --out <dir>`
 //! and writes one image per layer and, last, `layers.json`. Nothing from a
 //! request reaches the process: the image path comes from the store and the
@@ -48,10 +49,13 @@ const MAX_INFO: usize = 2000;
 const MAX_LABEL: usize = 120;
 const MAX_GROUP: usize = 64;
 const MAX_MANIFEST_BYTES: u64 = 1 << 20;
-const READY_FILE: &str = "ready.json";
+pub(crate) const READY_FILE: &str = "ready.json";
+/// A hidden work directory of a page older than this is a crashed render's leftover (a younger
+/// one may be another process at work on the page, such as the native app).
+const STALE_WORK: Duration = Duration::from_secs(3600);
 /// Threads the tile builder may use (the machine is shared).
 const TILE_THREADS: usize = 3;
-const IIIF_PREFIX: &str = "/iiif-layers";
+pub(crate) const IIIF_PREFIX: &str = "/iiif-layers";
 
 enum Job {
     Running,
@@ -191,7 +195,7 @@ fn layer_file(dir: &FsPath, layer: &Layer) -> Result<PathBuf, String> {
 
 /// `root/<m>/<p>` created and verified to be inside the canonical `root`
 /// (a symlink planted in the cache cannot lead the writes elsewhere).
-fn page_cache_dir(root: &FsPath, m: &str, p: &str) -> Result<PathBuf, String> {
+pub(crate) fn page_cache_dir(root: &FsPath, m: &str, p: &str) -> Result<PathBuf, String> {
     if !valid_name(m, 128) || !valid_name(p, 128) {
         return Err("page name is not a plain name".into());
     }
@@ -209,15 +213,15 @@ fn page_cache_dir(root: &FsPath, m: &str, p: &str) -> Result<PathBuf, String> {
 // ----------------------------------------------------------------- ready
 
 #[derive(Debug, Serialize, Deserialize)]
-struct Ready {
-    version: String,
-    layers: Vec<Layer>,
+pub(crate) struct Ready {
+    pub version: String,
+    pub layers: Vec<Layer>,
     /// Only the pre-rendered layers; the full set can still be rendered.
     #[serde(default)]
-    partial: bool,
+    pub partial: bool,
 }
 
-fn read_ready(key_dir: &FsPath) -> Option<Ready> {
+pub(crate) fn read_ready(key_dir: &FsPath) -> Option<Ready> {
     let meta = std::fs::symlink_metadata(key_dir.join(READY_FILE)).ok()?;
     if !meta.file_type().is_file() || meta.len() > MAX_MANIFEST_BYTES * 4 {
         return None;
@@ -274,6 +278,9 @@ async fn wait_limited(mut child: tokio::process::Child, limit: Duration) -> Resu
 
 /// The renderer's version string, cached briefly.
 async fn renderer_version(state: &AppState, cfg: &LayersConfig) -> Result<String, String> {
+    if cfg.is_builtin() {
+        return Ok(crate::layers_builtin::BUILTIN_VERSION.to_string());
+    }
     {
         let cached = state.layers.version.lock().unwrap();
         if let Some((v, at)) = cached.as_ref() {
@@ -305,7 +312,7 @@ async fn renderer_version(state: &AppState, cfg: &LayersConfig) -> Result<String
 
 // ------------------------------------------------------------------ jobs
 
-fn tile_pool() -> &'static rayon::ThreadPool {
+pub(crate) fn tile_pool() -> &'static rayon::ThreadPool {
     static POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
     // WS_TILE_THREADS lets a batch (`ws layers prerender`) use fewer threads than the server.
     let n = std::env::var("WS_TILE_THREADS").ok().and_then(|v| v.parse::<usize>().ok()).filter(|n| (1..=16).contains(n)).unwrap_or(TILE_THREADS);
@@ -318,7 +325,7 @@ fn wanted(cfg: &LayersConfig, full: bool) -> Option<Vec<String>> {
     (!full && !ids.is_empty()).then_some(ids)
 }
 
-fn work_dir_name(key: &str) -> String {
+pub(crate) fn work_dir_name(key: &str) -> String {
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     format!(".work-{key}-{nanos}")
 }
@@ -328,6 +335,16 @@ fn work_dir_name(key: &str) -> String {
 /// text shown to the client; details go to the log.
 async fn render_page(state: &AppState, cfg: &LayersConfig, page: &Page, version: &str, key: &str, only: Option<Vec<String>>) -> Result<(), String> {
     let _permit = state.layers.sem.acquire().await.map_err(|_| "shutting down".to_string())?;
+    if cfg.is_builtin() {
+        let (root, library, page) = (state.cfg.layers_cache_dir(), state.cfg.library_dir.clone(), page.clone());
+        let limit = Duration::from_secs(cfg.timeout_s);
+        return tokio::task::spawn_blocking(move || crate::layers_builtin::render_builtin(&root, &library, &page, only.as_deref(), Some(limit)).map(|_| ()))
+            .await
+            .map_err(|e| {
+                tracing::error!("layers: built-in render task: {e}");
+                "render task failed".to_string()
+            })?;
+    }
     let (m, p) = (page.manuscript.as_str(), page.page.as_str());
     let page_dir = page_cache_dir(&state.cfg.layers_cache_dir(), m, p).map_err(|e| {
         tracing::error!("layers {m}/{p}: {e}");
@@ -338,14 +355,7 @@ async fn render_page(state: &AppState, cfg: &LayersConfig, page: &Page, version:
         Some(r) if !r.partial || only.is_some() => return Ok(()),   // nothing more to make
         _ => {}
     }
-    // Leftovers of a crashed render: nothing else works on this page now.
-    if let Ok(entries) = std::fs::read_dir(&page_dir) {
-        for e in entries.flatten() {
-            if e.file_name().to_string_lossy().starts_with(".work-") {
-                let _ = std::fs::remove_dir_all(e.path());
-            }
-        }
-    }
+    sweep_work(&page_dir, STALE_WORK.max(Duration::from_secs(cfg.timeout_s + 60)));
     let work = page_dir.join(work_dir_name(key));
     let result = render_into(state, cfg, page, version, key, &page_dir, &work, only).await;
     if result.is_err() {
@@ -437,41 +447,64 @@ async fn render_into(
                 return Err(format!("layer {:?}: image is {}x{}, page is {}x{}", l.id, info.width, info.height, dims.0, dims.1));
             }
         }
-        let ready = serde_json::to_vec(&Ready { version: ver, layers, partial }).map_err(|e| e.to_string())?;
-        let tmp = work_b.join(".ready.tmp");
-        std::fs::write(&tmp, ready).map_err(|e| e.to_string())?;
-        std::fs::rename(&tmp, work_b.join(READY_FILE)).map_err(|e| e.to_string())?;
-        let final_dir = page_dir_b.join(&key_b);
-        match read_ready(&final_dir) {
-            // a full rendering replaces a partial one (moved aside first, so the key never vanishes for long)
-            Some(old) if old.partial && !partial => {
-                let aside = page_dir_b.join(format!(".old-{}", work_dir_name(&key_b).trim_start_matches('.')));
-                std::fs::rename(&final_dir, &aside).map_err(|e| e.to_string())?;
-                std::fs::rename(&work_b, &final_dir).map_err(|e| e.to_string())?;
-                let _ = std::fs::remove_dir_all(&aside);
-            }
-            Some(_) => {
-                let _ = std::fs::remove_dir_all(&work_b);
-            }
-            None if final_dir.exists() => {
-                let _ = std::fs::remove_dir_all(&work_b);
-            }
-            None => std::fs::rename(&work_b, &final_dir).map_err(|e| e.to_string())?,
-        }
-        // Older renderings of this page are no longer reachable from the API.
-        if let Ok(entries) = std::fs::read_dir(&page_dir_b) {
-            for e in entries.flatten() {
-                let name = e.file_name().to_string_lossy().into_owned();
-                if name != key_b && valid_key(&name) && e.file_type().is_ok_and(|t| t.is_dir()) {
-                    let _ = std::fs::remove_dir_all(e.path());
-                }
-            }
-        }
-        Ok(())
+        finish_rendering(&work_b, &page_dir_b, &key_b, ver, layers, partial)
     })
     .await
     .map_err(|e| fail("tile task", e.to_string()))?
     .map_err(|e| fail("building tiles failed", e))?;
+    Ok(())
+}
+
+/// Leftovers of crashed renders of a page (hidden `.work-*` and `.old-*` directories older than
+/// `older_than`) are removed.
+pub(crate) fn sweep_work(page_dir: &FsPath, older_than: Duration) {
+    let Ok(entries) = std::fs::read_dir(page_dir) else { return };
+    for e in entries.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if !(name.starts_with(".work-") || name.starts_with(".old-")) {
+            continue;
+        }
+        let age = e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok());
+        if age.is_none_or(|a| a >= older_than) {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
+}
+
+/// Install a finished rendering: write the marker into `work` (whose `tiles/` are complete),
+/// move it to `<page_dir>/<key>` (replacing a partial rendering by a full one) and remove older
+/// renderings of the page. Blocking.
+pub(crate) fn finish_rendering(work: &FsPath, page_dir: &FsPath, key: &str, version: String, layers: Vec<Layer>, partial: bool) -> Result<(), String> {
+    let ready = serde_json::to_vec(&Ready { version, layers, partial }).map_err(|e| e.to_string())?;
+    let tmp = work.join(".ready.tmp");
+    std::fs::write(&tmp, ready).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, work.join(READY_FILE)).map_err(|e| e.to_string())?;
+    let final_dir = page_dir.join(key);
+    match read_ready(&final_dir) {
+        // a full rendering replaces a partial one (moved aside first, so the key never vanishes for long)
+        Some(old) if old.partial && !partial => {
+            let aside = page_dir.join(format!(".old-{}", work_dir_name(key).trim_start_matches('.')));
+            std::fs::rename(&final_dir, &aside).map_err(|e| e.to_string())?;
+            std::fs::rename(work, &final_dir).map_err(|e| e.to_string())?;
+            let _ = std::fs::remove_dir_all(&aside);
+        }
+        Some(_) => {
+            let _ = std::fs::remove_dir_all(work);
+        }
+        None if final_dir.exists() => {
+            let _ = std::fs::remove_dir_all(work);
+        }
+        None => std::fs::rename(work, &final_dir).map_err(|e| e.to_string())?,
+    }
+    // Older renderings of this page are no longer reachable from the API.
+    if let Ok(entries) = std::fs::read_dir(page_dir) {
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name != key && valid_key(&name) && e.file_type().is_ok_and(|t| t.is_dir()) {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
+        }
+    }
     Ok(())
 }
 
@@ -506,7 +539,7 @@ pub enum Prerendered {
 /// Render the configured pre-render layers of one page and tile them, unless a rendering for the
 /// current renderer version is already there (`ws layers prerender`; resumable by design).
 pub async fn prerender_page(state: &AppState, m: &str, p: &str) -> Result<Prerendered, String> {
-    let cfg = state.layers_cfg().ok_or("no [layers] section in the config")?;
+    let cfg = state.layers_cfg().ok_or("image layers are turned off ([layers] builtin = false and no command)")?;
     if cfg.prerender.is_empty() {
         return Err("[layers] prerender is empty: nothing to pre-render".into());
     }
@@ -647,7 +680,7 @@ pub(crate) async fn tile(
 ) -> ApiResult<Response> {
     let not_found = || ApiError::not_found("no such tile");
     let Path((m, p, key, layer, rest)) = params.map_err(|_| not_found())?;
-    if state.cfg.layers.is_none()
+    if !state.cfg.layers_enabled()
         || !is_plain_segment(&m)
         || !is_plain_segment(&p)
         || !valid_key(&key)

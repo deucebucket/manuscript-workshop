@@ -1,6 +1,6 @@
 // Everything a page turn needs in one request (`GET /api/manuscripts/{m}/pages/{p}/bundle`), with a
 // fallback to the separate routes on a server that does not have it yet.
-import { api, ApiError, type Annotation, type PageCounts, type PageDetail, type PageTest, type TextLayer } from './api';
+import { api, ApiError, type Annotation, type PageCounts, type PageDetail, type TextLayer } from './api';
 import { groupParts, type OverlayMeta } from './overlay';
 
 export interface PageData {
@@ -9,15 +9,20 @@ export interface PageData {
   overlays: OverlayMeta[];
   text: TextLayer[];
   counts: PageCounts | null;
-  tests: PageTest[];
+  /** The extra parts asked for (see `Want`), by id. */
+  parts: Record<string, unknown[]>;
 }
+
+/** An extra part of the page: its bundle key and the route that answers it alone. */
+export interface WantedPart { id: string; fetch: (m: string, p: string) => Promise<unknown[]> }
+export interface Want { counts: boolean; parts: WantedPart[] }
 
 const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 const pick = (o: Record<string, unknown>, ...keys: string[]) => keys.map((k) => o[k]).find((v) => v !== undefined);
 
 /** Read a bundle answer. The page detail may be nested (`page` or `detail`) or flat; list names
  *  vary a little between server versions, so the common spellings are accepted. */
-export function parseBundle(raw: unknown): PageData | null {
+export function parseBundle(raw: unknown, partIds: string[] = []): PageData | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
   const nested = pick(o, 'detail', 'page');
@@ -30,13 +35,13 @@ export function parseBundle(raw: unknown): PageData | null {
     overlays: groupParts(arr<OverlayMeta>(pick(o, 'overlays', 'overlay_layers'))),
     text: arr<TextLayer>(pick(o, 'text', 'text_layers', 'texts')),
     counts: counts && typeof counts === 'object' ? (counts as PageCounts) : null,
-    tests: arr<PageTest>(pick(o, 'tests', 'page_tests')),
+    parts: Object.fromEntries(partIds.filter((id) => o[id] !== undefined).map((id) => [id, arr(o[id])])),
   };
 }
 
 export interface Loaders {
   bundle: (m: string, p: string) => Promise<unknown>;
-  separate: (m: string, p: string, want: { counts: boolean; tests: boolean }) => Promise<PageData>;
+  separate: (m: string, p: string, want: Want) => Promise<PageData>;
 }
 
 /** Remembers that the server has no bundle route, so a 404 is asked for once per session. */
@@ -44,11 +49,18 @@ export class PageLoader {
   supported: boolean | null = null;
   constructor(private l: Loaders) {}
 
-  async load(m: string, p: string, want: { counts: boolean; tests: boolean }): Promise<PageData> {
+  async load(m: string, p: string, want: Want): Promise<PageData> {
     if (this.supported !== false) {
       try {
-        const d = parseBundle(await this.l.bundle(m, p));
-        if (d) { this.supported = true; return d; }
+        const d = parseBundle(await this.l.bundle(m, p), want.parts.map((x) => x.id));
+        if (d) {
+          this.supported = true;
+          // A part the bundle of this server does not carry comes from its own route.
+          const missing = want.parts.filter((x) => !(x.id in d.parts));
+          const got = await Promise.all(missing.map((x) => x.fetch(m, p).catch(() => [] as unknown[])));
+          missing.forEach((x, i) => (d.parts[x.id] = got[i]));
+          return d;
+        }
         this.supported = false;
       } catch (e) {
         if (routeMissing(e)) this.supported = false;
@@ -77,14 +89,14 @@ export const pageLoader = new PageLoader({
     return res.json();
   },
   separate: async (m, p, want) => {
-    const [detail, annotations, overlays, text, counts, tests] = await Promise.all([
+    const [detail, annotations, overlays, text, counts, extra] = await Promise.all([
       api.page(m, p),
       api.annotations(m, p),
       api.pageOverlays(m, p).catch(() => [] as OverlayMeta[]),
       api.pageText(m, p).catch(() => [] as TextLayer[]),
       want.counts ? api.counts(m, p).catch(() => null) : Promise.resolve(null),
-      want.tests ? api.pageTests(m, p).catch(() => [] as PageTest[]) : Promise.resolve([] as PageTest[]),
+      Promise.all(want.parts.map((x) => x.fetch(m, p).catch(() => [] as unknown[]))),
     ]);
-    return { detail, annotations, overlays, text, counts, tests };
+    return { detail, annotations, overlays, text, counts, parts: Object.fromEntries(want.parts.map((x, i) => [x.id, extra[i]])) };
   },
 });

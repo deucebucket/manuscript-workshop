@@ -55,7 +55,9 @@ fn manifest_copy(ctx: &ImportCtx, plan: &ImportPlan) -> Option<Value> {
 fn source_of(plan: &ImportPlan, library: &std::path::Path) -> Source {
     let path = || recorded_path(&plan.input, library);
     match plan.kind {
-        SourceKind::IiifManifest => Source::Iiif { manifest_url: plan.input.clone() },
+        // A manifest read from a file is recorded by its name; a URL as it is.
+        SourceKind::IiifManifest if crate::detect::is_url(&plan.input) => Source::Iiif { manifest_url: plan.input.clone() },
+        SourceKind::IiifManifest => Source::Iiif { manifest_url: path() },
         SourceKind::Zip => Source::Zip { path: path() },
         SourceKind::Pdf => Source::Pdf { path: path() },
         _ if std::path::Path::new(&plan.input).is_file() => Source::Image { path: path() },

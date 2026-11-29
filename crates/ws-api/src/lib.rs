@@ -9,6 +9,7 @@ mod config;
 mod library_watch;
 pub mod reload;
 mod routes;
+pub mod security_headers;
 mod routes_addons;
 mod routes_bundle;
 mod routes_features;
@@ -17,6 +18,7 @@ mod csv;
 mod routes_counts;
 mod error;
 mod layers;
+mod layers_builtin;
 mod routes_annotations;
 mod assistant_sources;
 mod routes_chat;
@@ -30,26 +32,25 @@ mod importer;
 mod importer_ops;
 mod inbox;
 pub mod addon_import;
-mod routes_explore;
-mod routes_kb;
 mod routes_library;
-mod routes_research;
+mod routes_records;
 mod routes_items;
 mod routes_symbols;
-mod routes_trace;
 mod routes_overlays;
 mod routes_tiles;
 mod static_files;
 mod stream;
-// Optional views for one project's workflow (cargo feature `research-extras`); see `extras`.
-#[cfg(feature = "research-extras")]
+// Optional extra views and routes (cargo feature `extras`); see `extras`.
+#[cfg(feature = "extras")]
 mod extras;
 
 pub use auth::Identity;
 pub use config::{
-    unknown_keys, AssistantConfig, Config, ConfigError, CountsConfig, FileTrust, ImportConfig, KbConfig, LayersConfig, LoadOptions,
+    unknown_keys, view_names, AssistantConfig, Config, ConfigError, CountsConfig, FileTrust, ImportConfig, LayersConfig, LoadOptions,
     ViewsConfig, DEFAULT_LOGIN_HEADER, VIEW_NAMES,
 };
+#[cfg(feature = "extras")]
+pub use config::KbConfig;
 pub use reload::Live;
 pub use routes::{agent_router, browser_router, MAX_BODY_BYTES};
 pub use error::ApiError;
@@ -57,6 +58,10 @@ pub use import_view::{PageView, PlanView};
 pub use importer::{Importer, Limits as ImportLimits, PlanOut};
 pub use inbox::FileKind;
 pub use layers::{prerender_page, Prerendered};
+/// Built-in filter renderings shared with the native app (same cache layout as the server).
+pub mod image_layers {
+    pub use crate::layers_builtin::{builtin_key, cached, render_builtin, LayerMeta, Rendering, BUILTIN_VERSION};
+}
 pub use routes_events::{DEFAULT_EVENTS_LIMIT, EVENT_FOCUS, MAX_EVENTS_LIMIT};
 pub use routes_chat::{ChatHub, ChatUpdate, JobInfo};
 pub use routes_library::{PageDetail, PageEntry};
@@ -80,7 +85,8 @@ pub struct AppState {
     pub chat: Arc<ChatHub>,
     /// Image-layer render jobs.
     pub(crate) layers: Arc<layers::LayersHub>,
-    /// Limits concurrent knowledge-base processes.
+    /// Limits concurrent processes of the extras (see `extras`).
+    #[cfg(feature = "extras")]
     pub kb_slots: Arc<tokio::sync::Semaphore>,
     /// Built symbol lists per manuscript (see `routes_symbols::list`).
     pub(crate) symbols_cache: Arc<routes_symbols::ListCache>,
@@ -98,7 +104,7 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(store: Store, cfg: Config, bus: broadcast::Sender<Event>) -> AppState {
-        let layers = Arc::new(layers::LayersHub::new(cfg.layers.as_ref().map_or(1, |l| l.max_concurrent)));
+        let layers = Arc::new(layers::LayersHub::new(cfg.layers_effective().map_or(1, |l| l.max_concurrent)));
         let (cfg_library, cfg_layers, cfg_overlays) = (cfg.library_dir.clone(), cfg.layers_cache_dir(), cfg.cache_dir().join("overlays"));
         let tiles = ws_tiles::TileCache::new(&cfg_library, cfg_layers, ws_tiles::DEFAULT_MEMORY_BUDGET);
         let importer = Arc::new(build_importer(&store, &cfg, &tiles, &bus));
@@ -107,7 +113,8 @@ impl AppState {
             bus,
             chat: Arc::new(ChatHub::default()),
             layers,
-            kb_slots: Arc::new(tokio::sync::Semaphore::new(routes_kb::MAX_PARALLEL)),
+            #[cfg(feature = "extras")]
+            kb_slots: Arc::new(tokio::sync::Semaphore::new(extras::KB_PARALLEL)),
             symbols_cache: Arc::default(),
             tiles,
             overlays: ws_overlay::OverlayCache::new(cfg_overlays),
@@ -129,9 +136,10 @@ impl AppState {
         self.live.read().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
-    /// `[layers]` with the current pre-render list (which SIGHUP may have changed).
+    /// The image-layer settings in force ([`Config::layers_effective`]) with the current
+    /// pre-render list (which SIGHUP may have changed).
     pub(crate) fn layers_cfg(&self) -> Option<LayersConfig> {
-        let mut l = self.cfg.layers.clone()?;
+        let mut l = self.cfg.layers_effective()?;
         l.prerender = self.live().prerender;
         Some(l)
     }
@@ -139,6 +147,8 @@ impl AppState {
 
 fn build_importer(store: &Store, cfg: &Config, tiles: &ws_tiles::TileCache, bus: &broadcast::Sender<Event>) -> Importer {
     let mut ctx = ws_import::ImportCtx::new(store.clone(), cfg.library_dir.clone(), tiles.clone(), ws_library::net_policy::NetPolicy::default());
+    ctx.iiif_max_px = cfg.import.iiif_max_px;
+    ctx.pdf_limits = cfg.import.pdf_limits();
     if !cfg.import.pdf_renderer.is_empty() {
         let timeout = std::time::Duration::from_secs(cfg.import.pdf_renderer_timeout_s);
         ctx.pdf_renderer = Some(ws_import::PdfRenderer { argv: cfg.import.pdf_renderer.clone(), timeout });

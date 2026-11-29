@@ -31,10 +31,8 @@ impl Rules {
                     last_was_agent = true;
                     continue;
                 }
-                "allow" | "disallow" if in_group && group_is_star => {
-                    if !value.is_empty() {
-                        rules.push((key == "allow", value.to_string()));
-                    }
+                "allow" | "disallow" if in_group && group_is_star && !value.is_empty() => {
+                    rules.push((key == "allow", value.to_string()));
                 }
                 _ => {}
             }

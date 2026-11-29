@@ -48,7 +48,7 @@ export class Notes {
   /** A marker tap shows the note in a bubble on the image; the side sheet is for replies and tags. */
   select(id: number) {
     this.placing = false;
-    if (id < 0) { this.popupId = null; this.closeSheet(); this.ui.panel = 'research'; return; }
+    if (id < 0) { this.popupId = null; this.closeSheet(); this.ui.panel = 'findings'; return; }
     const a = this.page.annotations.find((x) => x.id === id);
     if (a?.region) { this.popupId = this.popupId === id ? null : id; return; }
     this.openThread(id);

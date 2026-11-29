@@ -54,7 +54,7 @@ impl AgentClient {
         Ok(url)
     }
 
-    async fn request(
+    pub(crate) async fn request(
         &self,
         method: Method,
         path: &[&str],
@@ -265,17 +265,8 @@ impl AgentClient {
         self.request(Method::PUT, &["api", "manuscripts", manuscript, "findings", key], &[], Some(body)).await
     }
 
-    pub async fn list_tests(&self, manuscript: &str) -> Result<Value, ClientError> {
-        self.request(Method::GET, &["api", "manuscripts", manuscript, "tests"], &[], None).await
-    }
 
-    pub async fn get_test(&self, manuscript: &str, key: &str) -> Result<Value, ClientError> {
-        self.request(Method::GET, &["api", "manuscripts", manuscript, "tests", key], &[], None).await
-    }
 
-    pub async fn page_tests(&self, manuscript: &str, page: &str) -> Result<Value, ClientError> {
-        self.request(Method::GET, &["api", "manuscripts", manuscript, "pages", page, "tests"], &[], None).await
-    }
 
     pub async fn page_text(&self, manuscript: &str, page: &str) -> Result<Value, ClientError> {
         self.request(Method::GET, &["api", "manuscripts", manuscript, "pages", page, "text"], &[], None).await
@@ -307,17 +298,5 @@ impl AgentClient {
 
     pub async fn list_equations(&self, manuscript: &str) -> Result<Value, ClientError> {
         self.request(Method::GET, &["api", "manuscripts", manuscript, "equations"], &[], None).await
-    }
-
-    pub async fn kb_search(&self, q: &str, k: Option<u32>, types: Option<&str>, page: Option<&str>) -> Result<Value, ClientError> {
-        let mut query = vec![("q", q.to_string())];
-        if let Some(k) = k { query.push(("k", k.to_string())); }
-        if let Some(t) = types { query.push(("type", t.to_string())); }
-        if let Some(p) = page { query.push(("page", p.to_string())); }
-        self.request(Method::GET, &["api", "kb", "search"], &query, None).await
-    }
-
-    pub async fn kb_get(&self, id: &str) -> Result<Value, ClientError> {
-        self.request(Method::GET, &["api", "kb", "get"], &[("id", id.to_string())], None).await
     }
 }

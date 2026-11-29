@@ -49,7 +49,7 @@ fn fixture() -> Fixture {
     write(&root.join("data1/a.txt"), "alpha");
     write(&root.join("data2/b.txt"), "beta");
     write(&root.join("notes/skip.txt"), "not listed");
-    write(&root.join("REPORT1.md"), "report one");
+    write(&root.join("summary1.md"), "summary one");
     write(&root.join("library/ms/p.txt"), "page");
     let remote = format!("t:{}", dir.path().join("remote/bk").display());
     Fixture { _dir: dir, root, remote, rc: Rclone { config: Some(cfg) }, store }
@@ -60,7 +60,7 @@ fn plan(f: &Fixture) -> Plan {
         root: f.root.clone(),
         snapshots_dir: f.root.join("var/snapshots"),
         remote: f.remote.clone(),
-        paths: ["library", "data*", "REPORT*.md", "missing-dir"].map(String::from).to_vec(),
+        paths: ["library", "data*", "summary*.md", "missing-dir"].map(String::from).to_vec(),
         extra_dirs: vec![],
         keep: 14,
     }
@@ -78,7 +78,7 @@ fn backup_then_restore_roundtrip() {
     assert_eq!(restored.events_since(0, 100).unwrap(), f.store.events_since(0, 100).unwrap());
     assert_eq!(fs::read_to_string(out.join("data1/a.txt")).unwrap(), "alpha");
     assert_eq!(fs::read_to_string(out.join("data2/b.txt")).unwrap(), "beta");
-    assert_eq!(fs::read_to_string(out.join("REPORT1.md")).unwrap(), "report one");
+    assert_eq!(fs::read_to_string(out.join("summary1.md")).unwrap(), "summary one");
     assert_eq!(fs::read_to_string(out.join("library/ms/p.txt")).unwrap(), "page");
     assert!(!out.join("notes").exists(), "only listed paths are backed up");
 }
@@ -99,12 +99,12 @@ fn local_deletion_never_deletes_data_on_the_remote() {
     let f = fixture();
     backup(&f.store, &plan(&f), &f.rc).unwrap();
     fs::remove_file(f.root.join("data1/a.txt")).unwrap();
-    fs::remove_file(f.root.join("REPORT1.md")).unwrap();
+    fs::remove_file(f.root.join("summary1.md")).unwrap();
     backup(&f.store, &plan(&f), &f.rc).unwrap();
     let out = f._dir.path().join("restored");
     restore(&f.rc, &f.remote, &out).unwrap();
     assert_eq!(fs::read_to_string(out.join("data1/a.txt")).unwrap(), "alpha");
-    assert_eq!(fs::read_to_string(out.join("REPORT1.md")).unwrap(), "report one");
+    assert_eq!(fs::read_to_string(out.join("summary1.md")).unwrap(), "summary one");
 }
 
 #[test]

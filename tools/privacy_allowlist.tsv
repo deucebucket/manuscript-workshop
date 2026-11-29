@@ -31,3 +31,7 @@ crates/ws-import/tests/hostile.rs	ipv4	a582c82b1fd9b959	network-policy test vect
 crates/ws-library/src/net_policy.rs	ipv6	2fb94ae7aa3e1cc3	network-policy test vector: a public IPv6 URL that must pass
 web/src/lib/icons.ts	ipv4	74bdf9caea386764	false positive: numbers inside an SVG path
 web/src/lib/importer.test.ts	abs-path	0c7dcfc0a2d22158	test vector: a server-side folder path shown in an import form
+crates/ws-library/tests/net_policy.rs	ipv4	4f16bfd1c5cac2ab	network-policy test vector: tunnel and relay addresses the downloader must refuse, and public neighbours it must allow
+crates/ws-library/tests/net_policy.rs	ipv6	4f16bfd1c5cac2ab	network-policy test vector: tunnel and relay addresses the downloader must refuse, and public neighbours it must allow
+crates/ws-library/tests/net_policy.rs	ipv4	68fe336ffae51471	network-policy test vector: tunnel and relay addresses the downloader must refuse, and public neighbours it must allow
+crates/ws-library/tests/net_policy.rs	ipv6	68fe336ffae51471	network-policy test vector: tunnel and relay addresses the downloader must refuse, and public neighbours it must allow

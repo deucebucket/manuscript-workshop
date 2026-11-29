@@ -49,9 +49,9 @@ mod tests {
         for n in ["data1", "data2", "other"] {
             std::fs::create_dir(d.path().join(n)).unwrap();
         }
-        std::fs::write(d.path().join("REPORT3.md"), "").unwrap();
+        std::fs::write(d.path().join("summary3.md"), "").unwrap();
         assert_eq!(expand(d.path(), "data*").unwrap(), [PathBuf::from("data1"), PathBuf::from("data2")]);
-        assert_eq!(expand(d.path(), "REPORT*.md").unwrap(), [PathBuf::from("REPORT3.md")]);
+        assert_eq!(expand(d.path(), "summary*.md").unwrap(), [PathBuf::from("summary3.md")]);
         assert_eq!(expand(d.path(), "other").unwrap(), [PathBuf::from("other")]);
         assert!(expand(d.path(), "nothing*").unwrap().is_empty());
         assert!(expand(d.path(), "../x").is_err());

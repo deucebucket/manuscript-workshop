@@ -25,6 +25,8 @@ library_dir = "data/library"
 # web_dist = "web/dist"
 
 # Browser listener. Loopback only: the workshop refuses to bind any other address.
+# 8460/8461 are the built-in defaults; `ws init` writes two free ports from 8470 up
+# instead, so a new install does not collide with a workshop already running.
 browser_bind = "127.0.0.1:8460"
 
 # Local mode (the default): a browser on this machine is the single local user,
@@ -50,8 +52,9 @@ local_user = "me"
 browser_hosts = [
     "127.0.0.1:8460",
     "localhost:8460",
-    "your-machine.example.org:8460",
-    "your-machine.example.org",
+    # Proxy mode only: the name the proxy reaches this machine by.
+    # "your-machine.example.org:8460",
+    # "your-machine.example.org",
 ]
 
 # Agent API: a second loopback listener for scripts and AI agents (bearer tokens
@@ -60,9 +63,9 @@ agent_api = false
 agent_bind = "127.0.0.1:8461"
 
 # Proxy mode only: login (as the proxy's header gives it) -> the name written on
-# that person's notes. Ignored in local mode. Replace the placeholder.
-[allow_logins]
-"your-login@example.com" = "reader"
+# that person's notes. Ignored in local mode.
+# [allow_logins]
+# "your-login@example.com" = "reader"
 
 # Per-page counts: whole numbers you enter by hand for each page, shown in the
 # Counts panel and exported as JSON or CSV. Field names: lowercase letters,
@@ -75,31 +78,40 @@ fields = ["figures", "initials", "ornaments"]
 
 # Optional: `ws backup` / `ws restore` through rclone (a remote you configured
 # yourself with `rclone config`). See docs/backup.md.
-# Replace the placeholder remote before running `ws backup`.
-[backup]
-remote = "your-remote:backups/your-workshop"
+# [backup]
+# remote = "your-remote:backups/your-workshop"
 # paths = ["notes"]          # extra files to copy, relative to `root`
 # root = "."                 # relative to this file
 
 # Optional and off by default: an assistant panel backed by a command-line
-# program you provide. It is run without a shell as
-# `<command...> ask [--file F] <options> -- <question>`. Nothing is sent
-# anywhere unless your program sends it.
+# program you provide, run without a shell as `<command...> <args...>`.
+# `{messages}` in `args` becomes the path of a JSON file with the conversation
+# ([{"role", "content"}, ...]); an argument that is exactly `{grounded}` becomes
+# `grounded_args` when the question carries page or source context, and is
+# dropped otherwise. The program prints {"delta": "..."} lines, then
+# {"done": true}. Nothing is sent anywhere unless your program sends it.
+# See docs/configuration.md ("The assistant program").
 # [assistant]
 # command = ["your-assistant-client"]
-# root = "."                 # where the allowlisted sources live
-# sources = ["notes/*.md"]   # files a question may be grounded in
+# args = ["{messages}"]          # default; must use {messages}
+# grounded_args = []             # default
+# root = "."                     # where the allowlisted sources live
+# sources = ["notes/*.md"]       # files a question may be grounded in
 
-# Optional and off by default: image layers (alternative renderings of a page,
-# such as contrast filters) made by an external program you provide, run as
-# `<command...> render --image <page image> --out <dir>`.
+# Image filters (image layers): alternative renderings of a page, cached and
+# served as tiles. Without this table the built-in set is on: contrast, local
+# contrast, sharpen, gamma, invert, grayscale, false colour, red-free and single
+# channels, rendered in-process (no program, no network). See docs/filters.md.
 # [layers]
-# command = ["your-renderer"]
+# builtin = false                # turn the built-in filters off
+# command = ["your-renderer"]    # or use your own renderer instead, run as
+#                                # `<command...> render --image <page image> --out <dir>`
 # max_concurrent = 1
 # timeout_s = 900
 
-# Optional and off by default: a knowledge base reached through a program you
-# provide that prints JSON for cited searches.
-# [kb]
-# command = ["your-kb-tool"]
-# workdir = "."
+# Imports.
+# [import]
+# iiif_max_px = 12000            # longest side requested from a IIIF image service (0 = no limit)
+# pdf_max_mb = 512               # largest PDF opened
+# pdf_max_decoded_mb = 256       # most one PDF stream may inflate to
+# pdf_renderer = ["your-pdf-renderer"]   # for PDF pages that are not one embedded image

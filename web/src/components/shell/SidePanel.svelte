@@ -11,7 +11,7 @@
   import NoteSheet from '../NoteSheet.svelte';
   import PagePanel from '../PagePanel.svelte';
 
-  // The side panel: a note's thread (new or open), else the chosen panel (items, research, counts).
+  // The side panel: a note's thread (new or open), else the chosen panel (items, findings, counts).
   let { nav, page, notes, shelf, ui, onGoItemPage }: {
     nav: Nav; page: PageState; notes: Notes; shelf: Shelf; ui: Ui; onGoItemPage: (page: string, box?: CropBox | null) => void;
   } = $props();
@@ -21,7 +21,7 @@
   const replies = $derived(page.annotations.filter((a) => a.parent !== null && a.parent === notes.selectedId));
   const counted = $derived(page.countsExport?.pages.filter(isCounted).length ?? 0);
   const label = $derived(nav.pages[nav.idx]?.label ?? nav.route.p ?? '');
-  let researchTab = $state<'findings' | 'tests'>('findings');
+  let panelTab = $state('findings');
   function nextCounted() {
     if (!page.countsExport || !m) return;
     const n = nextUncounted(page.countsExport, nav.route.p);
@@ -38,8 +38,8 @@
                onStartCrop={() => { ui.panel = null; ui.itemCropping = true; ui.cropping = false; notes.placing = false; }}
                onUpdateItem={shelf.update} onDeleteItem={shelf.remove} onCreateLink={shelf.link} onDeleteLink={shelf.unlink}
                onGoPage={onGoItemPage} onCompare={(a, b) => { ui.panel = null; shelf.openCompare(a, b); }} onClose={() => (ui.panel = null)} />
-{:else if isPage && ui.panel === 'research' && m}
-  <PagePanel {m} page={nav.route.p ?? ''} {label} findings={page.pageFindings} tests={page.pageTests} bind:tab={researchTab} onClose={() => (ui.panel = null)} />
+{:else if isPage && ui.panel === 'findings' && m}
+  <PagePanel {m} page={nav.route.p ?? ''} {label} findings={page.pageFindings} parts={page.parts} bind:tab={panelTab} onClose={() => (ui.panel = null)} />
 {:else if isPage && ui.panel === 'counts' && page.counts}
   {#key page.counts.page}<CountsSheet {m} counts={page.counts} onFieldsChanged={() => page.refreshCounts(true)} {counted} total={page.countsExport?.pages_total ?? 0}
      onClose={() => (ui.panel = null)} onSave={(f, i) => page.saveCount(f, i)} onNext={nextCounted} error={page.countsError} />{/key}

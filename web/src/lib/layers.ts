@@ -11,7 +11,7 @@ export interface LayersState { status: LayersStatus; version: string; layers: Fi
 /** Groups in display order, most useful first; anything the server adds that is not listed goes last. */
 export const GROUPS: { id: string; label: string }[] = [
   { id: 'original', label: 'Original' }, { id: 'erasure', label: 'Erasure' }, { id: 'gamma', label: 'Gamma' },
-  { id: 'contrast', label: 'Contrast' }, { id: 'ink', label: 'Ink' }, { id: 'colour', label: 'Colour' },
+  { id: 'contrast', label: 'Contrast' }, { id: 'ink', label: 'Ink' }, { id: 'colour', label: 'Colour' }, { id: 'channels', label: 'Channels' },
   { id: 'decorrelation', label: 'Decorrelation' }, { id: 'multispectral', label: 'Multispectral' }, { id: 'binarised', label: 'Binarised' },
 ];
 export const groupLabel = (g: string) => GROUPS.find((x) => x.id === g)?.label ?? (isValidId(g) ? g : 'Other');
@@ -145,7 +145,7 @@ export function saveStrokePref(p: StrokePref): void {
 // --- quick filters ---------------------------------------------------------------------------
 
 /** The filters people reach for first, in this order: the layer whose id or label matches. */
-export const QUICK_FILTERS: RegExp[] = [/invert/i, /gamma[\s_-]*4|gamma4|\bg4\b/i, /erasure/i];
+export const QUICK_FILTERS: RegExp[] = [/invert/i, /gamma[\s_-]*4|gamma4|\bg4\b/i, /erasure/i, /local[\s_-]*contrast/i];
 
 /** The quick filters present in the list, in the order above (a layer is listed once). */
 export function quickLayers(layers: FilterLayer[]): FilterLayer[] {

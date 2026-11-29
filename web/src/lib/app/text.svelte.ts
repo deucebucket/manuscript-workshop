@@ -3,7 +3,7 @@ import { api } from '../api';
 import { isAlphabetLayer, sortAlphabets } from '../alphabet';
 import { codePoints, parseCmap } from '../coverage';
 import { fontOptions, loadChoice, pickVariant, saveChoice, variantLabel, type FontVariant } from '../fontchoice';
-import type { TextMode } from '../research';
+import type { TextMode } from '../findings';
 import type { Nav } from './nav.svelte';
 import type { PageState } from './page.svelte';
 

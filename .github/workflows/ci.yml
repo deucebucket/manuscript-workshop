@@ -28,11 +28,10 @@ jobs:
           persist-credentials: false
       - name: System libraries for the native viewer
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev
-      - name: Toolchain
+      - name: Toolchain (pinned in rust-toolchain.toml)
         run: |
-          rustup toolchain install stable --profile minimal --component clippy
-          rustup default stable
-          rustup target add wasm32-unknown-unknown
+          rustup toolchain install --profile minimal
+          rustup show active-toolchain
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -46,6 +45,8 @@ jobs:
         run: cargo test --workspace --locked
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Clippy with every feature
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - name: First-party add-on builds for the sandbox
         run: cargo build -p addon-counts --release --target wasm32-unknown-unknown --locked
       - name: Add-on template tests and sandbox build
@@ -53,6 +54,28 @@ jobs:
         run: |
           cargo test
           cargo build --release --target wasm32-unknown-unknown
+
+  audit:
+    name: Dependency audit (RustSec, npm)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain (pinned in rust-toolchain.toml)
+        run: rustup toolchain install --profile minimal
+      - name: cargo audit
+        # Fails on any vulnerability; "unmaintained" warnings are listed in SECURITY.md.
+        run: |
+          cargo install cargo-audit --locked --version 0.23.0
+          cargo audit --deny unsound --deny yanked
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: npm audit
+        working-directory: web
+        run: npm audit --audit-level=low
 
   web:
     name: Web (test, check, build)

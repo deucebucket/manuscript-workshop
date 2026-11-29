@@ -21,24 +21,24 @@ fn w<'a>(key: &'a str, page: Option<&'a str>, body: serde_json::Value) -> Record
 #[test]
 fn put_is_idempotent_and_versions_changes() {
     let (_d, s) = open();
-    let (r, ev) = s.put_record(&w("round-1", None, json!({"title": "a"})), &agent()).unwrap();
+    let (r, ev) = s.put_record(&w("note-1", None, json!({"title": "a"})), &agent()).unwrap();
     assert_eq!(r.version, 1);
     let ev = ev.expect("first write emits");
     assert_eq!(ev.kind, EVENT_RECORD_UPDATED);
-    assert_eq!(ev.payload, json!({"collection": "finding", "manuscript": "ms", "key": "round-1", "page": null}));
+    assert_eq!(ev.payload, json!({"collection": "finding", "manuscript": "ms", "key": "note-1", "page": null}));
     // Same body again: nothing written, no event, same version.
-    let (r2, ev2) = s.put_record(&w("round-1", None, json!({"title": "a"})), &agent()).unwrap();
+    let (r2, ev2) = s.put_record(&w("note-1", None, json!({"title": "a"})), &agent()).unwrap();
     assert!(ev2.is_none());
     assert_eq!(r2.version, 1);
     // Changed body: new version; history keeps both.
-    let (r3, ev3) = s.put_record(&w("round-1", None, json!({"title": "b"})), &agent()).unwrap();
+    let (r3, ev3) = s.put_record(&w("note-1", None, json!({"title": "b"})), &agent()).unwrap();
     assert!(ev3.is_some());
     assert_eq!((r3.version, r3.body["title"].clone()), (2, json!("b")));
-    let hist = s.record_history("finding", "ms", "round-1").unwrap();
+    let hist = s.record_history("finding", "ms", "note-1").unwrap();
     assert_eq!(hist.len(), 2);
     assert_eq!(hist[0].body["title"], json!("a"));
     // Moving to a page is a change too.
-    let (r4, ev4) = s.put_record(&w("round-1", Some("f1r"), json!({"title": "b"})), &agent()).unwrap();
+    let (r4, ev4) = s.put_record(&w("note-1", Some("f1r"), json!({"title": "b"})), &agent()).unwrap();
     assert!(ev4.is_some());
     assert_eq!(r4.page.as_deref(), Some("f1r"));
 }

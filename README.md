@@ -2,7 +2,9 @@
 
 A local-first workbench for reading and studying manuscripts page by page, as a native desktop app and a browser UI that share one core.
 
-![The native app in the Reading layout: library, page and inspector panels around a page of the sample codex](docs/screenshots/native-reading.png)
+![The native app in the Reading layout, in the dark theme: library, page and inspector panels around a page of Beinecke MS 408](docs/screenshots/native-reading.png)
+
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
 
 
 ## Contents
@@ -14,6 +16,7 @@ A local-first workbench for reading and studying manuscripts page by page, as a 
    - [Library and page navigation](#library-and-page-navigation)
    - [Deep zoom, caching and offline use](#deep-zoom-caching-and-offline-use)
    - [Overlays and layers](#overlays-and-layers)
+   - [Image filters](#image-filters)
    - [Transcriptions and alignment](#transcriptions-and-alignment)
    - [Notes and findings](#notes-and-findings)
    - [Docking workspace and layouts](#docking-workspace-and-layouts)
@@ -28,7 +31,8 @@ A local-first workbench for reading and studying manuscripts page by page, as a 
 7. [Add-on development](#add-on-development)
 8. [Security model](#security-model)
 9. [Architecture](#architecture)
-10. [Contributing, licence and acknowledgements](#contributing-licence-and-acknowledgements)
+10. [Image credits](#image-credits)
+11. [Contributing, licence and acknowledgements](#contributing-licence-and-acknowledgements)
 
 ## What it is and who it is for
 
@@ -128,7 +132,9 @@ import is safe to repeat and can be resumed. Details:
 The library panel lists your manuscripts, with progress bars for running
 imports, and the pages of the open manuscript as thumbnails.
 
-![The library panel with the pages of the open manuscript](docs/screenshots/native-reading.png)
+![The library panel with the pages of the open manuscript, Beinecke MS 408](docs/screenshots/native-reading.png)
+
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
 
 **How to use:** pick a manuscript, then a thumbnail; turn pages with the arrow
 keys or Page Up/Down, jump with *Go to page…* (Ctrl+G), and copy a stable page
@@ -137,7 +143,9 @@ what is kept before it asks you to confirm.
 
 ### Deep zoom, caching and offline use
 
-![Deep zoom on a sample page](docs/screenshots/native-deep-zoom.png)
+![Deep zoom into a page of Beinecke MS 408](docs/screenshots/native-deep-zoom.png)
+
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
 
 Every page is cut into a tile pyramid once (in the background after an
 import). The viewer loads only the tiles in view, from local disk, so zooming
@@ -151,7 +159,9 @@ hand; only changed pages are redone.
 
 ### Overlays and layers
 
-![An overlay layer drawn over the page, with its legend and the inspector](docs/screenshots/native-overlays.png)
+![An overlay layer of example line boxes (demo data) drawn over a page, with its legend and the inspector](docs/screenshots/native-overlays.png)
+
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
 
 Overlay layers are vector drawings in the page's pixel frame (lines, outlines,
 boxes), written by you, by scripts through the API, or by add-ons. Each layer
@@ -163,9 +173,43 @@ and opacity in the layers list; click an item to select it (Escape clears).
 Scripts write layers with `PUT /api/manuscripts/{m}/pages/{p}/overlays/{layer}`
 (see [the HTTP API](docs/http-api.md)).
 
+### Image filters
+
+![The native viewer in a split view: the original page left of the divider, the false-colour filter right, with the filter picker and the status bar naming both layers](docs/screenshots/native-filters.png)
+
+Look at a page through another rendering of its image: auto contrast, local contrast (CLAHE),
+sharpen, two gamma curves, inverted, grayscale, red-free, the single colour channels, and false
+colour by decorrelation stretch, which turns faint colour differences such as faded ink into
+strong ones. The filters are built in (pure Rust, no external program, no network), rendered at
+full resolution the first time a page is viewed through them, cached and tiled like the page, so
+you zoom into a filtered page as deep as into the original. A split view wipes between two of
+them. A filter program of your own can replace the built-in set.
+
+| Built-in filter | Shows |
+|---|---|
+| Auto contrast, Local contrast (CLAHE), Sharpen | Faint strokes and uneven lighting |
+| Gamma 0.6 (lighter), Gamma 1.8 (darker) | Dark pages, or marks too faint on a light ground |
+| Inverted, Grayscale | The negative, and lightness alone |
+| Red-free, Red, Green and Blue channel | Red and brown inks against the ground; one channel alone |
+| False colour (decorrelation stretch) | Small colour differences as strong ones; the colours are not the real ones |
+
+![The Filters screen of the browser UI: the original and the false-colour filter split by a divider, with the strip of filter thumbnails](docs/screenshots/web-filters.png)
+
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
+
+**How to use:** in the native app, pick a filter in the picker at the top-left of the viewer
+(`]`/`[` flip through them, `0` goes back to the original; every filter is also a command in the
+palette and the **Filters** menu) and press C to compare two side by side; drag the divider and
+pick the right-hand filter in the second list. In the browser UI press F on a page for the Filters
+screen: click a thumbnail (or use Left and Right) to flip through the filters, switch on
+**Compare** and drag the divider, and press **i** to read what a filter does. Details,
+the algorithms and the `[layers]` settings: [docs/filters.md](docs/filters.md).
+
 ### Transcriptions and alignment
 
-![The Transcribing layout: page image beside its transcription](docs/screenshots/native-transcribing.png)
+![The Transcribing layout: page image beside its transcription (example demo lines)](docs/screenshots/native-transcribing.png)
+
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
 
 Text layers are shown beside the page, line by line. Lines with boxes can be
 highlighted on the image; alignment options control how a text is matched to
@@ -181,16 +225,20 @@ change is kept in an append-only history and shows who made it. Findings are
 longer write-ups about a manuscript with a status, tags and sources, and can be
 searched and exported.
 
-![Notes and findings beside the page in the Transcribing layout](docs/screenshots/native-transcribing.png)
+![Notes and findings beside the page in the Transcribing layout: one example note](docs/screenshots/native-transcribing.png)
+
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
 
 **How to use:** the Notes and findings panel lists what is attached to the
 page in view. In the browser UI press N, then click the page, to pin a note to
-that spot (on a phone, press and hold); the research view lists findings. Export notes per manuscript
+that spot (on a phone, press and hold); the Findings view lists findings. Export notes per manuscript
 with `GET /api/manuscripts/{m}/notes/export`.
 
 ### Docking workspace and layouts
 
 ![The Comparing layout: page, transcription and notes side by side, with import jobs and the log below](docs/screenshots/native-comparing.png)
+
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
 
 Every panel (library, viewer, layers, transcription, notes, inspector, search,
 import jobs, log, settings, add-on panels) is a tab you can dock, split, stack or float
@@ -209,6 +257,8 @@ focused panel; Ctrl+W closes it. The workspace is remembered between runs.
 
 ![The command palette (Ctrl+K) filtering commands as you type](docs/screenshots/native-palette.png)
 
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
+
 Everything the app can do is a command with a name, an icon and optional
 shortcuts, available from the palette, the menus and the toolbars. Add-ons can
 add their own commands.
@@ -219,17 +269,22 @@ windows extra buttons move into an overflow menu. F1 lists every shortcut.
 
 ### Light and dark themes
 
-![The Reading layout in the dark theme](docs/screenshots/native-dark.png)
+<img src="docs/screenshots/native-light.png" alt="The Reading layout in the light theme, at a reduced window size" width="640">
 
-Both front ends follow the system theme by default and share one set of design
-tokens, checked for contrast.
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
+
+The other pictures in this README are in the dark theme.
+
+Both front ends start in the dark theme (page images read best on a dark
+surround); light, and following the system setting, are one switch away. Both
+share one set of design tokens, checked for contrast (WCAG AA) in each theme.
 
 **How to use:** Ctrl+Shift+L switches, or pick System, Light or Dark in the
 settings (`--theme` on the command line).
 
 ### The browser UI
 
-![The browser UI on a desktop: library, page viewer and side panel](docs/screenshots/web-desktop.png)
+![The browser UI on a desktop, in the dark theme: library and page viewer](docs/screenshots/web-desktop.png)
 
 `ws serve` serves the same library to a browser: a one-row top bar, a docked
 viewer toolbar, resizable panels, the command palette, and the Add dialog with
@@ -237,7 +292,7 @@ drag and drop. It installs as an app on phones and tablets.
 
 <p align="center"><img src="docs/screenshots/web-phone.png" alt="The browser UI on a phone-sized screen" width="300"></p>
 
-![The browser UI in the dark theme](docs/screenshots/web-dark.png)
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
 
 **How to use:** `ws serve` and open the address it prints on the same computer.
 For other devices, put an authenticating reverse proxy in front and switch to
@@ -246,6 +301,8 @@ proxy mode (see [security model](docs/security-model.md#proxy-mode)).
 ### Add-ons
 
 ![An installed add-on waiting for approval, with the permissions it asks for](docs/screenshots/native-addon-approval.png)
+
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
 
 Add-ons are WebAssembly modules with a manifest (`addon.toml`) that lists the
 permissions they want: reading pages or records, writing their own records,
@@ -275,8 +332,7 @@ Details: [docs/backup.md](docs/backup.md).
 
 ## Keyboard shortcuts
 
-Native app (the browser UI uses the same keys where the browser allows).
-Press F1 for the full list, including add-on commands.
+Native app. Press F1 for the full list, including add-on commands.
 
 | Keys | Action |
 |---|---|
@@ -292,6 +348,9 @@ Press F1 for the full list, including add-on commands.
 | Ctrl+0 | Actual pixels |
 | M | Mirror page |
 | O | Show or hide overlays |
+| `]` / `[` | Next / previous image filter |
+| `0` | Show the original (no filter) |
+| C | Compare filters in a split view |
 | Escape | Clear selection |
 | Ctrl+Alt+1 / 2 / 3 | Reading / Transcribing / Comparing layout |
 | Ctrl+Shift+F | Float the focused panel in its own window |
@@ -301,11 +360,36 @@ Press F1 for the full list, including add-on commands.
 | F1, ? | Keyboard shortcuts |
 | Ctrl+Q | Quit |
 
+Browser UI (a different set: browsers keep many Ctrl keys for themselves). Press
+`?` or Ctrl+K for the palette, which shows every command with its keys. On a Mac,
+Cmd replaces Ctrl.
+
+| Keys | Action |
+|---|---|
+| Ctrl+K, Ctrl+Shift+P | Command palette |
+| ? | Keyboard shortcuts (in the palette) |
+| Left, Page Up / Right, Page Down | Previous / next page |
+| Ctrl+Home / Ctrl+End | First / last page |
+| `0` | Fit page |
+| `=`, `+` / `-` | Zoom in / out |
+| `[` / `]` | Rotate left / right 90° |
+| M | Mirror page |
+| I | Invert colours |
+| L | Magnifier under the pointer |
+| N | Add a note |
+| T | Text and layers panel |
+| F | Compare filter layers (image filters; on unless turned off) |
+| Ctrl+B | Show or hide the library |
+| Ctrl+Shift+L | Switch light and dark |
+
 ## Install and build
 
-You need [Rust](https://rustup.rs) 1.94 or newer and, for the browser UI,
-[Node.js](https://nodejs.org) 20 or newer. The native app uses egui/eframe 0.35
-on wgpu; add-ons run on wasmtime 47. The database (SQLite) is compiled in.
+You need [rustup](https://rustup.rs) and, for the browser UI,
+[Node.js](https://nodejs.org) 20 or newer. The repository pins Rust 1.95.0 in
+`rust-toolchain.toml`: the first `cargo` command in the checkout installs that
+toolchain next to your others (your default toolchain is not changed). The native
+app uses egui/eframe 0.35 on wgpu; add-ons run on wasmtime 48 (48.0.9 or newer
+carries the current security fixes). The database (SQLite) is compiled in.
 
 ```sh
 cargo build --release -p ws-cli -p ws-native -p ws-mcp
@@ -328,7 +412,7 @@ target/release/ws serve       # the browser UI, at the address it prints
 ```
 
 The native app can also be driven for automation: `--script FILE` runs UI
-actions (add, open-page, command, key, layout, theme, screenshot, ...) and
+actions (add, open-page, command, key, layout, theme, filter, compare, screenshot, ...) and
 `--screenshot FILE` writes a PNG once the view has loaded.
 `tools/make_screenshots` regenerates every picture in this README that way.
 More: [docs/getting-started.md](docs/getting-started.md) and
@@ -338,8 +422,9 @@ More: [docs/getting-started.md](docs/getting-started.md) and
 
 The workshop is local-first out of the box: both listeners bind loopback only,
 a browser on the same computer needs no login (*local mode*), the agent API is
-off, and the assistant, image filters and knowledge-base panels stay hidden
-until you configure them.
+off, and the assistant and knowledge-base panels stay hidden until you
+configure them. The built-in image filters are on (they run no program);
+`[layers] builtin = false` turns them off.
 
 | | Linux and BSD | macOS | Windows |
 |---|---|---|---|
@@ -374,8 +459,11 @@ can unit-test an add-on without the host.
   you list.
 - Configs that can name programs must be owned by you and not writable by
   others; the current directory is never read.
-- Add-ons are sandboxed (no files, network or clock) and need approval per file
-  hash and per permission.
+- Add-on code is sandboxed (no files, network or clock of its own) and needs
+  approval per file hash and per permission. The one way around that is host
+  functions: `write:import` and `read:discover` would let an add-on make the host
+  fetch public URLs, so treat them as network permissions. No shipped host wires
+  an importer today, so those calls answer "import not available".
 - Imports refuse requests to your own machine and local network.
 
 Read [SECURITY.md](SECURITY.md) and [docs/security-model.md](docs/security-model.md)
@@ -409,9 +497,21 @@ before sharing a machine or putting a proxy in front.
 | `ws-import`, `ws-discover`, `ws-library` | Importers, aggregator search, IIIF and the network policy |
 | `ws-texts` | Transcription parsers and page alignment |
 | `ws-tiles`, `ws-overlay` | Tile pyramids and the compact overlay format |
+| `ws-filters` | The built-in image filters (pure Rust, row-parallel) |
 | `ws-addon`, `ws-addon-sdk` | Add-on host (wasmtime) and guest SDK |
 | `ws-mcp` | Optional MCP server for AI agents ([docs/mcp.md](docs/mcp.md)) |
 | `ws-backup` | Snapshots, backup and restore |
+
+## Image credits
+
+The screenshots in this README show a page of a public-domain manuscript, imported through the
+app's own IIIF importer from the library's open-access manifest, with demo overlays, notes and
+transcription lines created for the pictures:
+
+> Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).
+
+`tools/make_screenshots` (see its docstring) regenerates them. The sample pages in `samples/`
+that the tool uses by default are synthetic.
 
 ## Contributing, licence and acknowledgements
 

@@ -4,7 +4,7 @@ use clap::Args as ClapArgs;
 use std::path::PathBuf;
 use std::time::Instant;
 use ws_library::folder::import_folder;
-use ws_library::mirror::{import_iiif, ImportReport, ManifestSource};
+use ws_library::mirror::{import_iiif_with_options, ImportReport, ManifestSource, RetryPolicy};
 use ws_library::net_policy::NetPolicy;
 
 #[derive(ClapArgs)]
@@ -63,7 +63,15 @@ pub fn iiif(ctx: &Ctx, args: IiifArgs) -> Result<(), Box<dyn std::error::Error>>
     let started = Instant::now();
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     // Strict network policy: public hosts only.
-    let report = runtime.block_on(import_iiif(&store, &ctx.cfg.library_dir, &args.slug, source, NetPolicy::default()))?;
+    let report = runtime.block_on(import_iiif_with_options(
+        &store,
+        &ctx.cfg.library_dir,
+        &args.slug,
+        source,
+        NetPolicy::default(),
+        RetryPolicy::default(),
+        ctx.cfg.import.iiif_max_px,
+    ))?;
     if let Some(title) = &args.title {
         // The importer takes the title from the manifest; `--title` overrides it.
         if let Some(mut m) = store.list_manuscripts()?.into_iter().find(|m| m.slug == args.slug) {

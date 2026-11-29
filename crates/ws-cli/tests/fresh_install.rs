@@ -154,17 +154,17 @@ fn sighup_rereads_the_safe_parts_of_the_config() {
     let server = Server(child);
     wait_up(browser);
     let before = features(browser);
-    assert_eq!((before["views"]["counts"].clone(), before["views"]["research"].clone()), (serde_json::json!(false), serde_json::json!(true)));
+    assert_eq!((before["views"]["counts"].clone(), before["views"]["findings"].clone()), (serde_json::json!(false), serde_json::json!(true)));
 
     let mut text = std::fs::read_to_string(home.config()).unwrap();
-    text.push_str("\n[counts]\nfields = [\"leaves\"]\n\n[views]\nresearch = false\n");
+    text.push_str("\n[counts]\nfields = [\"leaves\"]\n\n[views]\nfindings = false\n");
     std::fs::write(home.config(), text).unwrap();
     let pid = server.0.id().to_string();
     assert!(Command::new("kill").args(["-HUP", &pid]).status().unwrap().success());
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         let f = features(browser);
-        if f["views"]["counts"] == true && f["views"]["research"] == false {
+        if f["views"]["counts"] == true && f["views"]["findings"] == false {
             break;
         }
         assert!(Instant::now() < deadline, "SIGHUP did not apply: {f}");
@@ -183,6 +183,6 @@ fn sighup_rereads_the_safe_parts_of_the_config() {
             log.push(l);
         }
     }
-    assert_eq!(features(browser)["views"]["research"], false, "still serving the reloaded parts");
+    assert_eq!(features(browser)["views"]["findings"], false, "still serving the reloaded parts");
     drop(server);
 }

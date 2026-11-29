@@ -1,4 +1,4 @@
-//! Chat messages with the research assistant, grouped by conversation.
+//! Chat messages with the assistant, grouped by conversation.
 use crate::{events, Result, Store, StoreError};
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;

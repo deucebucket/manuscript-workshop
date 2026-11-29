@@ -54,6 +54,20 @@ the page in view.
 | `overlay.meta` | `manuscript?`, `page?` | the page's overlay layers (metadata only) |
 | `records.get` | `collection` (`addon.<id>`), `key`, `manuscript?` | the latest record `{key, version, body, ...}` or null |
 | `records.put` | `collection`, `key`, `body` (any JSON), `manuscript?`, `page?` | `{version, changed}`; writing the same body again changes nothing |
+| `discover.search` | `q`, `source?`, `page?` | per-source search results, errors included. Needs `read:discover` |
+| `import.preview` | `input` (a link; never a local path) | `{plan_id, plan}`. Needs `write:import` |
+| `import.start` | `plan_id`, `edits?` | `{job}`; only the add-on that previewed a plan can start it. Needs `write:import` |
+
+`log` lines are capped at 200 per event (each at 1,000 characters); further
+lines are dropped after one "log truncated" note.
+
+The three import and discovery functions are served by an importer the
+embedding app hands to the host (`AddonHost::set_importer`). No shipped host
+does that today, so they answer `{"err": "import not available"}` after the
+permission check. If a host wires one, `write:import` and `read:discover` let
+an add-on make the host fetch public URLs and query catalogues, which is a
+network egress channel: treat them as network permissions when approving (see
+[permissions.md](permissions.md)).
 
 Records are versioned: every changed write is a new version in the history.
 Writes are authored `agent:addon-<id>`; when caused by a person's action the

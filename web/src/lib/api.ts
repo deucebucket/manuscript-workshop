@@ -67,7 +67,7 @@ export interface DiscoverHit {
 export interface DiscoverSource { source: string; name: string; hits: DiscoverHit[]; error: { kind: string; message: string } | null }
 export interface DiscoverAnswer { sources: DiscoverSource[]; available: string[]; page: number }
 
-/** A versioned research record as the API returns it. */
+/** A versioned record as the API returns it. */
 export interface RecordView<T> { key: string; page: string | null; version: number; author: string; ts_ms: number; data: T }
 export type FindingStatus = 'supported' | 'not_supported' | 'open_lead' | 'mixed' | 'info';
 export interface FindingData {
@@ -75,22 +75,6 @@ export interface FindingData {
   round: string | null; region: Region | null;
 }
 export type Finding = RecordView<FindingData>;
-export type Verdict = 'pass' | 'fail' | 'mixed' | 'inconclusive' | 'info';
-export interface Chart { kind: 'bar'; title: string; labels: string[]; values: number[] }
-export interface TestDefData {
-  name: string; round: string | null; explanation: string; controls: string; rule: string;
-  source: string | null; order: number; tags: string[];
-}
-export interface TestResultData {
-  test: string; page: string | null; verdict: Verdict; summary: string;
-  numbers: Record<string, number | string>; chart: Chart | null; source: string | null;
-}
-export interface TestSummary { key: string; test: RecordView<TestDefData>; result: RecordView<TestResultData> | null; pages_with_results: number }
-export interface TestDetail {
-  key: string; test: RecordView<TestDefData>; result: RecordView<TestResultData> | null;
-  history: RecordView<TestResultData>[]; page_results: RecordView<TestResultData>[];
-}
-export interface PageTest { key: string; name: string; round: string | null; result: RecordView<TestResultData> }
 export interface LineBox { x: number; y: number; w: number; h: number }
 /** One reading unit with the reader's confidence (machine readings only). */
 export interface Glyph { t: string; conf?: number; box?: LineBox; /** Per-unit flags, e.g. `missed`, `no-ink`, `disagrees-all`. */ f?: string[] }
@@ -155,9 +139,6 @@ export const api = {
     return call<Finding[]>(`/api/manuscripts/${enc(m)}/findings${qs ? `?${qs}` : ''}`);
   },
   findingHistory: (m: string, key: string) => call<Finding[]>(`/api/manuscripts/${enc(m)}/findings/${enc(key)}/history`),
-  tests: (m: string) => call<TestSummary[]>(`/api/manuscripts/${enc(m)}/tests`),
-  test: (m: string, key: string) => call<TestDetail>(`/api/manuscripts/${enc(m)}/tests/${enc(key)}`),
-  pageTests: (m: string, p: string) => call<PageTest[]>(`/api/manuscripts/${enc(m)}/pages/${enc(p)}/tests`),
   presets: (m: string) => call<Palette>(`/api/manuscripts/${enc(m)}/presets`),
   putPresets: (m: string, p: Palette) => call<Palette>(`/api/manuscripts/${enc(m)}/presets`, json('PUT', { groups: p.groups, templates: p.templates })),
   notesExportUrl: (m: string, csv = false) => `/api/manuscripts/${enc(m)}/notes/export${csv ? '?format=csv' : ''}`,

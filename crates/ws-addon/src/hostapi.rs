@@ -41,6 +41,9 @@ pub struct HostApi {
 
 type Res = Result<Value, String>;
 
+/// At most this many `log` lines are kept per event.
+const MAX_LOG_LINES: usize = 200;
+
 impl HostApi {
     /// `granted`: the effective permissions (see `approvals::resolve`), never the manifest's own request.
     pub fn new(store: Store, manifest: &Manifest, granted: Vec<String>, settings: Value) -> HostApi {
@@ -132,7 +135,12 @@ impl HostApi {
             "host.info" => Ok(json!({"api": ws_addon_sdk::API_VERSION, "addon": self.id, "permissions": self.perms})),
             "log" => {
                 let line = args.get("msg").and_then(Value::as_str).or_else(|| args.as_str()).unwrap_or_default();
-                self.log.push(line.chars().take(1000).collect());
+                // Cap the lines kept per event; note the truncation once.
+                match self.log.len().cmp(&MAX_LOG_LINES) {
+                    std::cmp::Ordering::Less => self.log.push(line.chars().take(1000).collect()),
+                    std::cmp::Ordering::Equal => self.log.push(format!("(log truncated: more than {MAX_LOG_LINES} lines in one event)")),
+                    std::cmp::Ordering::Greater => {}
+                }
                 Ok(Value::Null)
             }
             "page.get" => {

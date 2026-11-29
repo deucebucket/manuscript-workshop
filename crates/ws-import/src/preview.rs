@@ -10,6 +10,7 @@ use crate::resolver::{HtmlResolver, ManifestResolver};
 use serde_json::Value;
 use std::path::Path;
 use ws_library::iiif::parse_manifest;
+use ws_library::iiif_image::{target_size, DEFAULT_MAX_PX};
 use ws_library::mirror::MAX_MANIFEST_BYTES;
 use ws_library::net_policy::RemoteUrl;
 
@@ -39,7 +40,7 @@ pub fn preview(input: &str, ctx: &PreviewCtx) -> Result<ImportPlan> {
     let plan = match detect(input)? {
         SourceKind::Folder => local::folder(Path::new(input))?,
         SourceKind::Zip => local::zip(Path::new(input))?,
-        SourceKind::Pdf => local::pdf(Path::new(input), ctx.pdf_renderer.as_ref())?,
+        SourceKind::Pdf => local::pdf(Path::new(input), ctx.pdf_renderer.as_ref(), &ctx.pdf_limits)?,
         SourceKind::Catalogue => local::catalogue_file(Path::new(input))?,
         SourceKind::IiifManifest | SourceKind::IiifCollection => iiif(input, ctx, false, false)?,
         SourceKind::WebPage => web_page(input, ctx)?,
@@ -117,7 +118,7 @@ fn iiif(input: &str, ctx: &PreviewCtx, resolved: bool, remote: bool) -> Result<I
         (v, None)
     };
     match json_kind(&value) {
-        Some(SourceKind::IiifManifest) => manifest_plan(&value, input, source_url),
+        Some(SourceKind::IiifManifest) => manifest_plan(&value, input, source_url, ctx.iiif_max_px.unwrap_or(DEFAULT_MAX_PX)),
         Some(SourceKind::IiifCollection) => collection_plan(&value, input, source_url, &fetcher),
         _ => Err(ImportError::Manifest(format!("{input}: not an IIIF manifest or collection"))),
     }
@@ -137,7 +138,7 @@ fn carry_notes(plan: &mut ImportPlan) {
     }
 }
 
-fn manifest_plan(v: &Value, input: &str, source_url: Option<String>) -> Result<ImportPlan> {
+fn manifest_plan(v: &Value, input: &str, source_url: Option<String>, max_px: u32) -> Result<ImportPlan> {
     let parsed = parse_manifest(v).map_err(|e| ImportError::Manifest(format!("{input}: {e}")))?;
     if parsed.canvases.len() > MAX_CANVASES {
         return Err(ImportError::Manifest(format!("{input}: {} canvases; the limit is {MAX_CANVASES}", parsed.canvases.len())));
@@ -151,15 +152,23 @@ fn manifest_plan(v: &Value, input: &str, source_url: Option<String>) -> Result<I
     if meta.manifest_id.is_none() {
         meta.manifest_id = meta.source_url.clone();
     }
+    let (mut serviced, mut capped) = (0usize, 0usize);
     let pages = parsed
         .canvases
         .into_iter()
-        .map(|c| PlannedPage {
-            label: c.label,
-            source: PageSource::Url(c.full_url),
-            width: Some(c.width),
-            height: Some(c.height),
-            sha256: None,
+        .map(|c| {
+            // From an image service the full image is fetched, at the canvas size or the cap.
+            let size = if c.service.is_some() { target_size((c.width, c.height), max_px) } else { (c.width, c.height) };
+            serviced += usize::from(c.service.is_some());
+            capped += usize::from(c.service.is_some() && size != (c.width, c.height));
+            PlannedPage {
+                label: c.label,
+                source: PageSource::Url(c.full_url),
+                width: Some(size.0),
+                height: Some(size.1),
+                sha256: None,
+                service: c.service,
+            }
         })
         .collect();
     let mut plan = ImportPlan {
@@ -172,6 +181,11 @@ fn manifest_plan(v: &Value, input: &str, source_url: Option<String>) -> Result<I
         collection_entries: Vec::new(),
     };
     carry_notes(&mut plan);
+    if capped > 0 {
+        plan.warnings.push(format!(
+            "{capped} of {serviced} page image(s) are larger than the {max_px}px limit (iiif_max_px) and will be fetched scaled down to it"
+        ));
+    }
     Ok(plan)
 }
 

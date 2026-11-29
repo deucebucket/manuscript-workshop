@@ -16,7 +16,7 @@ CREATE TABLE records (
 CREATE INDEX records_latest ON records(collection, manuscript, key, id);
 CREATE INDEX records_page ON records(collection, manuscript, page);
 
--- Chat with the research assistant: one row per message, grouped by conversation.
+-- Chat with the assistant: one row per message, grouped by conversation.
 CREATE TABLE chat_messages (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     conversation TEXT NOT NULL,

@@ -7,6 +7,7 @@ mod applog;
 mod automate;
 mod commands;
 mod dialogs;
+mod filters;
 mod frame;
 mod import;
 mod instance;
@@ -32,7 +33,9 @@ struct Cli {
     /// searched unless `--dev` is given.
     #[arg(long)]
     config: Option<PathBuf>,
-    /// Developer convenience: inside a workshop source checkout, use its `workshop/config/workshop.toml`.
+    /// Developer convenience: inside a workshop source checkout, use the checkout's
+    /// `config/workshop.toml` (create it from `config/workshop.example.toml`). Without that file
+    /// the normal lookup is used, with a warning.
     #[arg(long)]
     dev: bool,
     /// Use this data directory (database, library) instead of the config's.
@@ -119,6 +122,8 @@ pub struct RunOptions {
     /// Another app holds this data directory.
     pub other_instance: bool,
     pub script: Option<script::Script>,
+    /// Image filters: which renderer and where the renderings are cached.
+    pub filters: filters::Setup,
 }
 
 /// The web app on this machine: the browser listener, with a wildcard bind read as loopback.
@@ -211,6 +216,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         web_url: native.web_url.clone().or_else(|| Some(default_web_url(cfg.browser_bind))),
         other_instance: false,
         script,
+        filters: filters::Setup::from_config(&cfg),
     };
     // One app per data directory (automation runs only read, so they skip the lock).
     let mut opts = opts;

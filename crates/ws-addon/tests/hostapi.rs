@@ -130,3 +130,17 @@ fn new_record_without_page_arg_is_stored_on_context_page() {
     a.call("records.put", json!({"collection": "addon.t", "key": "n", "body": {}})).unwrap();
     assert_eq!(s.get_record("addon.t", MS, "n").unwrap().unwrap().page.as_deref(), Some(PG));
 }
+
+#[test]
+fn log_lines_are_capped_per_event() {
+    let (_d, _s, mut a) = api("", &[]);
+    for i in 0..5000 {
+        a.call("log", json!({"msg": format!("line {i}")})).unwrap();
+    }
+    let log = a.take_log();
+    assert_eq!(log.len(), 201, "200 lines plus one truncation note");
+    assert_eq!(log[199], "line 199");
+    assert!(log[200].contains("truncated"));
+    a.call("log", json!({"msg": "again"})).unwrap();
+    assert_eq!(a.take_log(), vec!["again"], "the cap is per event");
+}

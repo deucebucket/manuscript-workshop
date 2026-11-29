@@ -5,7 +5,7 @@ const flag = (k: string) => { try { return localStorage.getItem(k) === '1'; } ca
 const setFlag = (k: string, v: boolean) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch { /* blocked storage */ } };
 
 export class Ui {
-  /** The side panel (research, saved items, counts); notes open in the same place. */
+  /** The side panel (findings, saved items, counts); notes open in the same place. */
   panel = $state<SidePanel>(null);
   tagsOpen = $state(false);
   textToolsOpen = $state(false);

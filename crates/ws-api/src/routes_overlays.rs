@@ -1,6 +1,6 @@
 //! Overlay layers for reading: the page's layer list (no bodies decoded), one record with an
 //! ETag, and the merged binary form (WSOV) shared with the native app. Writes stay in
-//! `routes_research`.
+//! `routes_records`.
 use crate::error::{blocking, ApiError, ApiResult};
 use crate::routes_library::require_page;
 use crate::AppState;

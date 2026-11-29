@@ -102,6 +102,7 @@ impl Fixture {
             backup: Default::default(),
             assistant: None,
             layers: None,
+            #[cfg(feature = "extras")]
             kb: None,
             discover: ws_discover::DiscoverConfig { enabled: vec![], ..Default::default() },
             import: Default::default(),

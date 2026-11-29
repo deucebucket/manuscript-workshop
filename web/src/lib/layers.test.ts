@@ -193,3 +193,37 @@ describe('usefulness order, partial renders and pinned filters', () => {
     expect(blocks[1].layers.map((l) => l.id)).toEqual(['pca3']);
   });
 });
+
+describe('the built-in filter set', () => {
+  // The answer of a server with no external renderer (`ws-filters`, version builtin-1).
+  const key = 'builtin-1-ab12cd34';
+  const B = (id: string, label: string, group: string) => ({ id, label, group, info: `About ${label}.`, iiif: `/iiif-layers/sample-codex/f1r/${key}/${id}/info.json` });
+  const answer = {
+    status: 'ready', version: 'builtin-1', layers: [
+      B('contrast', 'Auto contrast', 'contrast'), B('local-contrast', 'Local contrast', 'contrast'), B('sharpen', 'Sharpen', 'contrast'),
+      B('gamma', 'Gamma 0.6 (lighter)', 'gamma'), B('gamma-dark', 'Gamma 1.8 (darker)', 'gamma'), B('invert', 'Inverted', 'colour'),
+      B('grayscale', 'Grayscale', 'colour'), B('false-colour', 'False colour (decorrelation stretch)', 'decorrelation'),
+      B('red-free', 'Red-free', 'channels'), B('channel-red', 'Red channel', 'channels'), B('channel-green', 'Green channel', 'channels'), B('channel-blue', 'Blue channel', 'channels'),
+    ],
+  };
+  it('keeps every built-in layer with its label, grouped with readable group names', async () => {
+    const { parseLayers, groupLayers, groupLabel } = await import('./layers');
+    const s = parseLayers(answer, 'sample-codex', 'f1r');
+    expect(s.layers).toHaveLength(12);
+    expect(s.version).toBe('builtin-1');
+    expect(s.layers.find((l) => l.id === 'false-colour')?.label).toBe('False colour (decorrelation stretch)');
+    expect(s.layers[0].base).toBe(`/iiif-layers/sample-codex/f1r/${key}/gamma`);   // gamma group ranks first
+    expect(groupLayers(s.layers).map((g) => g.label)).toEqual(['Gamma', 'Contrast', 'Colour', 'Channels', 'Decorrelation']);
+    expect(groupLabel('channels')).toBe('Channels');
+  });
+  it('offers Inverted and Local contrast as quick filters', async () => {
+    const { parseLayers, quickLayers } = await import('./layers');
+    const s = parseLayers(answer, 'sample-codex', 'f1r');
+    expect(quickLayers(s.layers).map((l) => l.id)).toEqual(['invert', 'local-contrast']);
+  });
+  it('splits a built-in layer against the original', async () => {
+    const { pickCompare, splitClip } = await import('./layers');
+    expect(pickCompare('original', 'invert', 'b', 'false-colour')).toEqual({ a: 'original', b: 'false-colour' });
+    expect(splitClip(0.5, { left: 0, width: 1 }, { left: 0, width: 1 }, 600, 400)).toEqual({ x: 300, y: 0, w: 300, h: 400 });
+  });
+});

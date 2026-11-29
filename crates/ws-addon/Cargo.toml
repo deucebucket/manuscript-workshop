@@ -2,6 +2,8 @@
 name = "ws-addon"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
 description = "Host side of the workshop add-on API v0: manifests, capability-checked host calls, built-in and wasmtime loaders."
 
 [dependencies]
@@ -13,7 +15,10 @@ serde_json.workspace = true
 toml.workspace = true
 thiserror.workspace = true
 sha2.workspace = true
-wasmtime = { version = "47", default-features = false, features = ["cranelift", "runtime", "std"] }
+wasmtime = { version = "48.0.9", default-features = false, features = ["cranelift", "runtime", "std"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [dev-dependencies]
 addon-counts = { path = "../../addons/counts" }

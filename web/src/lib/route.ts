@@ -1,27 +1,39 @@
 import { isValidId } from './layers';
 
-export type View = 'page' | 'research' | 'tests' | 'chat' | 'lab' | 'fonts' | 'explore' | 'groups' | 'filters' | 'atlas' | 'compare' | 'label';
+/** The views every build has. Other names are views an extra adds (see extras.ts). */
+export type CoreView = 'page' | 'findings' | 'chat' | 'filters' | 'compare';
+// eslint-disable-next-line @typescript-eslint/ban-types
+export type View = CoreView | (string & {});
 /** `l` and `c` (filters view only): the shown layer and the layer compared against it.
  *  `a` and `b` (compare view only): left and right reading targets (`page:<id>` or `item:<key>`). */
 export interface Route { m: string | null; p: string | null; view: View; t: string | null; l?: string | null; c?: string | null; a?: string | null; b?: string | null }
 
 const empty = (view: View = 'page'): Route => ({ m: null, p: null, view, t: null });
 
+/** A view name in a route: lower case letters, digits and dashes. */
+const NAME = /^[a-z][a-z0-9-]{0,39}$/;
+/** Names that are parts of other routes, never views. */
+const RESERVED = new Set(['m', 'p', 'page', 'chat', 'filters']);
+
 /**
- * `#/m/<slug>/p/<page>` (page view; both parts optional), `#/m/<slug>/research`,
- * `#/m/<slug>/tests[/<key>]`, `#/m/<slug>/explore[/<section>[/<key>]]`, `#/chat` (the pop-out chat). `#/lab`, `#/research`,
- * `#/tests` and `#/explore` name a view without a manuscript (install shortcuts): the app fills in the first manuscript.
- * Anything else is the empty route.
- * `#/m/<slug>/p/<page>/filters[?l=<layer>&c=<layer>]` is the filters view of a page (ids that fail the id grammar are dropped).
- * `#/m/<slug>/atlas[/<type>[/<tab>]]` is the atlas view (`t` is `<type>` or `<type>/<tab>`).
+ * `#/m/<slug>/p/<page>` (page view; both parts optional), `#/m/<slug>/<view>[/<part>[/<part>]]` (any
+ * other view; `t` is the parts joined with `/`), `#/chat` (the pop-out chat). `#/<view>` names a view
+ * without a manuscript (install shortcuts): the app fills in the last or first manuscript.
+ * `#/m/<slug>/p/<page>/filters[?l=<layer>&c=<layer>]` is the filters view of a page (ids that fail
+ * the id grammar are dropped); `#/m/<slug>/compare[?a=…&b=…]` the side-by-side view.
+ * `aliases` maps old view names to current ones. Anything else is the empty route.
  */
-export function parseHash(hash: string): Route {
+export function parseHash(hash: string, aliases: Record<string, View> = {}): Route {
   const [path, query = ''] = hash.replace(/^#/, '').split('?', 2);
   const h = path;
+  const name = (s: string): View | null => {
+    const v = aliases[s] ?? s;
+    return NAME.test(v) && !RESERVED.has(v) ? v : null;
+  };
   if (/^\/chat\/?$/.test(h)) return empty('chat');
-  const bare = /^\/(lab|research|tests|fonts|explore|groups|atlas|compare)\/?$/.exec(h);
-  if (bare) return empty(bare[1] as View);
   const d = decodeURIComponent;
+  const bare = /^\/([^/]+)\/?$/.exec(h);
+  if (bare) { const v = name(bare[1]); return v ? empty(v) : empty(); }
   let mt = /^\/m\/([^/]+)\/compare\/?$/.exec(h);
   if (mt) {
     const q = new URLSearchParams(query);
@@ -32,25 +44,12 @@ export function parseHash(hash: string): Route {
     const q = new URLSearchParams(query), id = (k: string) => { const v = q.get(k); return v && isValidId(v) ? v : null; };
     return { m: d(mt[1]), p: d(mt[2]), view: 'filters', t: null, l: id('l'), c: id('c') };
   }
-  mt = /^\/m\/([^/]+)\/research\/?$/.exec(h);
-  if (mt) return { m: d(mt[1]), p: null, view: 'research', t: null };
-  mt = /^\/m\/([^/]+)\/lab(?:\/([^/]+))?\/?$/.exec(h);
-  if (mt) return { m: d(mt[1]), p: null, view: 'lab', t: mt[2] ? d(mt[2]) : null };
-  mt = /^\/m\/([^/]+)\/groups(?:\/([^/]+))?\/?$/.exec(h);
-  if (mt) return { m: d(mt[1]), p: null, view: 'groups', t: mt[2] ? d(mt[2]) : null };
-  mt = /^\/m\/([^/]+)\/fonts(?:\/([^/]+))?\/?$/.exec(h);
-  if (mt) return { m: d(mt[1]), p: null, view: 'fonts', t: mt[2] ? d(mt[2]) : null };
-  mt = /^\/m\/([^/]+)\/explore((?:\/[^/]+){0,2})\/?$/.exec(h);
-  if (mt) return { m: d(mt[1]), p: null, view: 'explore', t: mt[2] ? mt[2].slice(1).split('/').map(d).join('/') : null };
-  mt = /^\/m\/([^/]+)\/atlas((?:\/[^/]+){0,2})\/?$/.exec(h);
-  if (mt) return { m: d(mt[1]), p: null, view: 'atlas', t: mt[2] ? mt[2].slice(1).split('/').map(d).join('/') : null };
-  mt = /^\/m\/([^/]+)\/label\/?$/.exec(h);
-  if (mt) return { m: d(mt[1]), p: null, view: 'label', t: null };
-  mt = /^\/m\/([^/]+)\/tests(?:\/([^/]+))?\/?$/.exec(h);
-  if (mt) return { m: d(mt[1]), p: null, view: 'tests', t: mt[2] ? d(mt[2]) : null };
   mt = /^\/m\/([^/]+)(?:\/p\/([^/]+))?\/?$/.exec(h);
-  if (!mt) return empty();
-  return { m: d(mt[1]), p: mt[2] ? d(mt[2]) : null, view: 'page', t: null };
+  if (mt) return { m: d(mt[1]), p: mt[2] ? d(mt[2]) : null, view: 'page', t: null };
+  mt = /^\/m\/([^/]+)\/([^/]+)((?:\/[^/]+){0,2})\/?$/.exec(h);
+  const v = mt ? name(mt[2]) : null;
+  if (!mt || !v) return empty();
+  return { m: d(mt[1]), p: null, view: v, t: mt[3] ? mt[3].slice(1).split('/').map(d).join('/') : null };
 }
 
 export function formatHash(r: Partial<Route> & { m: string | null }): string {
@@ -72,20 +71,13 @@ export function formatHash(r: Partial<Route> & { m: string | null }): string {
     const qs = q.toString();
     return `${base}/compare${qs ? `?${qs}` : ''}`;
   }
-  if (view === 'research') return `${base}/research`;
-  if (view === 'label') return `${base}/label`;
-  if (view === 'tests') return r.t ? `${base}/tests/${encodeURIComponent(r.t)}` : `${base}/tests`;
-  if (view === 'groups') return r.t ? `${base}/groups/${encodeURIComponent(r.t)}` : `${base}/groups`;
-  if (view === 'fonts') return r.t ? `${base}/fonts/${encodeURIComponent(r.t)}` : `${base}/fonts`;
-  if (view === 'explore') return r.t ? `${base}/explore/${r.t.split('/').map(encodeURIComponent).join('/')}` : `${base}/explore`;
-  if (view === 'atlas') return r.t ? `${base}/atlas/${r.t.split('/').map(encodeURIComponent).join('/')}` : `${base}/atlas`;
-  if (view === 'lab') return r.t ? `${base}/lab/${encodeURIComponent(r.t)}` : `${base}/lab`;
-  return r.p ? `${base}/p/${encodeURIComponent(r.p)}` : base;
+  if (view === 'page' || view === 'filters') return r.p ? `${base}/p/${encodeURIComponent(r.p)}` : base;
+  return r.t ? `${base}/${view}/${r.t.split('/').map(encodeURIComponent).join('/')}` : `${base}/${view}`;
 }
 
 /** localStorage key of the manuscript last opened (install shortcuts like `#/lab` reopen it). */
 export const LAST_MS_KEY = 'ws-last-manuscript';
-/** The manuscript a bare route (`#/lab`, `#/research`, …) opens: the last one used, else the first. */
+/** The manuscript a bare route (`#/lab`, `#/findings`, …) opens: the last one used, else the first. */
 export function pickManuscript(slugs: string[], last: string | null): string | null {
   if (last && slugs.includes(last)) return last;
   return slugs[0] ?? null;

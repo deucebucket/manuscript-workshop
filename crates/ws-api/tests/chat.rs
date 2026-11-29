@@ -26,14 +26,13 @@ fn with_assistant(mut fx: Fixture) -> Fixture {
     p.set_mode(0o755);
     std::fs::set_permissions(&script, p).unwrap();
     std::fs::create_dir_all(fx.dir.path().join("docs")).unwrap();
-    std::fs::write(fx.dir.path().join("docs/HANDOFF.md"), "SOURCE TEXT").unwrap();
+    std::fs::write(fx.dir.path().join("docs/OVERVIEW.md"), "SOURCE TEXT").unwrap();
     let mut cfg = (*fx.state.cfg).clone();
     cfg.assistant = Some(ws_api::AssistantConfig {
         command: vec![script.to_string_lossy().into_owned()],
         root: fx.dir.path().to_path_buf(),
         workdir: None,
-        sources: vec!["docs/HANDOFF.md".into()], label: None, author: None
-    });
+        sources: vec!["docs/OVERVIEW.md".into()], label: None, author: None, args: Some(vec!["chat".into(), "--messages".into(), "{messages}".into(), "{grounded}".into()]), grounded_args: Some(vec!["--grounded".into()]) });
     fx.state.cfg = std::sync::Arc::new(cfg);
     fx
 }
@@ -79,7 +78,7 @@ async fn a_conversation_keeps_history_and_attaches_page_context() {
     send(fx.agent(), Method::PUT, &format!("/api/manuscripts/{MS}/pages/{PAGE}/text/diplomatic"), &[("Authorization", &fx.bearer())],
          Some(json!({"label": "Diplomatic", "lines": [{"n": "1", "text": "lorem ipsum"}]}))).await;
 
-    let r = post(&fx, "c1", json!({"text": "first?", "page_id": format!("{MS}/{PAGE}"), "attach_page": true, "source": "docs/HANDOFF.md"})).await;
+    let r = post(&fx, "c1", json!({"text": "first?", "page_id": format!("{MS}/{PAGE}"), "attach_page": true, "source": "docs/OVERVIEW.md"})).await;
     assert_eq!(r.status, StatusCode::ACCEPTED, "{:?}", String::from_utf8_lossy(&r.body));
     assert_eq!(r.json()["position"], json!(0));
     let msgs = wait_for(&fx, "c1", 2).await;

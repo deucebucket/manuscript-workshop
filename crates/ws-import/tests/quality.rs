@@ -3,7 +3,6 @@
 mod common;
 use common::*;
 use std::io::Write;
-use std::path::Path;
 use ws_core::Source;
 use ws_import::{interrupted, preview, resume, ImportError, JobState, MetadataEdits};
 
@@ -117,11 +116,14 @@ fn the_source_records_its_real_kind_and_a_stable_path() {
     let plan = preview(&zip_path.to_string_lossy(), &env.ctx.preview_ctx()).unwrap();
     done(ws_import::start(plan, MetadataEdits::default(), &env.ctx).unwrap());
     let ms = env.store.list_manuscripts().unwrap();
-    assert!(matches!(&ms[0].source, Source::Zip { path } if Path::new(path).is_absolute() && path.ends_with("pages.zip")), "{:?}", ms[0].source);
+    assert_eq!(ms[0].source, Source::Zip { path: "pages.zip".into() }, "only the file's own name is recorded");
     let prov = std::fs::read_to_string(env.library.join("manuscripts/pages/provenance.json")).unwrap();
     assert!(prov.contains("\"type\": \"zip\""), "{prov}");
+    let home = env.dir.path().to_string_lossy().into_owned();
+    assert!(!prov.contains(&home), "provenance.json holds a directory of this machine: {prov}");
+    assert!(prov.contains("\"source_url\": \"pages.zip!/a.jpg\""), "{prov}");
 
-    // A source inside the library is recorded relative to the library root.
+    // A source inside the library is recorded by its name too.
     let inside = env.library.join("incoming");
     std::fs::create_dir_all(&inside).unwrap();
     write_image(&inside.join("x.png"), 32, 32, 9);

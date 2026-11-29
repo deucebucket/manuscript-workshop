@@ -195,9 +195,11 @@ pub fn tokens() -> &'static Tokens {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ThemePref {
-    #[default]
+    /// Follow the desktop's setting.
     System,
     Light,
+    /// The default: manuscript images read best on a dark surround.
+    #[default]
     Dark,
 }
 

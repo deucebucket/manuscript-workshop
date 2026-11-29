@@ -367,7 +367,8 @@ fn run(e: &mut Entry, event: &Event, ctx: Ctx) -> Result<Reply, AddonError> {
     };
     match out {
         Ok(reply) => {
-            if reply.panel.is_some() {
+            // A panel needs `ui:panel`, like commands need `ui:tool`; without it none is kept or drawn.
+            if reply.panel.is_some() && e.resolved.granted.iter().any(|p| p == "ui:panel") {
                 e.panel = reply.panel.clone();
             }
             if let Some(cmds) = &reply.commands {

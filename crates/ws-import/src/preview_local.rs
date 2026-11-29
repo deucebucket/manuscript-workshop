@@ -56,6 +56,7 @@ fn single_image(path: &Path) -> Result<ImportPlan> {
             width: Some(w),
             height: Some(h),
             sha256,
+            service: None,
         }),
         Err(why) => plan.warnings.push(format!("{name}: cannot be imported ({why})")),
     }
@@ -90,6 +91,7 @@ pub(crate) fn folder(dir: &Path) -> Result<ImportPlan> {
                     width: Some(w),
                     height: Some(h),
                     sha256: None,
+                    service: None,
                 })
             } else {
                 inspect(path).map(|f| PlannedPage {
@@ -98,6 +100,7 @@ pub(crate) fn folder(dir: &Path) -> Result<ImportPlan> {
                     width: Some(f.width),
                     height: Some(f.height),
                     sha256: Some(f.sha256),
+                    service: None,
                 })
             };
             (name.clone(), page)
@@ -125,7 +128,7 @@ pub(crate) fn zip(path: &Path) -> Result<ImportPlan> {
     names.sort_by(|a, b| natural_cmp(a, b));
     let mut plan = empty_plan(SourceKind::Zip, path, title_of(path));
     plan.warnings.extend(notes);
-    let mut loader = Loader::new(None);
+    let mut loader = Loader::new(None, Default::default());
     for name in names {
         let source = PageSource::ZipEntry { archive: path.to_path_buf(), name: name.clone() };
         match loader.load(&source).and_then(|(bytes, _)| Ok((dimensions(&bytes)?, hex(&Sha256::digest(&bytes))))) {
@@ -135,6 +138,7 @@ pub(crate) fn zip(path: &Path) -> Result<ImportPlan> {
                 width: Some(w),
                 height: Some(h),
                 sha256: Some(sha),
+                service: None,
             }),
             Err(why) => plan.warnings.push(format!("{name}: skipped ({why})")),
         }
@@ -145,13 +149,13 @@ pub(crate) fn zip(path: &Path) -> Result<ImportPlan> {
     Ok(plan)
 }
 
-pub(crate) fn pdf(path: &Path, renderer: Option<&PdfRenderer>) -> Result<ImportPlan> {
-    let doc = pdf::open(path).map_err(|msg| ImportError::Pdf { path: path.to_path_buf(), msg })?;
+pub(crate) fn pdf(path: &Path, renderer: Option<&PdfRenderer>, limits: &pdf::PdfLimits) -> Result<ImportPlan> {
+    let doc = pdf::open(path, limits).map_err(|msg| ImportError::Pdf { path: path.to_path_buf(), msg })?;
     let mut plan = empty_plan(SourceKind::Pdf, path, title_of(path));
     for (i, id) in pdf::page_ids(&doc).into_iter().enumerate() {
         let n = i + 1;
         let source = PageSource::PdfPage { pdf: path.to_path_buf(), index: i as u32 };
-        match pdf::extract_page(&doc, id) {
+        match pdf::extract_page(&doc, id, limits) {
             Ok(img) => {
                 let dims = dimensions(&img.bytes);
                 let (width, height) = dims.map_or((None, None), |(w, h)| (Some(w), Some(h)));
@@ -161,11 +165,12 @@ pub(crate) fn pdf(path: &Path, renderer: Option<&PdfRenderer>) -> Result<ImportP
                     width,
                     height,
                     sha256: Some(hex(&Sha256::digest(&img.bytes))),
+                    service: None,
                 });
             }
             Err(why) if renderer.is_some() => {
                 plan.warnings.push(format!("page {n}: {why}; it will be rendered with the configured renderer"));
-                plan.pages.push(PlannedPage { label: format!("p{n}"), source, width: None, height: None, sha256: None });
+                plan.pages.push(PlannedPage { label: format!("p{n}"), source, width: None, height: None, sha256: None, service: None });
             }
             Err(why) => plan.warnings.push(format!(
                 "page {n}: {why}; it is not imported (set [import] pdf_renderer to import such pages)"

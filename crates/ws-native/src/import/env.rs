@@ -28,6 +28,8 @@ pub struct ImportEnv {
 impl ImportEnv {
     pub fn new(cfg: &Config, store: Store, tiles: TileCache, author: Author) -> ImportEnv {
         let mut ictx = ImportCtx::new(store, cfg.library_dir.clone(), tiles, NetPolicy::default());
+        ictx.iiif_max_px = cfg.import.iiif_max_px;
+        ictx.pdf_limits = cfg.import.pdf_limits();
         if !cfg.import.pdf_renderer.is_empty() {
             ictx.pdf_renderer = Some(PdfRenderer { argv: cfg.import.pdf_renderer.clone(), timeout: Duration::from_secs(cfg.import.pdf_renderer_timeout_s) });
         }

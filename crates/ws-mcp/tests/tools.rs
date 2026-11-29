@@ -71,28 +71,17 @@ impl Fixture {
             })
             .unwrap();
         let token = store.add_agent_token("scribe").unwrap();
-        let cfg = Config {
-            library_dir: library,
-            data_dir,
-            cache_dir: None,
-            web_dist,
-            browser_bind: "127.0.0.1:8460".parse().unwrap(),
-            agent_bind: "127.0.0.1:8461".parse().unwrap(),
-            browser_hosts: vec![],
-            allow_logins: Default::default(),
-            local_mode: false,
-            local_user: "me".into(),
-            proxy_login_header: None,
-            agent_api: true,
-            views: Default::default(),
-            backup: Default::default(),
-            assistant: None,
-            kb: None,
-            discover: ws_discover::DiscoverConfig { enabled: vec![], ..Default::default() },
-            import: Default::default(),
-            layers: None,
-            counts: ws_api::CountsConfig { fields: vec!["figures".into(), "initials".into(), "ornaments".into()], ..Default::default() },
-        };
+        // Built from JSON, so the test does not depend on which optional tables this ws-api build has.
+        let mut cfg: Config = serde_json::from_value(json!({"library_dir": library, "data_dir": data_dir})).unwrap();
+        cfg.web_dist = web_dist;
+        cfg.browser_bind = "127.0.0.1:8460".parse().unwrap();
+        cfg.agent_bind = "127.0.0.1:8461".parse().unwrap();
+        cfg.browser_hosts = vec![];
+        cfg.local_mode = false;
+        cfg.proxy_login_header = None;
+        cfg.agent_api = true;
+        cfg.discover = ws_discover::DiscoverConfig { enabled: vec![], ..Default::default() };
+        cfg.counts = ws_api::CountsConfig { fields: vec!["figures".into(), "initials".into(), "ornaments".into()], ..Default::default() };
         let (bus, _) = tokio::sync::broadcast::channel(16);
         let state = AppState::new(store.clone(), cfg, bus);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -290,9 +279,6 @@ fn router_exposes_all_tools() {
         "export_counts",
         "list_findings",
         "put_finding",
-        "list_tests",
-        "get_test",
-        "get_page_tests",
         "get_page_text",
         "get_tag_palette",
         "put_tag_palette",
@@ -310,6 +296,8 @@ fn router_exposes_all_tools() {
     ] {
         assert!(server.get_tool(name).is_some(), "missing tool {name}");
     }
+    let extras = ["list_tests", "get_test", "get_page_tests", "kb_search", "kb_get"];
+    assert!(extras.iter().all(|n| server.get_tool(n).is_some() == cfg!(feature = "extras")), "extra tools follow the build");
 }
 
 #[tokio::test]
@@ -355,8 +343,8 @@ async fn finding_tools_write_and_read_findings() {
     let mut bad = params();
     bad.status = "certain".into();
     assert_eq!(server.put_finding(Parameters(bad)).await.is_error, Some(true));
-    let tests = output(server.list_tests(Parameters(ManuscriptParams { manuscript: MS.into() })).await);
-    assert_eq!(tests, json!([]));
+    #[cfg(feature = "extras")]
+    assert_eq!(output(server.list_tests(Parameters(ManuscriptParams { manuscript: MS.into() })).await), json!([]));
 }
 
 fn png(seed: u8) -> Vec<u8> {

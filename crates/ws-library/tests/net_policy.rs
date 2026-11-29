@@ -237,3 +237,15 @@ async fn strict_client_refuses_a_hostname_through_the_resolver() {
     let reason = blocked_reason(&err).expect("refused by the policy");
     assert!(reason.contains("localhost") && reason.contains("loopback"), "{reason}");
 }
+
+#[test]
+fn denies_tunnel_and_relay_ranges() {
+    // Teredo (2001::/32) and the old 6to4 relay anycast range (192.88.99/24).
+    for a in ["2001:0:4136:e378:8000:63bf:3fff:fdd2", "2001::1", "192.88.99.1", "::ffff:192.88.99.1"] {
+        assert!(STRICT.check_ip(ip(a)).is_err(), "{a}");
+    }
+    // Neighbouring public space stays open.
+    for a in ["2001:4860:4860::8888", "192.88.98.1", "192.88.100.1"] {
+        assert!(STRICT.check_ip(ip(a)).is_ok(), "{a}");
+    }
+}

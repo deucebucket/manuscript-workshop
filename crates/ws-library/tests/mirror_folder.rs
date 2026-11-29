@@ -41,11 +41,13 @@ fn folder_import_orders_by_natural_name() {
 
     let ms = e.store.list_manuscripts().unwrap();
     assert_eq!(ms[0].title, "Folder Codex");
-    assert_eq!(ms[0].source, Source::Folder { path: dir.to_str().unwrap().to_string() });
+    assert_eq!(ms[0].source, Source::Folder { path: dir.file_name().unwrap().to_str().unwrap().to_string() });
     let prov = provenance(&e.library);
     assert_eq!(prov["source"]["type"], "folder");
     assert!(prov["manifest"].is_null());
-    assert_eq!(prov["pages"][0]["source_url"], dir.join("p1.png").to_str().unwrap());
+    let name = dir.file_name().unwrap().to_str().unwrap();
+    assert_eq!(prov["pages"][0]["source_url"], format!("{name}/p1.png"));
+    assert!(!prov.to_string().contains(dir.parent().unwrap().to_str().unwrap()), "no directory of this machine in the record");
     assert_eq!(prov["pages"][0]["bytes"], p1.len());
     assert_eq!(imported_events(&e.store).len(), 3);
 

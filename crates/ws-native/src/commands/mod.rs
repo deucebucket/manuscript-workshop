@@ -25,6 +25,11 @@ pub struct Ctx {
     /// The page has overlay layers, and which of them are on.
     pub layers: Vec<String>,
     pub layers_on: Vec<String>,
+    /// Image filters are on (a page is open and the config has image layers).
+    pub filters: bool,
+    /// The filter layer shown (`original` for the page image) and whether a split compare is on.
+    pub filter_shown: String,
+    pub comparing: bool,
     pub mirror: bool,
     pub theme: ThemePref,
     pub dark: bool,
@@ -47,6 +52,8 @@ pub enum When {
     /// This panel is somewhere in the layout.
     PanelOpen(Panel),
     LayerOn(String),
+    /// This filter layer is shown.
+    FilterShown(String),
     Theme(ThemePref),
 }
 
@@ -58,6 +65,7 @@ impl When {
             When::Focused(p) => c.focused.as_ref() == Some(p),
             When::PanelOpen(p) => c.open_panels.contains(p),
             When::LayerOn(l) => c.layers_on.contains(l),
+            When::FilterShown(f) => c.filters && c.filter_shown == *f,
             When::Theme(t) => c.theme == *t,
         }
     }
@@ -85,6 +93,7 @@ pub enum Group {
     Page,
     View,
     Layers,
+    Filters,
     Panels,
     Layout,
     Theme,
@@ -93,7 +102,7 @@ pub enum Group {
 }
 
 impl Group {
-    pub const ALL: [Group; 9] = [Group::File, Group::Page, Group::View, Group::Layers, Group::Panels, Group::Layout, Group::Theme, Group::Addons, Group::Help];
+    pub const ALL: [Group; 10] = [Group::File, Group::Page, Group::View, Group::Layers, Group::Filters, Group::Panels, Group::Layout, Group::Theme, Group::Addons, Group::Help];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -101,6 +110,7 @@ impl Group {
             Group::Page => "Page",
             Group::View => "View",
             Group::Layers => "Layers",
+            Group::Filters => "Filters",
             Group::Panels => "Panels",
             Group::Layout => "Layout",
             Group::Theme => "Theme",

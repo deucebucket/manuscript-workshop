@@ -182,7 +182,7 @@ export function hitTest(items: OverlayItem[], bb: Float32Array, x: number, y: nu
 
 /**
  * A reference to a symbol-set item written as "<set>:<item>" in an item's `info.symbol`, as the API keys it:
- * the set id and the item key `<set>:<item id>`. The item part is cleaned the way the sync tool cleans item ids
+ * the set id and the item key `<set>:<item id>`. The item part is cleaned the way symbol ids are cleaned when a set is written
  * (runs of characters outside A-Z a-z 0-9 . _ - become "-", trimmed of "-", at most 100), so
  * "drawn_objects:p2_004" is the item `p2_004` of set `drawn_objects`. Null when it is not one.
  */

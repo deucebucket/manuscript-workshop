@@ -303,3 +303,33 @@ async fn nothing_answers_without_a_credential() {
         }
     }
 }
+
+#[tokio::test]
+async fn every_answer_refuses_framing_and_sniffing() {
+    use tower::ServiceExt;
+    let fx = Fixture::new();
+    // The app page, an API answer, a refusal by authentication, and the agent listener.
+    let cases = [
+        (fx.browser(), "/", vec![(LOGIN_HEADER, LOGIN)]),
+        (fx.browser(), "/api/manuscripts", vec![(LOGIN_HEADER, LOGIN)]),
+        (fx.browser(), "/api/manuscripts", vec![]),
+        (fx.browser(), "/api/manuscripts", vec![("Host", "evil.example")]),
+        (fx.agent(), "/api/manuscripts", vec![]),
+    ];
+    for (router, uri, headers) in cases {
+        let mut req = Request::builder().method(Method::GET).uri(uri);
+        if !headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("host")) {
+            req = req.header(header::HOST, DEFAULT_HOST);
+        }
+        for (k, v) in &headers {
+            req = req.header(*k, *v);
+        }
+        let res = router.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+        let h = res.headers();
+        let hv = |n: header::HeaderName| h.get(n).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
+        assert_eq!(hv(header::X_FRAME_OPTIONS), "DENY", "{uri} {headers:?}");
+        assert_eq!(hv(header::X_CONTENT_TYPE_OPTIONS), "nosniff", "{uri} {headers:?}");
+        let csp = hv(header::CONTENT_SECURITY_POLICY);
+        assert!(csp.contains("frame-ancestors 'none'") && csp.contains("script-src 'self'"), "{uri}: {csp}");
+    }
+}

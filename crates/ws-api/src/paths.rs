@@ -6,7 +6,8 @@
 //! directory is never searched by default: a config can name programs to run, so running the
 //! workshop inside a downloaded folder must not pick up that folder's config. Only with `--dev`,
 //! and only inside a verified workshop source checkout (see [`dev_checkout_config`]), is the
-//! checkout's own `workshop/config/workshop.toml` used. Data and cache default to the platform's
+//! checkout's own `config/workshop.toml` used (`workshop/config/workshop.toml` when the checkout
+//! keeps the workspace in a `workshop/` folder). Data and cache default to the platform's
 //! data and cache directories; `--data-dir` and `--cache-dir` override whatever the config says.
 use std::path::{Path, PathBuf};
 
@@ -37,8 +38,13 @@ pub fn locate_config(explicit: Option<&Path>, dev_cwd: Option<&Path>) -> Option<
     if let Some(p) = std::env::var_os(CONFIG_ENV).filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(p));
     }
-    if let Some(p) = dev_cwd.and_then(dev_checkout_config) {
-        return Some(p);
+    if let Some(cwd) = dev_cwd {
+        match dev_checkout_config(cwd) {
+            Some(p) => return Some(p),
+            None => eprintln!(
+                "warning: --dev: no source checkout with config/{CONFIG_FILE} here; using the normal config lookup"
+            ),
+        }
     }
     platform_dirs().map(|d| d.config.join(CONFIG_FILE))
 }
@@ -76,21 +82,21 @@ pub struct Starter {
     pub agent_api: bool,
 }
 
-/// Where [`pick_free_ports`] starts probing: clear of the ports older configs default to
-/// (8460/8461), so a fresh install never collides with a workshop that is already running.
+/// Where [`pick_free_ports`] starts probing: clear of the built-in defaults [`DEFAULT_PORTS`].
 pub const PORT_PROBE_BASE: u16 = 8470;
-/// Ports older configs and `--dev` use; [`pick_free_ports`] never returns them.
-pub const LEGACY_PORTS: [u16; 2] = [8460, 8461];
+/// The built-in default ports (a config without `browser_bind`/`agent_bind`, and `--dev`);
+/// [`pick_free_ports`] never returns them, so `ws init` does not collide with such an instance.
+pub const DEFAULT_PORTS: [u16; 2] = [8460, 8461];
 
 impl Starter {
     /// Fixed ports, agent listener on: what `--dev` uses (as before local mode existed).
-    pub const DEV: Starter = Starter { browser_port: LEGACY_PORTS[0], agent_port: LEGACY_PORTS[1], agent_api: true };
+    pub const DEV: Starter = Starter { browser_port: DEFAULT_PORTS[0], agent_port: DEFAULT_PORTS[1], agent_api: true };
 }
 
 /// Two loopback ports nothing listens on now, probed upwards from `base` (skipping
-/// [`LEGACY_PORTS`]). Falls back to `base` and `base + 1` if a hundred tries find nothing.
+/// [`DEFAULT_PORTS`]). Falls back to `base` and `base + 1` if a hundred tries find nothing.
 pub fn pick_free_ports(base: u16) -> (u16, u16) {
-    let free = |p: u16| !LEGACY_PORTS.contains(&p) && std::net::TcpListener::bind(("127.0.0.1", p)).is_ok();
+    let free = |p: u16| !DEFAULT_PORTS.contains(&p) && std::net::TcpListener::bind(("127.0.0.1", p)).is_ok();
     let mut found = (base..base.saturating_add(100)).filter(|p| free(*p));
     match (found.next(), found.next()) {
         (Some(a), Some(b)) => (a, b),
@@ -251,7 +257,7 @@ mod tests {
         assert!(cfg.local_mode && !cfg.agent_api, "a starter config is local-only with the agent API off");
         assert!(cfg.allow_logins.is_empty() && cfg.proxy_login_header.is_none() && cfg.assistant.is_none());
         for port in [cfg.browser_bind.port(), cfg.agent_bind.port()] {
-            assert!(!LEGACY_PORTS.contains(&port), "never the legacy ports: {port}");
+            assert!(!DEFAULT_PORTS.contains(&port), "never the legacy ports: {port}");
         }
         assert_ne!(cfg.browser_bind, cfg.agent_bind);
     }
@@ -262,7 +268,7 @@ mod tests {
         let busy = held.local_addr().unwrap().port();
         let (a, b) = pick_free_ports(busy);
         assert!(a != busy && b != busy && a != b, "{busy} -> {a}, {b}");
-        let (a, b) = pick_free_ports(LEGACY_PORTS[0]);
-        assert!(!LEGACY_PORTS.contains(&a) && !LEGACY_PORTS.contains(&b));
+        let (a, b) = pick_free_ports(DEFAULT_PORTS[0]);
+        assert!(!DEFAULT_PORTS.contains(&a) && !DEFAULT_PORTS.contains(&b));
     }
 }

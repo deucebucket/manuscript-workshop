@@ -42,6 +42,7 @@ impl Tabs<'_> {
         let ctx = ui.ctx().clone();
         let Some((response, placement)) = app.viewer.ui(ui) else { return };
         app.overlays.draw(ui, self.rs, &placement);
+        crate::filters::overlay_ui(ui, &mut app.filters, placement.rect, app.viewer.split);
         if response.clicked() {
             if let Some(at) = response.interact_pointer_pos() {
                 app.overlays.click(&placement, at, ctx.pixels_per_point());

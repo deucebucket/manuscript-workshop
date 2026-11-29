@@ -20,6 +20,24 @@ downloaded once at full resolution from the library's image service and kept in
 your library directory with the manifest and a provenance record (source URL,
 licence or rights statement as declared, and checksums).
 
+The image a manifest names is often only a preview (for example
+`.../full/768,1024/0/default.jpg`). When the manifest names an IIIF Image API
+service (2 or 3) for the page, the importer asks that service for the whole
+image (`.../full/max/0/default.jpg`, or `.../full/full/0/default.jpg` for
+version 2), honouring the `maxWidth`, `maxHeight` and `maxArea` the service
+declares. The provenance record holds the URL that was really fetched and the
+pixel size of the stored file.
+
+- `[import] iiif_max_px` in the config (default 12000, `0` for no limit) is the
+  longest side that will be requested. A larger image is requested scaled to
+  that size (`!w,h`), and the import preview says so.
+- If a server will not serve the whole image in one request (its limit is below
+  the image size), the importer reads the service's tiles and stitches them
+  (stored as a JPEG, noted in the provenance record) when the full size is
+  within the limit; otherwise it requests the largest size the server allows.
+- If the service does not work, the manifest's own image URL is used, and the
+  provenance record says so.
+
 ## Finding a manifest URL
 
 Look on the item's page in the library's online viewer for a IIIF logo, a

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { Region } from './lib/api';
   import { buildCommands, VIEWS, type Actions, type AppCtx } from './lib/appcommands';
   import { Registry } from './lib/commands';
@@ -14,7 +14,6 @@
   import { loadImportJobs, importState } from './lib/importjobs.svelte';
   import { jobFromStatus, type JobStatusDto } from './lib/importer';
   import { saveStamp } from './lib/stamp';
-  import { startKb } from './lib/kb.svelte';
   import { msFont } from './lib/msfont.svelte';
   import { extras } from './lib/extras';
   import { persistViewTools, resetTransforms, setRotation, transformed, viewerRequest, vt } from './lib/viewtools.svelte';
@@ -66,7 +65,7 @@
   const r = $derived(nav.route);
   const f = $derived(feat.f);
   const chatOn = $derived(ui.chatOpen && f.views.chat);
-  const sheetOpen = $derived((r.view === 'page' && (notes.sheetMode !== null || ui.panel === 'research' || ui.panel === 'items' || (ui.panel === 'counts' && !!page.counts))) || (r.view === 'compare' && ui.panel === 'items'));
+  const sheetOpen = $derived((r.view === 'page' && (notes.sheetMode !== null || ui.panel === 'findings' || ui.panel === 'items' || (ui.panel === 'counts' && !!page.counts))) || (r.view === 'compare' && ui.panel === 'items'));
   const wide = $derived(winW >= 900);
   const navShown = $derived(wide ? !ui.navHidden : ui.navOpen);
   const shown = $derived(fit(sizes, winW, { nav: wide && navShown, sheet: wide && sheetOpen, chat: wide && chatOn }));
@@ -80,7 +79,7 @@
     view: r.view, m: r.m, features: f, pageOpen,
     canPrev: nav.idx > 0, canNext: nav.pages.length > 0 && nav.idx < nav.pages.length - 1,
     placing: notes.placing, panel: ui.panel, tagsOpen: ui.tagsOpen, textToolsOpen: ui.textToolsOpen, chatOpen: chatOn,
-    hasCounts: !!page.counts, findings: page.pageFindings.length + page.pageTests.length, items: shelf.items.length,
+    hasCounts: !!page.counts, findings: page.panelCount, items: shelf.items.length,
     navShown, installable: pwa.installable && !pwa.installed, theme, dark: effective(theme, systemDark) === 'dark',
     hasLines: !!text.layer?.lines.some((l) => l.box),
     tools: { mirror: vt.mirror, flipV: vt.flipV, invert: vt.invert, rotation: vt.rotation, loupe: vt.loupeOn, cone: vt.coneOn, lines: vt.linesOpen, symbols: vt.symbolsOpen, aiCrop: vt.aiCropping, itemCrop: ui.itemCropping, transformed: transformed() },
@@ -125,14 +124,16 @@
     notes.resetForPage(); shelf.selectedKey = null; ui.itemCropping = false; text.highlight = null; page.countsError = null;
     if (nav.idx >= 0) turns.arrived(nav.idx);
     if (!feat.loaded) return;   // the features answer says which routes exist (one round trip at start)
-    if (mm && p && view === 'page') page.open(mm, p); else if (view === 'page') page.close();
+    // Opening or clearing the page reads and writes its load state: untracked, so this effect
+    // depends on the route only (a page route without a page used to loop here, see `close`).
+    untrack(() => { if (mm && p && view === 'page') page.open(mm, p); else if (view === 'page') page.close(); });
   });
   $effect(() => {
     const mm = nav.route.m;
     if (!mm) return;
     nav.loadPages(mm); nav.remember(); shelf.ensure(mm); notes.loadPalette(mm); notes.loadRecent(mm); text.loadSummary(mm); text.loadVariants(mm);
   });
-  $effect(() => { if (nav.route.m && (nav.route.view === 'research' || nav.route.view === 'tests')) page.refreshAllFindings(nav.route.m); });
+  $effect(() => { if (nav.route.m && nav.route.view === 'findings') page.refreshAllFindings(nav.route.m); });
   $effect(() => { text.persist(); });
   $effect(() => { saveStamp(notes.stamp); });
   $effect(() => { if (notes.stamp && nav.route.view === 'page') notes.placing = true; });
@@ -186,7 +187,7 @@
     api.me().then((x) => (notes.me = x.author), () => {});
     nav.loadManuscripts();
     refreshFeatures().then((ff) => {
-      if (ff.views.kb) startKb();
+      extras.start(ff);
       if (ff.views.import) loadImportJobs();
     });
     const s = startLive({ nav, page, shelf, onFocus: (x) => (focus = x), onStatus: (c) => (connected = c) });
@@ -244,12 +245,12 @@
   {#if ui.navOpen && !wide}<button type="button" class="scrim" aria-label="Close library" onclick={() => (ui.navOpen = false)}></button>{/if}
 </div>
 {#if ui.addOpen}{#await import('./components/AddDialog.svelte') then { default: AddDialog }}<AddDialog onClose={() => (ui.addOpen = false)} onStarted={importStarted} onOpenExisting={(slug) => { ui.addOpen = false; nav.go({ m: slug, p: null }); }} />{/await}{/if}
-{#if ui.textsOpen && r.m}{#await import('./components/TextsDialog.svelte') then { default: TextsDialog }}<TextsDialog m={r.m} title={nav.current?.title ?? r.m} onClose={() => (ui.textsOpen = false)} onDone={() => page.refreshResearch()} />{/await}{/if}
+{#if ui.textsOpen && r.m}{#await import('./components/TextsDialog.svelte') then { default: TextsDialog }}<TextsDialog m={r.m} title={nav.current?.title ?? r.m} onClose={() => (ui.textsOpen = false)} onDone={() => page.refreshRecords()} />{/await}{/if}
 {#if ui.removeOpen && r.m}{#await import('./components/RemoveDialog.svelte') then { default: RemoveDialog }}<RemoveDialog m={r.m} onClose={() => (ui.removeOpen = false)} onRemoved={removed} />{/await}{/if}
 <CommandPalette bind:open={ui.paletteOpen} {ctx} />
 <PwaBar />
 {/if}
-{#if f.views.explore}{#await import('./lib/explore/ConceptLayer.svelte') then { default: ConceptLayer }}<ConceptLayer m={r.m} />{/await}{/if}
+{#each extras.overlays as o (o.when)}{#if f.views[o.when]}{#await o.load() then { default: Layer }}<Layer m={r.m} />{/await}{/if}{/each}
 {#if extras.repair?.active()}{#await extras.repair.modal() then { default: RepairModal }}<RepairModal />{/await}{/if}
 
 <style>

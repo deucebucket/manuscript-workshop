@@ -165,7 +165,7 @@ fn open_reader(src: &Path) -> Result<image::ImageReader<std::io::BufReader<std::
 /// Decode `src` to RGB, refusing anything over the size limits. The size
 /// comes from the header, so an oversize file is refused before any pixel
 /// buffer is allocated.
-fn decode_source(src: &Path) -> Result<RgbImage> {
+pub fn decode_source(src: &Path) -> Result<RgbImage> {
     let image_err = |source| TileError::Image { path: src.to_path_buf(), source };
     let (width, height) = open_reader(src)?.into_dimensions().map_err(image_err)?;
     if width == 0 || height == 0 {
@@ -211,16 +211,34 @@ fn clear_old_tiles(out_dir: &Path) -> Result<()> {
 /// presence means the pyramid beside it is complete, also after a failed
 /// rebuild. Tiles of an earlier build in `out_dir` are removed.
 pub fn build_pyramid(src: &Path, out_dir: &Path, id_url: &str, tile: u32) -> Result<TileInfo> {
-    let info_path = out_dir.join("info.json");
-    match std::fs::remove_file(&info_path) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(io_err(&info_path)(e)),
-        _ => {}
-    }
+    remove_info(out_dir)?;
     if tile == 0 {
         return Err(TileError::Invalid("tile size must be at least 1".into()));
     }
     let source = decode_source(src)?;
+    build_pyramid_from_image(&source, out_dir, id_url, tile)
+}
+
+fn remove_info(out_dir: &Path) -> Result<()> {
+    let info_path = out_dir.join("info.json");
+    match std::fs::remove_file(&info_path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io_err(&info_path)(e)),
+        _ => Ok(()),
+    }
+}
+
+/// [`build_pyramid`] of an image already in memory (a rendering made in-process): the same
+/// files, without encoding and decoding a full-size intermediate.
+pub fn build_pyramid_from_image(source: &RgbImage, out_dir: &Path, id_url: &str, tile: u32) -> Result<TileInfo> {
+    remove_info(out_dir)?;
+    if tile == 0 {
+        return Err(TileError::Invalid("tile size must be at least 1".into()));
+    }
     let full = source.dimensions();
+    if full.0 == 0 || full.1 == 0 {
+        return Err(TileError::Invalid("image has no pixels".into()));
+    }
+    let info_path = out_dir.join("info.json");
 
     std::fs::create_dir_all(out_dir).map_err(io_err(out_dir))?;
     clear_old_tiles(out_dir)?;
@@ -245,11 +263,11 @@ pub fn build_pyramid(src: &Path, out_dir: &Path, id_url: &str, tile: u32) -> Res
     let mut smaller: Option<RgbImage> = None;
     for (level, jobs) in &work {
         if level.scale > 1 {
-            let previous = smaller.as_ref().unwrap_or(&source);
+            let previous = smaller.as_ref().unwrap_or(source);
             let next = imageops::resize(previous, level.width, level.height, FilterType::Lanczos3);
             smaller = Some(next);
         }
-        let level_img = smaller.as_ref().unwrap_or(&source);
+        let level_img = smaller.as_ref().unwrap_or(source);
         jobs.par_iter().try_for_each(|job| write_tile(level_img, out_dir, job))?;
     }
 

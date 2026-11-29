@@ -60,10 +60,8 @@ commit a file that contains a real token.
 
 Reading: `list_manuscripts`, `list_pages`, `get_page` (size, original image
 path, tiles URL), `list_annotations`, `get_page_counts`, `export_counts`,
-`list_findings`, `list_tests`, `get_test`, `get_page_tests`, `get_page_text`
-(transcription layers), `get_tag_palette`, `list_symbols`, `list_compositions`,
-`list_equations`, `events_since`, and `kb_search` / `kb_get` when a knowledge
-base is configured.
+`list_findings`, `get_page_text` (transcription layers), `get_tag_palette`,
+`list_symbols`, `list_compositions`, `list_equations` and `events_since`.
 
 Writing: `add_annotation`, `update_annotation`, `put_finding`, `put_tag_palette`,
 `put_symbol_set`, `put_symbol`, and `focus` (asks open viewers to fly to a page

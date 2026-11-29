@@ -63,7 +63,7 @@ pub fn apply(state: &AppState, new: &Config) -> Outcome {
         // A label means nothing without the assistant the server started with.
         next.chat_label = None;
     }
-    if state.cfg.layers.is_none() {
+    if !state.cfg.layers_enabled() {
         next.prerender.clear();
     }
     let needs_restart = fixed_part(&state.cfg) != fixed_part(new);

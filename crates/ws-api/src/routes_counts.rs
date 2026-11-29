@@ -207,7 +207,7 @@ pub(crate) async fn page_counts_text(state: &AppState, m: &str, p: &str) -> ApiR
         return Ok(out);
     }
     Ok(format!(
-        "Hand counts on this page (entered by the researcher; a total is the sum of its sub-items or the length of its sequence):\n{out}"
+        "Hand counts on this page (entered by hand; a total is the sum of its sub-items or the length of its sequence):\n{out}"
     ))
 }
 

@@ -28,11 +28,15 @@ fn example_config_loads_with_only_a_placeholder_login() {
     let cfg = Config::load(&example_path()).unwrap();
     assert_eq!(cfg.browser_bind, "127.0.0.1:8460".parse().unwrap());
     assert_eq!(cfg.agent_bind, "127.0.0.1:8461".parse().unwrap());
-    let logins: Vec<_> = cfg.allow_logins.iter().collect();
-    assert_eq!(logins, [(&"your-login@example.com".to_string(), &"reader".to_string())]);
-    // The placeholder hosts are the loopback names and a made-up proxy host name.
-    let hosts = ["127.0.0.1:8460", "localhost:8460", "your-machine.example.org:8460", "your-machine.example.org"];
-    assert_eq!(cfg.browser_hosts, hosts);
+    // Logins, if the example lists any at all, are made-up placeholders.
+    for (login, _) in cfg.allow_logins.iter() {
+        assert!(login.ends_with("@example.com"), "{login}");
+    }
+    // The loopback names come first; anything else is a made-up proxy host name.
+    assert_eq!(cfg.browser_hosts[..2], ["127.0.0.1:8460", "localhost:8460"]);
+    for host in &cfg.browser_hosts[2..] {
+        assert!(host.split(':').next().unwrap().ends_with(".example.org"), "{host}");
+    }
 }
 
 #[test]
@@ -104,8 +108,9 @@ fn backup_table_is_optional_and_its_root_is_resolved() {
     assert_eq!(b.remote.as_deref(), Some("r:dir"));
     assert_eq!(b.paths, ["a*"]);
     assert!(b.root.starts_with(dir.path()) && b.root.ends_with("../.."));
+    // The example names no real remote: at most a commented or placeholder one.
     let example = Config::load(&example_path()).unwrap().backup;
-    assert_eq!(example.remote.as_deref(), Some("your-remote:backups/your-workshop"));
+    assert!(example.remote.as_deref().is_none_or(|r| r.starts_with("your-remote:")), "{:?}", example.remote);
 }
 
 #[test]
@@ -136,8 +141,18 @@ fn layers_table_is_optional_validated_and_resolved() {
     assert!(cfg.layers_cache_dir().starts_with(dir.path()) && cfg.layers_cache_dir().ends_with("c"));
     let default = Config::load(&write(dir.path(), &format!("{DIRS}[layers]\ncommand = [\"x\"]\n"))).unwrap();
     assert_eq!(default.layers_cache_dir(), std::path::Path::new("/abs/var/layers"));
+    // without a command (or without the table) the built-in filters render, unless turned off
+    let builtin = Config::load(&write(dir.path(), &format!("{DIRS}[layers]\ncache_dir = \"c\"\nprerender = [\"invert\"]\n"))).unwrap();
+    let l = builtin.layers_effective().unwrap();
+    assert!(l.is_builtin() && l.prerender == ["invert"] && builtin.layers_enabled() && !builtin.names_programs());
+    let bare = Config::load(&write(dir.path(), DIRS)).unwrap();
+    assert!(bare.layers_effective().unwrap().is_builtin() && bare.layers_enabled());
+    let off = Config::load(&write(dir.path(), &format!("{DIRS}[layers]\nbuiltin = false\n"))).unwrap();
+    assert!(off.layers_effective().is_none() && !off.layers_enabled());
+    let both = Config::load(&write(dir.path(), &format!("{DIRS}[layers]\nbuiltin = false\ncommand = [\"r\"]\n"))).unwrap();
+    assert!(!both.layers_effective().unwrap().is_builtin() && both.names_programs(), "the command wins");
+    assert!(Config::load(&write(dir.path(), &format!("{DIRS}[layers]\ncommand = []\n"))).unwrap().layers_effective().unwrap().is_builtin());
     for bad in [
-        "command = []",
         "command = [\"\"]",
         "command = [\"x\"]\nmax_concurrent = 0",
         "command = [\"x\"]\nmax_concurrent = 99",
@@ -265,7 +280,7 @@ mod trust {
         for p in [&cfg.library_dir, &cfg.data_dir, &cfg.web_dist, &cfg.cache_dir()] {
             assert!(!p.starts_with(&evil), "{}", p.display());
         }
-        assert!(cfg.layers.is_none() && cfg.assistant.is_none() && cfg.kb.is_none());
+        assert!(cfg.layers.is_none() && cfg.assistant.is_none());
         assert!(cfg.backup.remote.is_none() && cfg.backup.paths.is_empty());
         assert!(cfg.allow_logins.is_empty());
         assert!(cfg.browser_hosts.iter().all(|h| h.starts_with("127.0.0.1") || h.starts_with("localhost")));
@@ -301,15 +316,15 @@ mod trust {
         let dir = private_dir();
         let nested = dir.path().join("downloads").join("some-project");
         std::fs::create_dir_all(&nested).unwrap();
-        checkout(&nested, "library_dir = \"/x\"\ndata_dir = \"/x\"\nweb_dist = \"/x\"\n[kb]\ncommand = [\"tool\"]\nworkdir = \".\"\n");
+        checkout(&nested, "library_dir = \"/x\"\ndata_dir = \"/x\"\nweb_dist = \"/x\"\n[layers]\ncommand = [\"tool\"]\nworkdir = \".\"\n");
         let cfg = dev_load(&nested);
-        assert!(cfg.kb.is_none());
+        assert!(cfg.layers.is_none());
         assert_ne!(cfg.data_dir, PathBuf::from("/x"));
         // the same file named explicitly with --config is the user's own choice and is trust-checked
         let path = nested.join("workshop").join("config").join("workshop.toml");
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
         let explicit = ws_api::paths::load_options(Some(&path), Some(&nested), &path);
         assert!(!explicit.found_by_dev_lookup);
-        assert!(Config::load_with(&path, explicit).unwrap().kb.is_some());
+        assert!(Config::load_with(&path, explicit).unwrap().layers.is_some());
     }
 }

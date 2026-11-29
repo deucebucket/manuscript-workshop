@@ -24,7 +24,6 @@ async fn the_bundle_holds_every_part_of_a_page_turn() {
         ("overlays", format!("/api/manuscripts/{MS}/pages/{PAGE}/overlays")),
         ("texts", format!("/api/manuscripts/{MS}/pages/{PAGE}/text")),
         ("counts", format!("/api/manuscripts/{MS}/pages/{PAGE}/counts")),
-        ("tests", format!("/api/manuscripts/{MS}/pages/{PAGE}/tests")),
     ] {
         assert_eq!(b[part], browser_get(&fx, &route).await.json(), "{part}");
     }
@@ -62,18 +61,17 @@ async fn parts_can_be_chosen_and_follow_features() {
     let mut fx = Fixture::new();
     let only = browser_get(&fx, &format!("{}?parts=annotations", bundle_uri())).await.json();
     assert!(only["annotations"].is_array() && only["page"].is_object());
-    for part in ["overlays", "texts", "counts", "tests"] {
+    for part in ["overlays", "texts", "counts"] {
         assert!(only[part].is_null(), "{part} was not asked for");
     }
     assert_eq!(browser_get(&fx, &format!("{}?parts=secrets", bundle_uri())).await.status, StatusCode::BAD_REQUEST);
     assert_eq!(browser_get(&fx, &format!("/api/manuscripts/{MS}/pages/nope/bundle")).await.status, StatusCode::NOT_FOUND);
-    // No count fields and the tests view switched off: those parts are null.
+    // No count fields: that part is null.
     let mut cfg = (*fx.state.cfg).clone();
     cfg.counts.fields.clear();
-    cfg.views.tests = Some(false);
     fx.state = ws_api::AppState::new(fx.state.store.clone(), cfg, fx.state.bus.clone());
     let b = browser_get(&fx, &bundle_uri()).await.json();
-    assert!(b["counts"].is_null() && b["tests"].is_null() && b["annotations"].is_array());
+    assert!(b["counts"].is_null() && b["annotations"].is_array());
 }
 
 /// Give the fixture page a real image and build its pyramid.

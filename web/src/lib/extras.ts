@@ -3,8 +3,9 @@
 // with only some extras in it) simply offers less: the generic app never imports an extra itself.
 import type { Component } from 'svelte';
 import type { IconName } from './icons';
+import type { Finding } from './api';
+import type { Features } from './features';
 import type { View } from './route';
-import type { Task } from './explore/types';
 import type { SymbolSet } from './lab';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -26,6 +27,8 @@ export interface ExtraView {
 /** Props every extra view receives. Views use what they need. */
 export interface ViewProps {
   m: string;
+  /** The manuscript's title. */
+  title: string;
   sub: string | null;
   pages: { page: string; label: string }[];
   openPage: (page: string) => void;
@@ -53,17 +56,6 @@ export interface PageTool {
   load: Loader;
 }
 
-/** An extra kind of Explore task: its runner and when a reader has finished it. */
-export interface TaskKindExtra {
-  kind: string;
-  label: string;
-  /** Rendered with `{ m, task, state, onSaved, onBack, onNext }`. */
-  load: Loader;
-  /** Per-manuscript state the runner and `done` share (loaded when a task of this kind exists). */
-  state: (m: string) => Promise<unknown>;
-  done: (task: Pick<Task, 'data'>, state: unknown) => boolean;
-}
-
 /** A section of the "Text and image" panel. Rendered with `{ m, page }`. */
 export interface ToolsSection {
   id: string;
@@ -75,13 +67,53 @@ export interface ToolsSection {
 /** One result of an extra's assistant search (see `Extra.search`). */
 export interface SearchHit { key: string; label: string; detail: string; crop: string | null; glyph: string; ask: string }
 
+/** Data an extra adds to the open page, and the tab of the page's findings panel that shows it. The
+ *  data comes in the page bundle under `id` when the server has that part, else from `fetch`; it is
+ *  asked for only while the feature switch `id` is on. The tab is rendered with `{ m, page, label, items }`. */
+export interface PagePart {
+  id: string;
+  /** Tab label (the count is added). */
+  label: string;
+  fetch: (m: string, page: string) => Promise<unknown[]>;
+  load: Loader;
+}
+
+/** A tab of the assistant panel. Rendered with no props; shown while `when()` is true. */
+export interface ChatMode { id: string; label: string; when: () => boolean; load: Loader }
+
+/** A layer drawn over the whole app while the feature switch `when` is on. Rendered with `{ m }`. */
+export interface Overlay { when: string; load: Loader }
+
+/** How a finding is shown: an origin badge (dashed card when `external`). */
+export interface FindingOrigin { label: string; external: boolean }
+
 export interface Extra {
   views?: ExtraView[];
+  /** Run once when the server's features are known. */
+  start?: (f: Features) => void;
+  /** Page data with its own tab in the page's findings panel. */
+  pageParts?: PagePart[];
+  /** Above the findings of the page panel. Rendered with `{ m, page, label }`. */
+  pagePanelTop?: Loader;
+  /** Above the list of the findings view. Rendered with `{ m }`. */
+  findingsTop?: Loader;
+  /** At the foot of an opened finding card. Rendered with `{ f }`. */
+  findingFoot?: Loader;
+  /** A badge for where a finding comes from. */
+  findingOrigin?: (f: Finding) => FindingOrigin | null;
+  /** Findings kept out of page views until the reader asks (may read reactive state). */
+  hideFinding?: (f: Finding) => boolean;
+  /** Tabs of the assistant panel besides chat and search. */
+  chatModes?: ChatMode[];
+  overlays?: Overlay[];
+  /** A one-tap date range in the symbol filters. */
+  datePreset?: import('./provenance').DatePreset;
+  /** Old view names in addresses, mapped to the current ones. */
+  routeAliases?: Record<string, View>;
   /** In-place repair of a symbol or crop: a modal shown while `active()` is true. */
   repair?: { open: (r: RepairRequest) => void; active: () => boolean; modal: Loader };
   pageTools?: PageTool[];
   toolsSections?: ToolsSection[];
-  taskKinds?: TaskKindExtra[];
   /** Labels of located glyphs inside a box of the page (fractions of the image), for the loupe and the assistant. */
   glyphsIn?: (box: { x: number; y: number; w: number; h: number }) => string[];
   /** How the symbol browser groups and names symbol sets (the first extra that has it wins). */
@@ -105,20 +137,35 @@ export interface Extra {
 
 const found = import.meta.glob<{ default: Extra }>('../extras/*/index.ts', { eager: true });
 
-/** All extras merged, in folder order. */
-export function merge(list: Extra[]): Required<Pick<Extra, 'views' | 'pageTools' | 'toolsSections' | 'taskKinds' | 'alphabetOrder'>> & Pick<Extra, 'repair' | 'glyphsIn' | 'pageCrop' | 'search' | 'symbolSets'> {
+type Lists = 'views' | 'pageTools' | 'toolsSections' | 'alphabetOrder' | 'pageParts' | 'chatModes' | 'overlays' | 'routeAliases';
+type Firsts = 'repair' | 'glyphsIn' | 'pageCrop' | 'search' | 'symbolSets' | 'datePreset' | 'pagePanelTop' | 'findingsTop' | 'findingFoot' | 'findingOrigin';
+
+/** All extras merged, in folder order. `all` keeps each extra as it is (for hooks one extra adds for another). */
+export function merge(list: Extra[]): Required<Pick<Extra, Lists>> & Pick<Extra, Firsts> & { all: Extra[]; start: (f: Features) => void; hideFinding: (f: Finding) => boolean } {
   const glyphFns = list.map((e) => e.glyphsIn).filter((f): f is NonNullable<Extra['glyphsIn']> => !!f);
+  const hiders = list.map((e) => e.hideFinding).filter((f): f is NonNullable<Extra['hideFinding']> => !!f);
   return {
+    all: list,
     views: list.flatMap((e) => e.views ?? []),
     pageTools: list.flatMap((e) => e.pageTools ?? []),
     toolsSections: list.flatMap((e) => e.toolsSections ?? []),
-    taskKinds: list.flatMap((e) => e.taskKinds ?? []),
     alphabetOrder: list.flatMap((e) => e.alphabetOrder ?? []),
+    pageParts: list.flatMap((e) => e.pageParts ?? []),
+    chatModes: list.flatMap((e) => e.chatModes ?? []),
+    overlays: list.flatMap((e) => e.overlays ?? []),
+    routeAliases: Object.assign({}, ...list.map((e) => e.routeAliases ?? {})),
     repair: list.find((e) => e.repair)?.repair,
     pageCrop: list.find((e) => e.pageCrop)?.pageCrop,
     search: list.find((e) => e.search)?.search,
     symbolSets: list.find((e) => e.symbolSets)?.symbolSets,
+    datePreset: list.find((e) => e.datePreset)?.datePreset,
+    pagePanelTop: list.find((e) => e.pagePanelTop)?.pagePanelTop,
+    findingsTop: list.find((e) => e.findingsTop)?.findingsTop,
+    findingFoot: list.find((e) => e.findingFoot)?.findingFoot,
+    findingOrigin: list.find((e) => e.findingOrigin)?.findingOrigin,
     glyphsIn: glyphFns.length ? (b) => [...new Set(glyphFns.flatMap((f) => f(b)))] : undefined,
+    start: (f) => { for (const e of list) e.start?.(f); },
+    hideFinding: (f) => hiders.some((h) => h(f)),
   };
 }
 

@@ -35,6 +35,8 @@ pub struct NativeApp {
     pub(crate) current: Option<usize>,
     pub(crate) viewer: Viewer,
     pub(crate) overlays: Overlays,
+    /// The image filter shown (or the two compared), and their renderings.
+    pub(crate) filters: crate::filters::Filters,
     pub(crate) addons: Addons,
     pub(crate) import: ImportUi,
     pub(crate) building: Option<Building>,
@@ -117,6 +119,7 @@ impl NativeApp {
             current: None,
             viewer,
             overlays,
+            filters: crate::filters::Filters::new(opts.filters.clone()),
             addons,
             import,
             building: None,
@@ -254,6 +257,9 @@ impl NativeApp {
             selection: self.overlays.selection.is_some(),
             layers: self.overlays.layers.iter().map(|l| l.layer.clone()).collect(),
             layers_on: self.overlays.layers.iter().filter(|l| self.overlays.is_on(&l.layer)).map(|l| l.layer.clone()).collect(),
+            filters: page_open && self.filters.enabled(),
+            filter_shown: self.filters.shown.clone(),
+            comparing: self.filters.compare.is_some(),
             mirror: self.viewer.mirror,
             theme: self.ui_state.theme,
             dark,
@@ -263,6 +269,26 @@ impl NativeApp {
             jobs_finished: self.import.any_finished(),
             pending_addons: !self.addons.pending().is_empty(),
             log_lines: crate::applog::len() > 0,
+        }
+    }
+
+    /// Follow the page with the filter renderings and show the chosen layers in the viewer
+    /// (the original while a filter is still being rendered).
+    pub(crate) fn sync_filters(&mut self) {
+        let page = self.viewer.page().cloned();
+        self.filters.sync(page.as_ref());
+        let Some(page) = page else { return };
+        let pyramid = |id: &str| -> Option<Arc<PyramidInfo>> {
+            if id == crate::filters::ORIGINAL {
+                return self.tiles.original(&page).ok();
+            }
+            let key = self.filters.layer_key(id)?;
+            self.tiles.layer(&page.manuscript, &page.page, key, id).ok()
+        };
+        let a = pyramid(&self.filters.shown.clone()).or_else(|| pyramid(crate::filters::ORIGINAL));
+        let b = self.filters.compare.clone().and_then(|c| pyramid(&c));
+        if let Some(a) = a {
+            self.viewer.set_layers(a, b);
         }
     }
 

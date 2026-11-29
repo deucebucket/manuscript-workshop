@@ -1,4 +1,4 @@
-//! The research-assistant source allowlist: glob patterns under a root, never through symlinks.
+//! The assistant's source allowlist: glob patterns under a root, never through symlinks.
 use crate::error::{ApiError, ApiResult};
 use std::path::{Component, Path, PathBuf};
 
@@ -85,19 +85,19 @@ mod tests {
     use std::os::unix::fs::symlink;
 
     fn patterns() -> Vec<String> {
-        ["REPORT*.md", "notes*/REPORT*.md", "docs/history/*.md", "docs/INDEX.md"].map(String::from).to_vec()
+        ["SUMMARY*.md", "notes*/SUMMARY*.md", "docs/archive/*.md", "docs/INDEX.md"].map(String::from).to_vec()
     }
 
     fn tree() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path();
-        for d in ["notes1", "docs/history"] {
+        for d in ["notes1", "docs/archive"] {
             std::fs::create_dir_all(p.join(d)).unwrap();
         }
-        std::fs::write(p.join("notes1/REPORT_TEST.md"), "report").unwrap();
+        std::fs::write(p.join("notes1/SUMMARY_TEST.md"), "report").unwrap();
         std::fs::write(p.join("notes1/other.md"), "other").unwrap();
-        std::fs::write(p.join("docs/history/INDEX.md"), "index").unwrap();
-        std::fs::write(p.join("docs/history/notes.txt"), "no").unwrap();
+        std::fs::write(p.join("docs/archive/INDEX.md"), "index").unwrap();
+        std::fs::write(p.join("docs/archive/notes.txt"), "no").unwrap();
         std::fs::write(p.join("docs/INDEX.md"), "handoff").unwrap();
         dir
     }
@@ -106,14 +106,14 @@ mod tests {
     fn patterns_list_matching_files_only() {
         let dir = tree();
         let got = list(dir.path(), &patterns()).unwrap();
-        assert_eq!(got, ["docs/INDEX.md", "docs/history/INDEX.md", "notes1/REPORT_TEST.md"]);
+        assert_eq!(got, ["docs/INDEX.md", "docs/archive/INDEX.md", "notes1/SUMMARY_TEST.md"]);
     }
 
     #[test]
     fn plain_paths_validate_and_bad_ones_do_not() {
         let dir = tree();
-        assert!(validate(dir.path(), &patterns(), "docs/history/INDEX.md").is_ok());
-        for bad in ["../REPORT_TEST.md", "/etc/passwd", "notes1/other.md", "notes1/../notes1/REPORT_TEST.md", "", "./docs/INDEX.md"] {
+        assert!(validate(dir.path(), &patterns(), "docs/archive/INDEX.md").is_ok());
+        for bad in ["../SUMMARY_TEST.md", "/etc/passwd", "notes1/other.md", "notes1/../notes1/SUMMARY_TEST.md", "", "./docs/INDEX.md"] {
             assert!(validate(dir.path(), &patterns(), bad).is_err(), "accepted {bad}");
         }
     }
@@ -123,21 +123,21 @@ mod tests {
         let dir = tree();
         let outside = tempfile::tempdir().unwrap();
         std::fs::write(outside.path().join("secret.md"), "secret").unwrap();
-        symlink(outside.path().join("secret.md"), dir.path().join("REPORT_LINK.md")).unwrap();
-        symlink(dir.path().join("docs/INDEX.md"), dir.path().join("docs/history/LINK.md")).unwrap();
+        symlink(outside.path().join("secret.md"), dir.path().join("SUMMARY_LINK.md")).unwrap();
+        symlink(dir.path().join("docs/INDEX.md"), dir.path().join("docs/archive/LINK.md")).unwrap();
         assert!(!list(dir.path(), &patterns()).unwrap().iter().any(|s| s.contains("LINK")));
-        assert!(validate(dir.path(), &patterns(), "REPORT_LINK.md").is_err());
-        assert!(validate(dir.path(), &patterns(), "docs/history/LINK.md").is_err());
+        assert!(validate(dir.path(), &patterns(), "SUMMARY_LINK.md").is_err());
+        assert!(validate(dir.path(), &patterns(), "docs/archive/LINK.md").is_err());
     }
 
     #[test]
     fn symlinked_directory_is_not_entered() {
         let dir = tree();
         let outside = tempfile::tempdir().unwrap();
-        std::fs::write(outside.path().join("REPORT_OUT.md"), "secret").unwrap();
+        std::fs::write(outside.path().join("SUMMARY_OUT.md"), "secret").unwrap();
         symlink(outside.path(), dir.path().join("notes9")).unwrap();
         assert!(!list(dir.path(), &patterns()).unwrap().iter().any(|s| s.starts_with("notes9")));
-        assert!(validate(dir.path(), &patterns(), "notes9/REPORT_OUT.md").is_err());
+        assert!(validate(dir.path(), &patterns(), "notes9/SUMMARY_OUT.md").is_err());
     }
 
     #[test]
@@ -145,20 +145,20 @@ mod tests {
         // Even a link that stays inside the root is refused: nothing is read through a link.
         let dir = tree();
         symlink(dir.path().join("notes1"), dir.path().join("notes2")).unwrap();
-        assert!(validate(dir.path(), &patterns(), "notes2/REPORT_TEST.md").is_err());
+        assert!(validate(dir.path(), &patterns(), "notes2/SUMMARY_TEST.md").is_err());
     }
 
     #[test]
     fn escape_attempts_are_rejected() {
         let dir = tree();
         let inner = dir.path().join("docs");
-        std::fs::write(dir.path().join("REPORT_SIBLING.md"), "x").unwrap();
-        for bad in ["../REPORT_SIBLING.md", "history/../../REPORT_SIBLING.md", "/REPORT_SIBLING.md"] {
+        std::fs::write(dir.path().join("SUMMARY_SIBLING.md"), "x").unwrap();
+        for bad in ["../SUMMARY_SIBLING.md", "history/../../SUMMARY_SIBLING.md", "/SUMMARY_SIBLING.md"] {
             assert!(validate(&inner, &patterns(), bad).is_err(), "accepted {bad}");
         }
         // An allowlisted name that is a link out of the root.
         let root = tempfile::tempdir().unwrap();
-        symlink(dir.path().join("REPORT_SIBLING.md"), root.path().join("NOTES.md")).unwrap();
+        symlink(dir.path().join("SUMMARY_SIBLING.md"), root.path().join("NOTES.md")).unwrap();
         assert!(validate(root.path(), &["NOTES.md".to_string()], "NOTES.md").is_err());
     }
 }

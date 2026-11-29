@@ -16,6 +16,7 @@ impl NativeApp {
     fn refresh_commands(&mut self) {
         let d = DynamicInputs {
             layers: self.overlays.layers.iter().map(|l| l.layer.clone()).collect(),
+            filters: self.filters.choices().into_iter().filter(|c| c.id != crate::filters::ORIGINAL).map(|c| (c.id, c.label)).collect(),
             addons: self.addons.list(),
             saved_layouts: self.ui_state.saved.keys().cloned().collect(),
             manuscripts: self.manuscripts.iter().map(|m| m.title.clone()).collect(),
@@ -111,6 +112,21 @@ impl NativeApp {
                         ui.label(small("No page open".into()).color(p.text_muted.color()));
                     }
                 }
+                if self.filters.active() && self.viewer.page().is_some() {
+                    ui.separator();
+                    let what = match &self.filters.compare {
+                        Some(b) => format!("{}  {} | {}", ic::SQUARE_SPLIT_HORIZONTAL, self.filters.label(&self.filters.shown), self.filters.label(b)),
+                        None => format!("{}  {}", ic::SLIDERS_HORIZONTAL, self.filters.label(&self.filters.shown)),
+                    };
+                    ui.label(small(what).color(p.text.color()));
+                }
+                if let Some(s) = self.filters.status() {
+                    ui.separator();
+                    if self.filters.rendering_now() {
+                        ui.spinner();
+                    }
+                    ui.label(small(s).color(p.warning.color()));
+                }
                 if !self.status.is_empty() {
                     ui.separator();
                     ui.label(small(self.status.clone()).color(p.warning.color()));
@@ -182,6 +198,10 @@ impl eframe::App for NativeApp {
         let ctx = ui.ctx().clone();
         let rs = frame.wgpu_render_state().cloned();
         self.poll_build();
+        self.sync_filters();
+        if self.filters.rendering_now() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        }
         self.addons.tick();
         if self.addons.watching() {
             // Rebuilt add-ons are picked up even while nobody touches the app.

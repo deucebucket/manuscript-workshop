@@ -4,6 +4,30 @@
 
 First public version.
 
+### Pre-release audit fixes
+
+- Security: the add-on sandbox runs on wasmtime 48.0.10 (RustSec fixes; Rust
+  1.95.0 pinned in `rust-toolchain.toml`), url 2.5.9; `cargo audit` and `npm
+  audit` run in CI. `approvals.toml` gets the config file's trust checks and is
+  written with mode 600. `ui:panel` is enforced; add-on log lines are capped.
+  Every response carries anti-framing, `nosniff` and content-security-policy
+  headers. Local mode also refuses `Via` and `X-Forwarded-Server`; the network
+  policy refuses Teredo and the 6to4 relay range.
+- IIIF imports fetch the full-resolution image from the image service (tiled
+  for servers that cap request size, `[import] iiif_max_px`), with bounded
+  memory; PDF loading is bounded (`pdf_max_mb`, `pdf_max_decoded_mb`). Imports
+  record only the name of a local folder or file, never its full path.
+- Built-in image filters (contrast, local contrast, sharpen, gamma, invert,
+  grayscale, false colour, red-free, single channels) in both apps, with no
+  external program; see `docs/filters.md`.
+- Dark is the default theme in both apps.
+- A generic Findings view; project-specific views are not part of this tree.
+  The assistant program's arguments come from the config (`args`,
+  `grounded_args`).
+- The browser UI no longer loops on its start address. Docs: browser keyboard
+  table, one app per data directory, `RELEASE_CHECKLIST.md`,
+  `THIRD_PARTY_NOTICES.md`.
+
 ### Second export
 
 - Native app: docking workspace with Reading, Transcribing and Comparing
@@ -11,7 +35,8 @@ First public version.
   command palette (Ctrl+K), customizable toolbars, light and dark themes on
   shared design tokens, an Add window with drag and drop, search, catalogue,
   texts and remove, add-on commands, scripted input (`--script`) and
-  screenshots (`--screenshot`), single instance.
+  screenshots (`--screenshot`), one app per data directory (a lock with a
+  notice; a second start does not hand its request to the first window).
 - Importer (`ws import`, Add in both front ends): folders, zips, PDFs, IIIF
   manifests and collections, library item pages, CSV/TSV catalogues, search of
   open aggregators; dedupe, journal and resume, hardened zip and PDF handling,

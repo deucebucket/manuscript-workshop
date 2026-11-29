@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildCommands, type Actions, type AppCtx } from './appcommands';
 import { Registry } from './commands';
 import { extras, extraView } from './extras';
-import { FALLBACK, OPTIONAL_VIEWS, parseFeatures } from './features';
+import { FALLBACK, parseFeatures } from './features';
 
 const actions = () => new Proxy({}, { get: () => vi.fn() }) as unknown as Actions;
 const ctx = (over: Partial<AppCtx> = {}): AppCtx => ({
@@ -19,22 +19,23 @@ describe('app commands follow the server features', () => {
   it('hides specialised views and the assistant on a plain server', () => {
     const v = ids(reg(), ctx(), 'views');
     expect(v).toContain('view.open.compare');
-    expect(v).toContain('view.open.research');
-    for (const off of ['view.open.lab', 'view.open.label', 'view.open.atlas', 'view.open.fonts', 'view.open.groups', 'view.open.explore']) expect(v).not.toContain(off);
+    expect(v).toContain('view.open.findings');
+    for (const off of ['view.open.lab', ...extras.views.map((x) => `view.open.${x.view}`)]) expect(v).not.toContain(off);
     const all = ids(reg(), ctx());
     for (const off of ['view.show.chat', 'chat.crop', 'chat.send_view', 'tools.symbols']) expect(all).not.toContain(off);
   });
   it('shows them when the server turns them on', () => {
-    const f = parseFeatures({ views: { lab: true, chat: true, label: true, explore: true } });
+    const f = parseFeatures({ views: { lab: true, chat: true, board: true } });
     const all = ids(reg(), ctx({ features: f }));
-    expect(all).toEqual(expect.arrayContaining(['view.open.explore', 'view.show.chat', 'chat.send_view', 'tools.symbols']));
+    expect(all).toEqual(expect.arrayContaining(['view.show.chat', 'chat.send_view', 'tools.symbols']));
     // Views no generic screen exists for show only in a build with the extra that adds them.
-    for (const v of ['lab', 'label'] as const) expect(all.includes(`view.open.${v}`)).toBe(!!extraView(v));
+    for (const v of ['lab', 'board']) expect(all.includes(`view.open.${v}`)).toBe(!!extraView(v));
   });
   it('lists an optional view only when an extra provides it', () => {
-    const f = parseFeatures({ views: Object.fromEntries(OPTIONAL_VIEWS.map((v) => [v, true])) });
+    const names = ['lab', 'board', ...extras.views.map((x) => x.view)];
+    const f = parseFeatures({ views: Object.fromEntries(names.map((v) => [v, true])) });
     const v = ids(reg(), ctx({ features: f }), 'views');
-    for (const view of OPTIONAL_VIEWS) expect(v.includes(`view.open.${view}`)).toBe(!!extraView(view));
+    for (const view of names) expect(v.includes(`view.open.${view}`)).toBe(!!extraView(view));
   });
   it('offers line tools only on pages with positioned lines, and counts only when there are counts', () => {
     expect(ids(reg(), ctx())).not.toContain('tools.cone');
@@ -55,7 +56,7 @@ describe('app commands follow the server features', () => {
     expect(r.forKey(key('ArrowRight'), ctx())?.id).toBe('page.next');
     expect(r.forKey(key('ArrowLeft'), ctx())?.id).toBe('page.prev');
     expect(r.forKey(key('ArrowRight'), ctx({ canNext: false }))).toBeNull();
-    expect(r.forKey(key('ArrowRight'), ctx({ view: 'research' }))).toBeNull();
+    expect(r.forKey(key('ArrowRight'), ctx({ view: 'findings' }))).toBeNull();
   });
   it('has unique ids and labels free of model or project names', () => {
     const all = buildCommands(actions());

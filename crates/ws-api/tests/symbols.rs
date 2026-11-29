@@ -69,7 +69,7 @@ async fn sets_symbols_and_compositions() {
     // An equation: stem + stem -> composition = crop.
     let e = format!("/api/manuscripts/{MS}/equations/eq-1");
     let eq = json!({"name": "two stems", "notes": "n", "left": [
-        {"kind": "symbol", "ref": "parts:stem", "label": "stem", "set_name": "Glyph parts", "date": "c. 1404", "z": 2},
+        {"kind": "symbol", "ref": "parts:stem", "label": "stem", "set_name": "Glyph parts", "date": "c. 1520", "z": 2},
         {"kind": "symbol", "ref": "parts:stem", "rotation": 90, "flip_x": true},
         {"kind": "composition", "ref": "try-1", "opacity": 0.5}],
         "ops": ["+", "→"],

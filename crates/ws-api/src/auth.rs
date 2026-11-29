@@ -77,7 +77,17 @@ use axum::response::Response;
 use ws_core::Author;
 
 /// Headers that show a request came through a proxy; local mode never trusts such a request.
-const PROXY_HEADERS: [&str; 5] = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip"];
+const PROXY_HEADERS: [&str; 9] = [
+    "forwarded",
+    "via",
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-forwarded-proto",
+    "x-forwarded-server",
+    "x-forwarded-port",
+    "x-real-ip",
+    "x-original-forwarded-for",
+];
 
 /// Which listener a router serves, and so which credential it accepts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

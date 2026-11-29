@@ -79,7 +79,7 @@ fn addon_context_maps_to_predicates() {
 
 #[test]
 fn dynamic_commands_cover_layers_panels_layouts_and_manuscripts() {
-    let d = DynamicInputs { layers: vec!["regions".into()], addons: vec![("counts".into(), "Page counts".into())], saved_layouts: vec!["Mine".into()], manuscripts: vec!["A".into()] };
+    let d = DynamicInputs { layers: vec!["regions".into()], filters: vec![], addons: vec![("counts".into(), "Page counts".into())], saved_layouts: vec!["Mine".into()], manuscripts: vec!["A".into()] };
     let mut r = reg();
     r.set_extra(dynamic(&d));
     let l = r.get("layers.toggle.regions").unwrap();
@@ -87,4 +87,29 @@ fn dynamic_commands_cover_layers_panels_layouts_and_manuscripts() {
     assert!(r.get("view.show.addon:counts").is_some());
     assert!(r.get("layout.saved.Mine").is_some());
     assert!(r.get("library.open.0").is_some());
+}
+
+#[test]
+fn filter_commands_follow_the_state() {
+    let d = DynamicInputs { filters: vec![("invert".into(), "Inverted".into()), ("local-contrast".into(), "Local contrast".into())], ..Default::default() };
+    let mut r = reg();
+    r.set_extra(dynamic(&d));
+    assert!(r.conflicts().is_empty(), "{:?}", r.conflicts());
+    let off = Ctx { page_open: true, filter_shown: crate::filters::ORIGINAL.into(), ..Default::default() };
+    let on = Ctx { filters: true, ..off.clone() };
+    for id in ["filter.next", "filter.prev", "filter.compare"] {
+        let c = r.get(id).unwrap();
+        assert!(!c.can_run(&off) && c.can_run(&on), "{id}");
+        assert_eq!(c.group, Group::Filters);
+    }
+    assert!(!r.get("filter.original").unwrap().can_run(&on), "the original is already shown");
+    let shown = Ctx { filter_shown: "invert".into(), ..on.clone() };
+    assert!(r.get("filter.original").unwrap().can_run(&shown));
+    assert_eq!(r.get("filter.show.invert").unwrap().is_checked(&shown), Some(true));
+    assert_eq!(r.get(&format!("filter.show.{}", "local-contrast")).unwrap().is_checked(&shown), Some(false));
+    assert!(!r.get("filter.show.invert").unwrap().applies(&off), "only with image layers on");
+    let cmp = Ctx { comparing: true, ..shown };
+    assert_eq!(r.get("filter.compare").unwrap().is_checked(&cmp), Some(true));
+    assert!(r.get("filter.swap").unwrap().can_run(&cmp) && !r.get("filter.swap").unwrap().can_run(&on));
+    assert_eq!(r.get("filter.next").unwrap().shortcuts, vec![Shortcut::key(Key::CloseBracket)]);
 }

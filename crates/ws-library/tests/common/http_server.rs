@@ -61,6 +61,8 @@ pub fn local_manifest(base: &str, dims: &[(u32, u32)]) -> Value {
         body["id"] = format!("{base}/img/{}/full/full/0/default.jpg", i + 1).into();
         body["width"] = w.into();
         body["height"] = h.into();
+        // The image service is the test server's too; its full-size request is the URL above.
+        body["service"][0]["@id"] = format!("{base}/img/{}", i + 1).into();
     }
     m
 }

@@ -20,8 +20,8 @@ export interface HasProvenance { provenance?: Provenance | null }
 /** Slider and input bounds for the date range (years; negative is BCE). */
 export const DATE_MIN = -500;
 export const DATE_MAX = 2000;
-/** The one-tap range. Generic on purpose: change the numbers here to suit the collection. */
-export const PRESET = { from: 1350, to: 1450, label: 'Around 1350–1450' };
+/** A one-tap date range for the symbol filters (an extra may offer one: `datePreset`). */
+export interface DatePreset { from: number; to: number; label: string }
 
 export interface Span { start: number; end: number }
 
@@ -38,7 +38,7 @@ export function spanOf(p: Provenance | null | undefined): Span | null {
 
 const year = (y: number) => (y < 0 ? `${-y} BCE` : String(y));
 
-/** '1375', '1350–1450', 'c.1250–1500?' (low confidence); null when undated. */
+/** '1375', '1360–1450', 'c.1250–1500?' (low confidence); null when undated. */
 export function dateBadge(p: Provenance | null | undefined): string | null {
   const sp = spanOf(p);
   if (!sp) return null;

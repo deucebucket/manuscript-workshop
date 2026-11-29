@@ -29,11 +29,9 @@ origin, `404`, `409` with `"error": "stale_image"` and the current image hash,
 | `/api/manuscripts/{m}/pages/{p}/text` | GET | the page's text layers |
 | `/api/manuscripts/{m}/pages/{p}/text/{layer}` | PUT | write one text layer of a page |
 | `/api/manuscripts/{m}/findings`, `.../findings/{key}` | GET, PUT, DELETE | findings (versioned) |
-| `/api/manuscripts/{m}/tests`, `.../tests/{key}` | GET, PUT, DELETE | test definitions and results |
 | `/api/manuscripts/{m}/pages/{p}/overlays`, `.../overlays/{layer}` | GET, PUT, DELETE | vector overlay layers |
 | `/api/manuscripts/{m}/items`, `/links` | GET, PUT, DELETE | saved crops and links between them |
 | `/api/manuscripts/{m}/symbols`, `/compositions`, `/equations` | GET, PUT | symbol sets and compositions |
-| `/api/manuscripts/{m}/explore/{kind}` | GET, PUT, DELETE | tasks, concept cards, ideas |
 | `/api/manuscripts/{m}/notes/export` | GET | all notes of a manuscript |
 | `/api/events?since=N&limit=M` | GET | the event log (every change), oldest first |
 | `/api/stream` | GET | the same as server-sent events, resumable with `Last-Event-ID` |

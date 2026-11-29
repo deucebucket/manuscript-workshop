@@ -1,17 +1,32 @@
 //! PDF pages that are one embedded image: the image is lifted out as it is
 //! (JPEG streams) or re-encoded losslessly (Flate-coded RGB or gray).
-use lopdf::{Document, Object, ObjectId};
+use lopdf::{Document, LoadOptions, Object, ObjectId};
 use std::io::Cursor;
 use std::path::Path;
 
-/// The most one decoded image may take.
-const MAX_DECODED: usize = 512 << 20;
-/// Largest PDF file read.
-pub const MAX_PDF_BYTES: u64 = 4 << 30;
+/// Most indirect objects a PDF may hold.
+const MAX_OBJECTS: usize = 2_000_000;
 /// Most pages a PDF may have.
 pub const MAX_PAGES: usize = 20_000;
 /// Largest embedded image stream taken as it is.
 const MAX_STREAM: usize = 512 << 20;
+
+/// What a PDF may cost in memory. The whole file is read into memory, and a stream can inflate to
+/// far more than its stored size, so both are bounded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PdfLimits {
+    /// Largest PDF file read, in bytes.
+    pub max_file_bytes: u64,
+    /// Most one stream may inflate to, in bytes: object and cross-reference streams while the
+    /// file is loaded, and an image's data when it is decoded.
+    pub max_decoded_bytes: usize,
+}
+
+impl Default for PdfLimits {
+    fn default() -> Self {
+        PdfLimits { max_file_bytes: 512 << 20, max_decoded_bytes: 256 << 20 }
+    }
+}
 /// Most pixels one image may have (the tile builder's own limit).
 const MAX_PIXELS: u64 = 150_000_000;
 
@@ -20,14 +35,18 @@ pub struct Extracted {
     pub ext: &'static str,
 }
 
-pub fn open(path: &Path) -> Result<Document, String> {
+pub fn open(path: &Path, limits: &PdfLimits) -> Result<Document, String> {
     let len = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
-    if len > MAX_PDF_BYTES {
-        return Err(format!("the PDF is {len} bytes; the limit is {MAX_PDF_BYTES}"));
+    if len > limits.max_file_bytes {
+        return Err(format!("the PDF is {len} bytes; the limit is {} (set [import] pdf_max_mb)", limits.max_file_bytes));
     }
-    let doc = Document::load(path).map_err(|e| format!("cannot read the PDF: {e}"))?;
+    let options = LoadOptions { max_decompressed_size: Some(limits.max_decoded_bytes), ..LoadOptions::default() };
+    let doc = Document::load_with_options(path, options).map_err(|e| format!("cannot read the PDF: {e}"))?;
     if doc.is_encrypted() {
         return Err("the PDF is encrypted".into());
+    }
+    if doc.objects.len() > MAX_OBJECTS {
+        return Err(format!("the PDF has {} objects; the limit is {MAX_OBJECTS}", doc.objects.len()));
     }
     let pages = doc.get_pages().len();
     if pages > MAX_PAGES {
@@ -46,7 +65,7 @@ fn png_bytes(width: u32, height: u32, color: image::ExtendedColorType, data: &[u
 }
 
 /// The single image of a page, or why it cannot be taken.
-pub fn extract_page(doc: &Document, page: ObjectId) -> Result<Extracted, String> {
+pub fn extract_page(doc: &Document, page: ObjectId, limits: &PdfLimits) -> Result<Extracted, String> {
     let images = doc.get_page_images(page).map_err(|e| format!("cannot list the page's images: {e}"))?;
     let img = match images.as_slice() {
         [one] => one,
@@ -78,8 +97,14 @@ pub fn extract_page(doc: &Document, page: ObjectId) -> Result<Extracted, String>
         (Some("DeviceGray" | "CalGray"), 8) => image::ExtendedColorType::L8,
         (cs, bits) => return unsupported(&format!("{} at {bits} bits", cs.unwrap_or("no color space"))),
     };
-    let data = stream.decompressed_content_with_limit(MAX_DECODED).map_err(|e| format!("cannot decode the image: {e}"))?;
     let channels = if color == image::ExtendedColorType::Rgb8 { 3 } else { 1 };
+    let need = (w as usize).saturating_mul(h as usize).saturating_mul(channels);
+    if need > limits.max_decoded_bytes {
+        return Err(format!("the image would decode to {need} bytes; the limit is {}", limits.max_decoded_bytes));
+    }
+    let data = stream
+        .decompressed_content_with_limit(limits.max_decoded_bytes)
+        .map_err(|e| format!("cannot decode the image: {e}"))?;
     if data.len() < w as usize * h as usize * channels {
         return Err("the image data is shorter than its size says".into());
     }

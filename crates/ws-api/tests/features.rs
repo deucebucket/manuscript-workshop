@@ -19,16 +19,19 @@ async fn features(fx: &Fixture) -> Value {
     r.json()
 }
 
-const ALL_VIEWS: [&str; 14] =
-    ["lab", "fonts", "groups", "atlas", "label", "explore", "research", "tests", "chat", "kb", "filters", "counts", "import", "addons"];
+/// The views of every build; a build with extras reports more (`extras_features.rs`).
+const VIEWS: [&str; 7] = ["lab", "findings", "chat", "filters", "counts", "import", "addons"];
 
 fn assert_shape(f: &Value) {
     let views = f["views"].as_object().expect("views is an object");
     let mut keys: Vec<&str> = views.keys().map(String::as_str).collect();
     keys.sort();
-    let mut want = ALL_VIEWS.to_vec();
+    let mut want: Vec<&str> = ws_api::view_names().into_iter().chain(["import"]).collect();
     want.sort();
-    assert_eq!(keys, want, "exactly the contracted views");
+    assert_eq!(keys, want, "exactly the views of this build");
+    assert!(VIEWS.iter().all(|v| views.contains_key(*v)), "the generic views are always reported");
+    #[cfg(not(feature = "extras"))]
+    assert_eq!(views.len(), VIEWS.len(), "a generic build reports only the generic views");
     assert!(views.values().all(Value::is_boolean));
     assert_eq!(views["import"], true);
     assert!(f["chat_label"].is_null() || f["chat_label"].is_string());
@@ -43,10 +46,11 @@ async fn a_bare_server_offers_only_what_it_can_serve() {
     let f = features(&fx).await;
     assert_shape(&f);
     let v = &f["views"];
-    for off in ["lab", "fonts", "groups", "atlas", "label", "explore", "chat", "kb", "filters", "addons"] {
+    for off in ["lab", "chat", "addons"] {
         assert_eq!(v[off], false, "{off} has nothing to show on a bare server");
     }
-    for on in ["research", "tests", "counts", "import"] {
+    // the built-in filters need no program, so a bare server has them
+    for on in ["findings", "counts", "import", "filters"] {
         assert_eq!(v[on], true, "{on}");
     }
     assert_eq!((f["chat_label"].clone(), f["filters"].clone(), f["mode"].clone()), (Value::Null, json!([]), json!("proxy")));
@@ -66,11 +70,10 @@ async fn configured_features_and_view_overrides() {
             workdir: None,
             sources: vec![],
             label: Some("Ask the archive".into()),
-            author: None,
-        });
-        cfg.kb = Some(ws_api::KbConfig { command: vec!["true".into()], workdir: cfg.data_dir.clone(), timeout_secs: 5, idea_timeout_secs: 5 });
+            author: None, ..Default::default() });
         cfg.layers = Some(LayersConfig {
             command: vec!["true".into()],
+            builtin: true,
             workdir: None,
             cache_dir: None,
             max_concurrent: 1,
@@ -80,18 +83,35 @@ async fn configured_features_and_view_overrides() {
             prerender: vec!["contrast".into(), "bad id!".into(), "inverted".into()],
         });
         cfg.counts.fields.clear();
-        cfg.views.lab = Some(true);
-        cfg.views.research = Some(false);
+        cfg.views.set("lab", true);
+        cfg.views.set("findings", false);
         // A view the config cannot serve stays off whatever the override says.
-        cfg.views.counts = Some(true);
+        cfg.views.set("counts", true);
     });
     let f = features(&fx).await;
     assert_shape(&f);
     let v = &f["views"];
-    assert_eq!((v["chat"].clone(), v["kb"].clone(), v["filters"].clone()), (json!(true), json!(true), json!(true)));
-    assert_eq!((v["lab"].clone(), v["research"].clone(), v["counts"].clone()), (json!(true), json!(false), json!(false)));
+    assert_eq!((v["chat"].clone(), v["filters"].clone()), (json!(true), json!(true)));
+    assert_eq!((v["lab"].clone(), v["findings"].clone(), v["counts"].clone()), (json!(true), json!(false), json!(false)));
     assert_eq!(f["chat_label"], "Ask the archive");
     assert_eq!(f["filters"], json!(["contrast", "inverted"]), "only valid layer ids from the prerender list");
+}
+
+#[tokio::test]
+async fn builtin_filters_can_be_turned_off() {
+    let mut fx = Fixture::new();
+    reconfigure(&mut fx, |cfg| cfg.layers = Some(LayersConfig { builtin: false, ..Default::default() }));
+    let f = features(&fx).await;
+    assert_eq!(f["views"]["filters"], false);
+    // a command still turns them on whatever `builtin` says (the command wins)
+    reconfigure(&mut fx, |cfg| cfg.layers = Some(LayersConfig { command: vec!["true".into()], builtin: false, ..Default::default() }));
+    assert_eq!(features(&fx).await["views"]["filters"], true);
+    // and [views] can hide the built-in set
+    reconfigure(&mut fx, |cfg| {
+        cfg.layers = None;
+        cfg.views.set("filters", false);
+    });
+    assert_eq!(features(&fx).await["views"]["filters"], false);
 }
 
 #[tokio::test]
@@ -100,27 +120,29 @@ async fn data_turns_views_on() {
     let put = send(fx.browser(), Method::PUT, &format!("/api/manuscripts/{MS}/symbols/basic"), &[(LOGIN_HEADER, LOGIN)], Some(json!({"name": "Basic"}))).await;
     assert!(put.status.is_success(), "{:?}", String::from_utf8_lossy(&put.body));
     assert_eq!(features(&fx).await["views"]["lab"], true);
-    let explore = json!({"text": "maybe"});
-    let put = send(fx.browser(), Method::PUT, &format!("/api/manuscripts/{MS}/explore/ideas/i1"), &[(LOGIN_HEADER, LOGIN)], Some(explore)).await;
-    assert!(put.status.is_success(), "{:?}", String::from_utf8_lossy(&put.body));
-    assert_eq!(features(&fx).await["views"]["explore"], true);
 }
 
-#[cfg(not(feature = "research-extras"))]
+#[cfg(not(feature = "extras"))]
 #[tokio::test]
-async fn without_research_extras_their_views_and_routes_are_gone() {
+async fn a_generic_build_has_no_other_views_or_routes() {
     let mut fx = Fixture::new();
-    reconfigure(&mut fx, |cfg| {
-        cfg.views.atlas = Some(true);
-        cfg.views.fonts = Some(true);
-        cfg.views.groups = Some(true);
-        cfg.views.label = Some(true);
-    });
+    let names = ["fonts", "groups", "atlas", "label", "explore", "tests", "kb"];
+    reconfigure(&mut fx, |cfg| names.iter().for_each(|v| cfg.views.set(v, true)));
     let v = features(&fx).await["views"].clone();
-    for view in ["fonts", "groups", "atlas", "label"] {
-        assert_eq!(v[view], false, "{view} is not in this build");
+    for view in names {
+        assert!(v.get(view).is_none(), "{view} is not in this build");
     }
-    for uri in [format!("/api/manuscripts/{MS}/atlas"), format!("/api/manuscripts/{MS}/glyph-groups"), format!("/api/manuscripts/{MS}/font-votes")] {
+    assert!(names.iter().all(|v| ws_api::unknown_keys(&format!("[views]\n{v} = true\n")) == [format!("views.{v}")]));
+    for uri in [
+        format!("/api/manuscripts/{MS}/atlas"),
+        format!("/api/manuscripts/{MS}/glyph-groups"),
+        format!("/api/manuscripts/{MS}/font-votes"),
+        format!("/api/manuscripts/{MS}/tests"),
+        format!("/api/manuscripts/{MS}/pages/{PAGE}/tests"),
+        format!("/api/manuscripts/{MS}/explore/tasks"),
+        format!("/api/manuscripts/{MS}/explore/trace-submissions"),
+        "/api/kb/status".to_string(),
+    ] {
         assert_eq!(browser_get(&fx, &uri).await.status, StatusCode::NOT_FOUND, "{uri}");
     }
 }
@@ -128,7 +150,7 @@ async fn without_research_extras_their_views_and_routes_are_gone() {
 #[tokio::test]
 async fn unconfigured_status_routes_say_disabled() {
     let fx = Fixture::new();
-    for uri in ["/api/kb/status", "/api/chat/status", "/api/chat/sources"] {
+    for uri in ["/api/chat/status", "/api/chat/sources"] {
         let r = browser_get(&fx, uri).await;
         assert_eq!((r.status, r.json()), (StatusCode::OK, json!({"enabled": false})), "{uri}");
     }

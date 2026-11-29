@@ -63,3 +63,25 @@ fn commands_need_ui_tool_and_are_sanitised() {
     assert!(host.commands("tools").is_empty(), "no ui:tool, no commands");
     assert!(host.commands("nope").is_empty());
 }
+
+/// Replies with a panel on every event.
+#[derive(Default)]
+struct Paneler;
+impl Addon for Paneler {
+    fn handle(&mut self, _e: Event, _h: &mut dyn Host) -> Reply {
+        Reply { panel: Some(ws_addon_sdk::UiNode::Label { text: "hi".into() }), ..Reply::default() }
+    }
+}
+
+#[test]
+fn panel_needs_ui_panel() {
+    let (_d, s) = store();
+    let mut host = AddonHost::new(s.clone());
+    host.add_builtin(tools_manifest("\"tool\""), Box::new(Paneler)).unwrap();
+    host.dispatch("tools", opened(), ctx("reader")).unwrap();
+    assert!(host.panel("tools").is_none(), "no ui:panel, no panel kept");
+    let mut host = AddonHost::new(s);
+    host.add_builtin(tools_manifest("\"panel\""), Box::new(Paneler)).unwrap();
+    host.dispatch("tools", opened(), ctx("reader")).unwrap();
+    assert!(host.panel("tools").is_some());
+}

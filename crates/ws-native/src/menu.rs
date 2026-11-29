@@ -40,7 +40,7 @@ fn submenu(ui: &mut egui::Ui, reg: &Registry, c: &Ctx, g: Group, icon: &str, run
 pub fn bar(ui: &mut egui::Ui, reg: &Registry, c: &Ctx) -> Vec<String> {
     let mut run = Vec::new();
     egui::MenuBar::new().ui(ui, |ui| {
-        for g in [Group::File, Group::Page, Group::View, Group::Layers, Group::Addons, Group::Help] {
+        for g in [Group::File, Group::Page, Group::View, Group::Layers, Group::Filters, Group::Addons, Group::Help] {
             if !reg.applicable(c).any(|x| x.group == g) && g != Group::View {
                 continue;
             }

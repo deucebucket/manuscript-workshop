@@ -1,7 +1,7 @@
 {
   "name": "Workshop",
   "short_name": "Workshop",
-  "description": "Manuscript workshop: pages, notes, transcriptions and research.",
+  "description": "Manuscript workshop: pages, notes, transcriptions and findings.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -43,9 +43,9 @@
   ],
   "shortcuts": [
     {
-      "name": "Research",
-      "short_name": "Research",
-      "url": "/#/research",
+      "name": "Findings",
+      "short_name": "Findings",
+      "url": "/#/findings",
       "icons": [
         {
           "src": "/icons/icon-192.png",

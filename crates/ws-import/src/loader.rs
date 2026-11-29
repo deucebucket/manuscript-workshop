@@ -48,12 +48,13 @@ fn tiff_to_png(bytes: &[u8]) -> Result<Vec<u8>, String> {
 pub struct Loader {
     renderer: Option<PdfRenderer>,
     pdf: Option<(PathBuf, lopdf::Document)>,
+    pdf_limits: pdf::PdfLimits,
     zip: Option<(PathBuf, zip::ZipArchive<std::fs::File>, u64)>,
 }
 
 impl Loader {
-    pub fn new(renderer: Option<PdfRenderer>) -> Loader {
-        Loader { renderer, pdf: None, zip: None }
+    pub fn new(renderer: Option<PdfRenderer>, pdf_limits: pdf::PdfLimits) -> Loader {
+        Loader { renderer, pdf: None, pdf_limits, zip: None }
     }
 
     /// The image to store for `src` and its stored extension.
@@ -90,12 +91,12 @@ impl Loader {
 
     fn pdf_page(&mut self, path: &Path, index: u32) -> Result<(Vec<u8>, &'static str), String> {
         if self.pdf.as_ref().is_none_or(|(p, _)| p != path) {
-            self.pdf = Some((path.to_path_buf(), pdf::open(path)?));
+            self.pdf = Some((path.to_path_buf(), pdf::open(path, &self.pdf_limits)?));
         }
         let (_, doc) = self.pdf.as_ref().expect("opened above");
         let ids = pdf::page_ids(doc);
         let id = ids.get(index as usize).ok_or_else(|| format!("the PDF has no page {}", index + 1))?;
-        match pdf::extract_page(doc, *id) {
+        match pdf::extract_page(doc, *id, &self.pdf_limits) {
             Ok(e) => {
                 verify_image(&e.bytes, &format!("page {}", index + 1))?;
                 Ok((e.bytes, e.ext))

@@ -6,7 +6,7 @@
   import { feat } from '../lib/featurestore.svelte';
   import { viewEnabled } from '../lib/features';
   import { alphabetName } from '../lib/alphabet';
-  import type { TextMode } from '../lib/research';
+  import type { TextMode } from '../lib/findings';
   import type { OverlayMeta, OverlayPref } from '../lib/overlay';
   import type { OverlayInfo } from './OverlayLayers.svelte';
   let { layers, overlayPages = [], m = '', onPick = () => {}, onCrop = null, onCropItem = null, onFilters = null, overlays = [], overlayPrefs = {}, overlayInfo = {}, onOverlayPref = () => {}, fontOptions = [], fontLabel = null, fontChoice = $bindable('default'), cropLabel = 'Crop to a view', alphabets = [], alphabet = $bindable(''), layerId = $bindable(), mode = $bindable(), opacity = $bindable(), contrast = $bindable(), mirror = $bindable(), onClose }: {
@@ -48,7 +48,7 @@
             {#each alphabets as a (a.layer)}<option value={a.layer}>{alphabetName(a.label)}</option>{/each}
           </select>
         </label>
-        <p class="muted">Each researcher carves the same ink into different signs. Shown in the workshop's traced glyphs, separate from the scribe fonts.</p>
+        <p class="muted">Alternative alphabets split the same ink into different signs. Shown in the workshop's own drawn signs, separate from the manuscript fonts.</p>
       {/if}
       {#if fontOptions.length > 1}
         <label>Font

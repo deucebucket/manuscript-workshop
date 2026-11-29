@@ -112,8 +112,10 @@ pub fn import_folder(
             file: format!("{:04}-{page}.{ext}", i + 1),
             page,
             label: label.clone(),
-            source_url: src.to_string_lossy().into_owned(),
+            // The folder's own name and the file's, not where the folder is on this machine.
+            source_url: format!("{}/{}", ws_core::path_basename(&dir.to_string_lossy()), src.file_name().unwrap_or_default().to_string_lossy()),
             declared: None,
+            service: None,
         };
         match copy_page(&layout, src, &spec) {
             Ok((facts, copied)) => {
@@ -136,7 +138,7 @@ pub fn import_folder(
     let manuscript = Manuscript {
         slug: slug.to_string(),
         title: title.to_string(),
-        source: Source::Folder { path: dir.to_string_lossy().into_owned() },
+        source: Source::Folder { path: ws_core::path_basename(&dir.to_string_lossy()) },
         license: None,
         imported_ms,
     };

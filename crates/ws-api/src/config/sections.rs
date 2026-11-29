@@ -1,4 +1,4 @@
-//! The optional tables of the config: `[import]`, `[layers]`, `[kb]`, `[counts]`, `[assistant]`, `[backup]`.
+//! The optional tables of the config: `[import]`, `[layers]`, `[counts]`, `[assistant]`, `[backup]`.
 use super::ConfigError;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -24,6 +24,19 @@ pub struct ImportConfig {
     /// Most disk, in MiB, that waiting uploads may use together.
     #[serde(default = "default_max_inbox_mb")]
     pub max_inbox_mb: u64,
+    /// Longest side, in pixels, of an image requested from an IIIF image service. The importer
+    /// asks each service for the full image; one larger than this is requested scaled down to it.
+    /// `0`: no limit. A server that will not serve the full image in one request is read in tiles
+    /// (stitched, stored as JPEG) when the full size is within the limit.
+    #[serde(default = "default_iiif_max_px")]
+    pub iiif_max_px: u32,
+    /// Largest PDF the importer opens, in MiB (the whole file is read into memory).
+    #[serde(default = "default_pdf_max_mb")]
+    pub pdf_max_mb: u64,
+    /// Most one PDF stream may inflate to, in MiB (object streams while loading, an image's data
+    /// when it is decoded). Bounds what a crafted file can make the importer allocate.
+    #[serde(default = "default_pdf_max_decoded_mb")]
+    pub pdf_max_decoded_mb: u64,
 }
 
 impl Default for ImportConfig {
@@ -34,6 +47,9 @@ impl Default for ImportConfig {
             max_upload_mb: default_max_upload_mb(),
             max_upload_files: default_max_upload_files(),
             max_inbox_mb: default_max_inbox_mb(),
+            iiif_max_px: default_iiif_max_px(),
+            pdf_max_mb: default_pdf_max_mb(),
+            pdf_max_decoded_mb: default_pdf_max_decoded_mb(),
         }
     }
 }
@@ -50,6 +66,25 @@ fn default_max_inbox_mb() -> u64 {
     8192
 }
 
+fn default_pdf_max_mb() -> u64 {
+    512
+}
+
+fn default_pdf_max_decoded_mb() -> u64 {
+    256
+}
+
+impl ImportConfig {
+    /// The PDF limits this config sets.
+    pub fn pdf_limits(&self) -> ws_import::PdfLimits {
+        ws_import::PdfLimits { max_file_bytes: self.pdf_max_mb << 20, max_decoded_bytes: (self.pdf_max_decoded_mb << 20) as usize }
+    }
+}
+
+fn default_iiif_max_px() -> u32 {
+    ws_library::iiif_image::DEFAULT_MAX_PX
+}
+
 fn default_pdf_renderer_timeout() -> u64 {
     300
 }
@@ -61,6 +96,12 @@ impl ImportConfig {
             && (self.pdf_renderer[0].trim().is_empty() || self.pdf_renderer.iter().any(|a| a.contains('\0')))
         {
             return bad("pdf_renderer must be an argv array naming a program");
+        }
+        if self.iiif_max_px != 0 && !(256..=200_000).contains(&self.iiif_max_px) {
+            return bad("iiif_max_px must be 0 (no limit) or 256-200000");
+        }
+        if !(1..=4096).contains(&self.pdf_max_mb) || !(1..=4096).contains(&self.pdf_max_decoded_mb) {
+            return bad("pdf_max_mb and pdf_max_decoded_mb must be 1-4096");
         }
         if !(1..=86_400).contains(&self.pdf_renderer_timeout_s) {
             return bad("pdf_renderer_timeout_s must be 1-86400");
@@ -78,12 +119,21 @@ impl ImportConfig {
     }
 }
 
-/// The external image-layer renderer and where its output is cached.
+/// Image layers (filters): the renderer and where its output is cached.
+///
+/// Without a `command` the built-in filter set (`ws-filters`, in-process, no external program)
+/// renders the layers, unless `builtin = false`. With a `command` that external program renders
+/// them and `builtin` is ignored: the command wins. Without the `[layers]` table at all the
+/// built-in set is on with the defaults below.
 #[derive(Debug, Clone, Deserialize)]
 pub struct LayersConfig {
     /// The renderer program and its leading arguments, run without a shell.
-    /// `render --image <path> --out <dir>` or `version` is appended.
+    /// `render --image <path> --out <dir>` or `version` is appended. Empty: the built-in set.
+    #[serde(default)]
     pub command: Vec<String>,
+    /// Without a `command`: whether the built-in filter set is offered (default true).
+    #[serde(default = "default_true")]
+    pub builtin: bool,
     /// Working directory of the renderer; resolved against the config's directory.
     pub workdir: Option<PathBuf>,
     /// Where renderings and their tiles are cached; default `<data_dir>/layers`.
@@ -107,6 +157,26 @@ pub struct LayersConfig {
     pub prerender: Vec<String>,
 }
 
+impl Default for LayersConfig {
+    /// The built-in filter set with the default limits (what a config without `[layers]` gets).
+    fn default() -> Self {
+        LayersConfig {
+            command: Vec::new(),
+            builtin: true,
+            workdir: None,
+            cache_dir: None,
+            max_concurrent: default_layers_concurrent(),
+            timeout_s: default_layers_timeout(),
+            nice: default_layers_nice(),
+            env: BTreeMap::new(),
+            prerender: Vec::new(),
+        }
+    }
+}
+
+fn default_true() -> bool {
+    true
+}
 fn default_layers_concurrent() -> usize {
     1
 }
@@ -118,10 +188,16 @@ fn default_layers_nice() -> u8 {
 }
 
 impl LayersConfig {
+    /// Rendered by the built-in filter set (no `command`).
+    pub fn is_builtin(&self) -> bool {
+        self.command.is_empty()
+    }
+
     pub(super) fn validate(&self) -> Result<(), ConfigError> {
         let bad = |m: &str| Err(ConfigError::Invalid(format!("layers: {m}")));
-        if self.command.first().is_none_or(|c| c.trim().is_empty()) || self.command.iter().any(|a| a.contains('\0')) {
-            return bad("command must be a non-empty argv array naming a program");
+        // An empty command is the built-in set; a given one must name a program.
+        if self.command.first().is_some_and(|c| c.trim().is_empty()) || self.command.iter().any(|a| a.contains('\0')) {
+            return bad("command must be an argv array naming a program (or left out for the built-in filters)");
         }
         if !(1..=8).contains(&self.max_concurrent) {
             return bad("max_concurrent must be 1-8");
@@ -142,32 +218,6 @@ impl LayersConfig {
         }
         Ok(())
     }
-}
-
-/// A project knowledge base reached through a command-line program that prints JSON.
-/// The workshop knows nothing about the project: it runs
-/// `<command...> <subcommand> --json <options>` without a shell and relays the JSON.
-/// Subcommands used: `status`, `search`, `known`, `idea` (see the KB tool's own docs).
-#[derive(Debug, Clone, Deserialize)]
-pub struct KbConfig {
-    /// The program and its leading arguments.
-    pub command: Vec<String>,
-    /// Working directory of the program; resolved against the config's directory.
-    pub workdir: PathBuf,
-    /// Longest wait for a search or drawer, in seconds (default 60).
-    #[serde(default = "default_kb_timeout")]
-    pub timeout_secs: u64,
-    /// Longest wait for "Check my idea", which may summarise through a model (default 240).
-    #[serde(default = "default_kb_idea_timeout")]
-    pub idea_timeout_secs: u64,
-}
-
-fn default_kb_timeout() -> u64 {
-    60
-}
-
-fn default_kb_idea_timeout() -> u64 {
-    240
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
@@ -209,11 +259,20 @@ impl CountsConfig {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct AssistantConfig {
-    /// The client program and its leading arguments, run without a shell.
-    /// `ask`, the options and `-- <question>` are appended.
+    /// The client program and its leading arguments, run without a shell. `args` follow.
     pub command: Vec<String>,
+    /// Arguments after `command`. `{messages}` (on its own or inside an argument) becomes the path
+    /// of a JSON file with the conversation (`[{"role", "content"}, ...]`); an argument that is
+    /// exactly `{grounded}` becomes `grounded_args` when the question carries page or source
+    /// context, and nothing otherwise. Must use `{messages}`. Default `["{messages}"]`.
+    #[serde(default)]
+    pub args: Option<Vec<String>>,
+    /// Arguments for a question with context: put where `args` has `{grounded}`, else at the
+    /// end. Default none.
+    #[serde(default)]
+    pub grounded_args: Option<Vec<String>>,
     /// Directory the allowlisted sources are read from; resolved against the config's directory.
     #[serde(default = "default_backup_root")]
     pub root: PathBuf,
@@ -231,15 +290,70 @@ pub struct AssistantConfig {
     pub author: Option<String>,
 }
 
+/// The placeholder for the conversation file in `[assistant] args`.
+pub const MESSAGES_PLACEHOLDER: &str = "{messages}";
+/// The argument of `[assistant] args` replaced by `grounded_args`.
+pub const GROUNDED_PLACEHOLDER: &str = "{grounded}";
+
+#[cfg(feature = "legacy-defaults")]
+fn default_args() -> (Vec<String>, Vec<String>) {
+    let own = |a: &[&str]| a.iter().map(|s| s.to_string()).collect();
+    (own(super::legacy::ASSISTANT_ARGS), own(super::legacy::ASSISTANT_GROUNDED_ARGS))
+}
+
+#[cfg(not(feature = "legacy-defaults"))]
+fn default_args() -> (Vec<String>, Vec<String>) {
+    (vec![MESSAGES_PLACEHOLDER.to_string()], Vec::new())
+}
+
 impl AssistantConfig {
+    /// The arguments after `command` for one run: `messages` is the conversation file.
+    pub fn client_args(&self, messages: &std::path::Path, grounded: bool) -> Vec<std::ffi::OsString> {
+        let (default_args, default_grounded) = default_args();
+        let args = self.args.as_ref().unwrap_or(&default_args);
+        let extra = self.grounded_args.as_ref().unwrap_or(&default_grounded);
+        let mut out = Vec::new();
+        let mut placed = false;
+        for a in args {
+            if a == GROUNDED_PLACEHOLDER {
+                placed = true;
+                if grounded {
+                    out.extend(extra.iter().map(Into::into));
+                }
+            } else if a.contains(MESSAGES_PLACEHOLDER) {
+                let mut parts = a.split(MESSAGES_PLACEHOLDER);
+                let mut arg = std::ffi::OsString::from(parts.next().unwrap_or_default());
+                for rest in parts {
+                    arg.push(messages.as_os_str());
+                    arg.push(rest);
+                }
+                out.push(arg);
+            } else {
+                out.push(a.into());
+            }
+        }
+        if grounded && !placed {
+            out.extend(extra.iter().map(Into::into));
+        }
+        out
+    }
+
     /// The name answers are written under.
     pub fn author_name(&self) -> String {
         self.author.clone().unwrap_or_else(|| "assistant".to_string())
     }
 
-    pub(super) fn validate(&self) -> Result<(), ConfigError> {
+    pub(crate) fn validate(&self) -> Result<(), ConfigError> {
         if self.command.first().is_none_or(|c| c.trim().is_empty()) {
             return Err(ConfigError::Invalid("assistant.command must name a program".to_string()));
+        }
+        if let Some(args) = &self.args {
+            if !args.iter().any(|a| a.contains(MESSAGES_PLACEHOLDER)) {
+                return Err(ConfigError::Invalid("assistant.args must pass the conversation file: use {messages}".to_string()));
+            }
+        }
+        if self.grounded_args.as_ref().is_some_and(|g| g.iter().any(|a| a.contains(MESSAGES_PLACEHOLDER) || a == GROUNDED_PLACEHOLDER)) {
+            return Err(ConfigError::Invalid("assistant.grounded_args cannot hold {messages} or {grounded}".to_string()));
         }
         if let Some(a) = &self.author {
             if !matches!(format!("model:{a}").parse(), Ok(ws_core::Author::Model(_))) {

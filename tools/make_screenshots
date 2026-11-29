@@ -1,30 +1,56 @@
 #!/usr/bin/env python3
-"""Regenerate the README screenshots from the current build and the bundled sample manuscript.
+"""Regenerate the README screenshots from the current build and a sample or demo manuscript.
 
     tools/make_screenshots [--out docs/screenshots] [--sample samples/sample-codex]
                            [--size 1440x900] [--no-build] [--only NAME[,NAME...]]
+                           [--demo-iiif URL --demo-slug SLUG --demo-title TITLE
+                            [--demo-pages N|LABEL,LABEL,...] [--cache DIR]]
+                           [--target-dir DIR] [--web-dist DIR]
 
 Everything runs in a throw-away home directory (config, library, caches, add-on approvals), so no
-real user, path or library can appear in a picture. The sample is the CC0 `samples/sample-codex`
-(three synthetic pages and a plain-text transcription).
+real user, path or library can appear in a picture. By default the manuscript is the CC0
+`samples/sample-codex` (three synthetic pages and a plain-text transcription).
+
+Demo mode (`--demo-iiif`): instead of the sample, the pictures show a real public-domain
+manuscript imported from an IIIF manifest by the app's own importer (`ws import-iiif`, the one the
+Add dialogs use). The README pictures were made with
+
+    tools/make_screenshots --demo-iiif https://collections.library.yale.edu/manifests/2002046 \\
+        --demo-slug ms408 --demo-title "Beinecke MS 408" \\
+        --demo-pages 2r,1v,1r,4r,13r,25r,67r,75r,103r,105r
+
+The manifest is read once; a trimmed copy with only the chosen canvases (by label, or the first N)
+and without the manifest's descriptive metadata is imported from a file, so the image URLs stay the
+library's. The pages are fetched one at a time, a second apart, and kept in the cache directory
+(`--cache`, default `$XDG_CACHE_HOME/manuscript-workshop-screenshots`, outside the repository), so
+a rerun downloads nothing. The overlay boxes, the note, the finding and the transcription lines of
+demo mode are neutral example data created through the app's normal APIs. Credit for such
+pictures belongs next to them (see the README's Image credits).
+
+`--target-dir` and `--web-dist` say where the built binaries (`<dir>/release`; default
+$CARGO_TARGET_DIR or ./target) and the built web app (default web/dist) are.
 
 * Native app: `ws-native --script` drives the window and writes the PNG itself. It needs a Wayland
   compositor; with `cage` installed a headless one is started (WLR_BACKENDS=headless), otherwise
   the current WAYLAND_DISPLAY is used.
 * Browser UI: `ws serve` plus Playwright for Python (`pip install playwright` and
   `playwright install chromium`). Skipped with a message when Playwright is missing.
-* Every PNG is reduced to at most 256 colours when Pillow is installed (to stay small), and all
-  metadata is stripped with tools/imgmeta.py when it is present.
+* Every PNG is reduced to at most 256 colours (fewer when it would be over 300 KB) when Pillow is
+  installed, and all metadata is stripped (tools/imgmeta.py when present, otherwise by re-saving
+  with Pillow; the chunks are listed and checked afterwards).
 
 Requirements: cargo, npm (for the web app build), Python 3.10+.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -34,41 +60,53 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# name -> (alt text, script body). `{sample}` is the sample folder, `{out}` the PNG path.
+# name -> (alt text, script body). `{sample}` is the folder of page images, `{out}` the PNG path,
+# `{m}` the manuscript slug and `{p1}`..`{p3}` the page ids the shots open. Dark is the default theme.
 NATIVE: dict[str, tuple[str, str]] = {
-    "native-reading": ("The native app in the Reading layout: library, page and inspector panels around a sample page",
-                       "theme light\nlayout reading\nopen-page sample/p1\nwait-settled\nscreenshot {out}\n"),
+    "native-reading": ("The native app in the Reading layout, in the dark theme: library, page and inspector panels around a manuscript page",
+                       "theme dark\nlayout reading\nopen-page {m}/{p1}\nwait-settled\nscreenshot {out}\n"),
     "native-add-dialog": ("The Add window with a folder of page images previewed before import",
-                          "theme light\nlayout reading\nwait 2500\nwait-settled\nscreenshot {out}\n"),
+                          "theme dark\nlayout reading\nwait 2500\nwait-settled\nscreenshot {out}\n"),
     "native-drop": ("Page images dragged onto the window open the Add window with the dropped files",
-                    "theme light\nlayout reading\ndrop {sample}/p1.jpg {sample}/p2.jpg {sample}/p3.jpg\nwait 2500\nwait-settled\nscreenshot {out}\n"),
-    "native-deep-zoom": ("Deep zoom on a sample page",
-                         "theme light\nlayout reading\nopen-page sample/p2\nwait-settled\ncommand view.zoom_in\ncommand view.zoom_in\ncommand view.zoom_in\nwait 800\nwait-settled\nscreenshot {out}\n"),
-    "native-overlays": ("An overlay layer drawn over the page, with its legend and the inspector",
-                        "theme light\nlayout reading\nopen-page sample/p1\ncommand layers.toggle_all\nwait 800\nwait-settled\nscreenshot {out}\n"),
+                    "theme dark\nlayout reading\ndrop {sample}/{f1} {sample}/{f2} {sample}/{f3}\nwait 2500\nwait-settled\nscreenshot {out}\n"),
+    "native-deep-zoom": ("Deep zoom into a manuscript page",
+                         "theme dark\nlayout reading\nopen-page {m}/{p2}\nwait-settled\ncommand view.zoom_in\ncommand view.zoom_in\ncommand view.zoom_in\nwait 800\nwait-settled\nscreenshot {out}\n"),
+    "native-overlays": ("An overlay layer of example line boxes drawn over the page, with its legend and the inspector",
+                        "theme dark\nlayout reading\nopen-page {m}/{p1}\ncommand layers.toggle_all\nwait 800\nwait-settled\nscreenshot {out}\n"),
     "native-transcribing": ("The Transcribing layout: page image beside its transcription",
-                            "theme light\nlayout transcribing\nopen-page sample/p1\nwait-settled\nscreenshot {out}\n"),
+                            "theme dark\nlayout transcribing\nopen-page {m}/{p1}\nwait-settled\nscreenshot {out}\n"),
     "native-comparing": ("The Comparing layout: page, transcription and notes side by side, with import jobs and the log below",
-                         "theme light\nlayout comparing\nopen-page sample/p2\nwait-settled\nscreenshot {out}\n"),
+                         "theme dark\nlayout comparing\nopen-page {m}/{p1}\nwait-settled\nscreenshot {out}\n"),
     "native-palette": ("The command palette (Ctrl+K) filtering commands as you type",
-                       "theme light\nlayout reading\nopen-page sample/p1\nwait-settled\npalette zoom\nwait 500\nscreenshot {out}\n"),
-    "native-dark": ("The Reading layout in the dark theme",
-                    "theme dark\nlayout reading\nopen-page sample/p3\nwait-settled\nscreenshot {out}\n"),
+                       "theme dark\nlayout reading\nopen-page {m}/{p1}\nwait-settled\npalette zoom\nwait 500\nscreenshot {out}\n"),
+    "native-light": ("The Reading layout in the light theme",
+                     "theme light\nlayout reading\nopen-page {m}/{p3}\nwait-settled\nscreenshot {out}\n"),
     "native-addon-approval": ("An installed add-on waiting for approval, with the permissions it asks for",
-                              "theme light\nlayout reading\nopen-page sample/p1\nwait-settled\ncommand addons.review\nwait 800\nwait-settled\nscreenshot {out}\n"),
+                              "theme dark\nlayout reading\nopen-page {m}/{p1}\nwait-settled\ncommand addons.review\nwait 800\nwait-settled\nscreenshot {out}\n"),
+    # `compare` waits for nothing itself: wait-settled covers the built-in render of the page.
+    "native-filters": ("The page in a split view: the original left of the divider, the false-colour (decorrelation stretch) filter right, with the filter picker",
+                       "theme dark\nlayout reading\nopen-page {m}/{p1}\nwait-settled\ncompare original false-colour 0.5\nwait 500\nwait-settled\nscreenshot {out}\n"),
 }
 
+# Shots that are not taken at the full --size.
+SHOT_SIZE = {"native-light": "1120x720"}
+
 WEB: dict[str, str] = {
-    "web-desktop": "The browser UI on a desktop: library, page viewer and side panel",
+    "web-desktop": "The browser UI on a desktop, in the dark theme: library and page viewer",
     "web-add-dialog": "The Add dialog of the browser UI with drag and drop",
-    "web-dark": "The browser UI in the dark theme",
     "web-phone": "The browser UI on a phone-sized screen",
+    "web-filters": "The Filters screen: the original and the false-colour filter split by a divider, with the filter strip",
 }
 
 OVERLAY = {
-    "label": "Line guides", "width": 0, "height": 0, "legend": "Ruled lines and the drawn circle (sample data)",
+    "label": "Line boxes (demo)", "width": 0, "height": 0, "legend": "Example line boxes (demo data)",
     "styles": {"line": "#2f6fd0", "figure": "#d0302f"}, "items": [],
 }
+
+# Demo mode: the manifest is fetched once, politely, and the pages are kept in a cache.
+UA = "manuscript-workshop-screenshots/0.1 (open-source manuscript viewer; cached, one request at a time)"
+DEFAULT_PAGES = "1r,1v,2r,4r,13r,25r,67r,75r,103r,105r"
+MAX_KB = 300
 
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
@@ -107,42 +145,123 @@ def wait_http(url: str, secs: float = 60) -> None:
     raise SystemExit(f"server did not answer at {url}")
 
 
-def seed(ws: Path, env: dict, sample: Path, text: Path, port: int, agent_port: int) -> None:
-    """Import the sample, its text, one overlay layer, a note and a finding; install the counts add-on."""
-    run([ws, "import-folder", "--slug", "sample", "--title", "Sample codex", "--dir", sample], env=env)
-    run([ws, "tiles", "--slug", "sample"], env=env)
+# ---------------------------------------------------------------------------------------------
+# Demo mode: a trimmed manifest and a cached, polite import
+# ---------------------------------------------------------------------------------------------
+
+def canvas_label(c: dict) -> str:
+    lab = c.get("label")
+    if isinstance(lab, dict):  # IIIF v3 language map
+        for v in lab.values():
+            if v:
+                return str(v[0])
+        return ""
+    return str(lab or "")
+
+
+def load_manifest(cache: Path, url: str) -> dict:
+    """The manifest, fetched once (a descriptive User-Agent) and kept in the cache."""
+    cache.mkdir(parents=True, exist_ok=True)
+    f = cache / f"manifest-{hashlib.sha1(url.encode()).hexdigest()[:12]}.json"
+    if not f.is_file():
+        print(f"make_screenshots: fetching the manifest (once) from {url}", file=sys.stderr)
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            f.write_bytes(r.read())
+    return json.loads(f.read_text())
+
+
+def trimmed(manifest: dict, pages: str, title: str) -> dict:
+    """Only the chosen canvases, in the order given, without the descriptive metadata."""
+    items = manifest.get("items") or manifest.get("sequences", [{}])[0].get("canvases", [])
+    if pages.isdigit():
+        chosen = items[: int(pages)]
+    else:
+        by_label = {canvas_label(c): c for c in items}
+        missing = [p for p in pages.split(",") if p not in by_label]
+        if missing:
+            raise SystemExit(f"make_screenshots: no such canvas label(s) in the manifest: {missing}")
+        chosen = [by_label[p] for p in pages.split(",") if p]
+    keep = ("@context", "id", "@id", "type", "@type", "viewingDirection", "behavior", "requiredStatement")
+    out = {k: v for k, v in manifest.items() if k in keep}
+    out["label"] = {"none": [title]}
+    out["items"] = chosen
+    return out
+
+
+def demo_fetch(ws: Path, base_env: dict, work: Path, library: Path, slug: str, title: str, man: dict) -> None:
+    """Import the canvases one at a time (each run downloads only the page that is new), with
+    a second between downloads. Uses its own throw-away store: only the library folder is kept."""
+    cfg = work / "fetch.toml"
+    cfg.write_text(f'library_dir = "{library}"\ndata_dir = "{work}/fetch-data"\ncache_dir = "{work}/fetch-cache"\n'
+                   'local_mode = true\nagent_api = false\n')
+    cfg.chmod(0o600)
+    env = dict(base_env, WS_CONFIG=str(cfg))
+    items = man["items"]
+    for k in range(1, len(items) + 1):
+        part = work / f"{slug}-part.json"
+        part.write_text(json.dumps({**man, "items": items[:k]}))
+        r = run([ws, "import-iiif", "--slug", slug, "--manifest", part, "--title", title], env=env, capture_output=True, text=True)
+        line = next((ln for ln in r.stdout.splitlines() if ln.startswith("downloaded")), "")
+        print(f"make_screenshots: page {k}/{len(items)}: {line}", file=sys.stderr)
+        if not line.startswith("downloaded 0"):
+            time.sleep(1.0)
+    shutil.rmtree(work / "fetch-data", ignore_errors=True)
+
+
+def page_text(labels: list[str]) -> str:
+    """Neutral example transcription lines (demo mode only)."""
+    out = []
+    for lab in labels:
+        out.append(f"--- page {lab} ---")
+        out += [f"Example line {i}: demo transcription text for page {lab}" for i in range(1, 7)]
+    return "\n".join(out) + "\n"
+
+
+def seed(ws: Path, env: dict, kind: dict, text: Path, port: int, agent_port: int) -> list[str]:
+    """Import the manuscript, its text, one overlay layer, a note and a finding; install the counts add-on.
+    Returns the page ids in order."""
+    m = kind["slug"]
+    if kind["iiif"]:
+        run([ws, "import-iiif", "--slug", m, "--manifest", kind["manifest_file"], "--title", kind["title"]], env=env)
+    else:
+        run([ws, "import-folder", "--slug", m, "--title", kind["title"], "--dir", kind["folder"]], env=env)
+    run([ws, "tiles", "--slug", m], env=env)
     if text.is_file():
-        run([ws, "import-text", "sample", text, "--layer", "transcription"], env=env)
+        run([ws, "import-text", m, text, "--layer", "transcription"], env=env)
     token = run([ws, "agent", "add", "screenshots"], env=env, capture_output=True, text=True).stdout.strip().splitlines()[-1]
     server = subprocess.Popen([str(ws), "serve"], env=env)
     try:
-        base, agent = f"http://127.0.0.1:{port}", f"http://127.0.0.1:{agent_port}"
+        agent = f"http://127.0.0.1:{agent_port}"
         wait_http(f"{agent}/api/me")
-        pages = http("GET", f"{agent}/api/manuscripts/sample/pages", token=token)
+        pages = http("GET", f"{agent}/api/manuscripts/{m}/pages", token=token)
         rows = pages if isinstance(pages, list) else pages.get("pages", pages.get("data", []))
         for p in rows:
             w, h = p["image"]["width"], p["image"]["height"]
-            items = [{"id": f"l{i}", "class": "line", "pts": [int(w * .12), int(h * y), 3, int(w * .88), int(h * y), 3]}
-                     for i, y in enumerate((.2, .3, .4, .5))]
-            items.append({"id": "c", "class": "figure", "pts": [int(w * .5), int(h * .65), 6, int(w * .62), int(h * .75), 6,
-                                                              int(w * .5), int(h * .85), 6, int(w * .38), int(h * .75), 6, int(w * .5), int(h * .65), 6]})
-            http("PUT", f"{agent}/api/manuscripts/sample/pages/{p['page']}/overlays/guides",
+            items = []
+            for i, y in enumerate((.2, .3, .4, .5)):
+                x0, x1, y0, y1 = int(w * .12), int(w * .88), int(h * y), int(h * (y + .06))
+                items.append({"id": f"l{i}", "class": "line",
+                              "pts": [x0, y0, 3, x1, y0, 3, x1, y1, 3, x0, y1, 3, x0, y0, 3]})
+            http("PUT", f"{agent}/api/manuscripts/{m}/pages/{p['page']}/overlays/guides",
                  {**OVERLAY, "width": w, "height": h, "items": items}, token)
-        http("POST", f"{agent}/api/manuscripts/sample/pages/p1/annotations",
-             {"kind": "note", "body": "The title line is written larger than the body text.", "tags": ["layout"]}, token)
-        http("PUT", f"{agent}/api/manuscripts/sample/findings/ruling",
-             {"page": None, "title": "Four ruled lines per page", "body": "Every page of the sample has four ruled guide lines.",
-              "source": None, "tags": ["layout"], "status": "supported"}, token)
-        del base
+        first = rows[0]["page"]
+        http("POST", f"{agent}/api/manuscripts/{m}/pages/{first}/annotations",
+             {"kind": "note", "body": kind["note"], "tags": ["demo"]}, token)
+        http("PUT", f"{agent}/api/manuscripts/{m}/findings/example",
+             {"page": None, "title": "Example finding", "body": kind["finding"],
+              "source": None, "tags": ["demo"], "status": "supported"}, token)
+        return [p["page"] for p in rows]
     finally:
         server.terminate()
         server.wait(timeout=30)
 
 
-def install_counts_addon(env: dict, data_dir: Path) -> None:
+def install_counts_addon(env: dict, data_dir: Path, target: Path) -> None:
     """Build the first-party counts add-on and copy it into the add-ons directory, unapproved."""
     try:
-        run(["cargo", "build", "-p", "addon-counts", "--release", "--target", "wasm32-unknown-unknown"], cwd=ROOT)
+        run(["cargo", "build", "-p", "addon-counts", "--release", "--target", "wasm32-unknown-unknown"], cwd=ROOT,
+            env={**os.environ, "CARGO_TARGET_DIR": str(target)})
     except (subprocess.CalledProcessError, FileNotFoundError):
         print("make_screenshots: no wasm32 target, add-on shot skipped", file=sys.stderr)
         return
@@ -152,7 +271,7 @@ def install_counts_addon(env: dict, data_dir: Path) -> None:
     manifest = (ROOT / "addons" / "counts" / "addon.toml").read_text()
     manifest = manifest.replace('id = "counts"', 'id = "tally"').replace('name = "Page counts"', 'name = "Page tally (example)"')
     (dest / "addon.toml").write_text(manifest)
-    wasm = next((ROOT / "target" / "wasm32-unknown-unknown" / "release").glob("addon_counts*.wasm"))
+    wasm = next((target / "wasm32-unknown-unknown" / "release").glob("addon_counts*.wasm"))
     shutil.copy(wasm, dest / "counts.wasm")
 
 
@@ -176,20 +295,23 @@ ARGS: dict[str, list[str]] = {"native-add-dialog": ["--add", "{sample}"]}
 BEFORE_SEED = ("native-add-dialog", "native-drop")
 
 
-def native_shots(native: Path, env: dict, work: Path, out: Path, sample: Path, size: str, only: set[str],
+def native_shots(native: Path, env: dict, work: Path, out: Path, kind: dict, size: str, only: set[str],
                  names: tuple[str, ...]) -> dict[str, str]:
-    prefix, cenv = compositor_env(env, size)
     done = {}
     for name, (alt, body) in NATIVE.items():
         if name not in names or (only and name not in only):
             continue
+        shot_size = SHOT_SIZE.get(name, size)
+        prefix, cenv = compositor_env(env, shot_size)
         png = work / f"{name}.png"
         script = work / f"{name}.ws"
-        script.write_text(body.format(sample=sample, out=png) + "quit\n")
-        extra = [a.format(sample=sample) for a in ARGS.get(name, [])]
-        cmd = prefix + [str(native), "--size", size, "--reduced-motion", "--ui-state", str(work / f"ui-{name}"), *extra, "--script", str(script)]
+        pg = kind["pages"]
+        script.write_text(body.format(sample=kind["folder"], out=png, m=kind["slug"], p1=pg[0], p2=pg[1], p3=pg[2],
+                                      f1=kind["files"][0], f2=kind["files"][1], f3=kind["files"][2]) + "quit\n")
+        extra = [a.format(sample=kind["folder"]) for a in ARGS.get(name, [])]
+        cmd = prefix + [str(native), "--size", shot_size, "--reduced-motion", "--ui-state", str(work / f"ui-{name}"), *extra, "--script", str(script)]
         print("+", " ".join(cmd), file=sys.stderr)
-        r = subprocess.run(cmd, env=cenv, timeout=300)
+        r = subprocess.run(cmd, env=cenv, timeout=900)
         if r.returncode or not png.is_file():
             raise SystemExit(f"make_screenshots: {name} failed (exit {r.returncode})")
         shutil.copy(png, out / png.name)
@@ -197,7 +319,7 @@ def native_shots(native: Path, env: dict, work: Path, out: Path, sample: Path, s
     return done
 
 
-def web_shots(ws: Path, env: dict, port: int, out: Path, size: str, only: set[str]) -> dict[str, str]:
+def web_shots(ws: Path, env: dict, port: int, out: Path, size: str, only: set[str], kind: dict) -> dict[str, str]:
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -206,12 +328,13 @@ def web_shots(ws: Path, env: dict, port: int, out: Path, size: str, only: set[st
     w, h = (int(v) for v in size.split("x"))
     server = subprocess.Popen([str(ws), "serve"], env=env)
     done = {}
+    m, p1 = kind["slug"], kind["pages"][0]
     try:
         base = f"http://127.0.0.1:{port}"
         wait_http(f"{base}/api/features")
         with sync_playwright() as p:
             browser = p.chromium.launch()
-            def shot(name: str, url: str, scheme: str = "light", viewport=(w, h), mobile=False, act=None):
+            def shot(name: str, url: str, scheme: str = "dark", viewport=(w, h), mobile=False, act=None):
                 if only and name not in only:
                     return
                 ctx = browser.new_context(viewport={"width": viewport[0], "height": viewport[1]}, color_scheme=scheme,
@@ -219,25 +342,41 @@ def web_shots(ws: Path, env: dict, port: int, out: Path, size: str, only: set[st
                 page = ctx.new_page()
                 page.goto(url, wait_until="load")
                 # The live event stream keeps a request open, so "network idle" never comes.
-                page.wait_for_timeout(3000)
+                page.wait_for_timeout(4000)
                 if act:
                     act(page)
                     page.wait_for_timeout(800)
                 page.screenshot(path=str(out / f"{name}.png"))
                 ctx.close()
                 done[name] = WEB[name]
-            first = f"{base}/#/m/sample/p/p1"
+            first = f"{base}/#/m/{m}/p/{p1}"
             shot("web-desktop", first)
-            shot("web-dark", first, scheme="dark")
             shot("web-phone", first, viewport=(390, 844), mobile=True)
             def open_add(page):
                 page.get_by_role("button", name="Add", exact=True).first.click()
             shot("web-add-dialog", first, act=open_add)
+            def filters_ready(page):
+                # the first view starts the built-in render; the strip lists the filters when it is done
+                page.wait_for_selector('[data-layer="false-colour"]', timeout=300_000)
+                page.wait_for_timeout(3500)
+            shot("web-filters", f"{base}/#/m/{m}/p/{p1}/filters?l=original&c=false-colour", act=filters_ready)
             browser.close()
     finally:
         server.terminate()
         server.wait(timeout=30)
     return done
+
+
+ALLOWED_CHUNKS = {b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND"}
+
+
+def chunks(p: Path) -> list[str]:
+    data, i, out = p.read_bytes(), 8, []
+    while i < len(data):
+        n = struct.unpack(">I", data[i:i + 4])[0]
+        out.append(data[i + 4:i + 8].decode("latin1"))
+        i += 12 + n
+    return out
 
 
 def finish(out: Path, names: list[str]) -> None:
@@ -249,12 +388,23 @@ def finish(out: Path, names: list[str]) -> None:
     for n in names:
         p = out / f"{n}.png"
         if Image is not None:
-            im = Image.open(p).convert("RGB")
-            im.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(p, optimize=True)
+            rgb = Image.open(p).convert("RGB")
+            # 256 colours; fewer, then a smaller picture, only when it would be over the size limit.
+            for scale in (1.0, 0.9, 0.8):
+                im = rgb if scale == 1.0 else rgb.resize((int(rgb.width * scale), int(rgb.height * scale)), Image.Resampling.LANCZOS)
+                for colours in (256, 192, 128, 96, 64):
+                    im.quantize(colors=colours, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(p, optimize=True)
+                    if p.stat().st_size <= MAX_KB * 1024:
+                        break
+                if p.stat().st_size <= MAX_KB * 1024:
+                    break
         if imgmeta.is_file():
             run([sys.executable, imgmeta, "strip", p])
+        bad = [c for c in chunks(p) if c.encode() not in ALLOWED_CHUNKS]
+        if bad:
+            raise SystemExit(f"make_screenshots: {p.name} has extra PNG chunks {bad}")
         kb = p.stat().st_size // 1024
-        print(f"{p.name}: {kb} KB" + ("  (over 300 KB)" if kb > 300 else ""), file=sys.stderr)
+        print(f"{p.name}: {kb} KB, chunks {sorted(set(chunks(p)))}" + (f"  (over {MAX_KB} KB)" if kb > MAX_KB else ""), file=sys.stderr)
 
 
 def main() -> int:
@@ -264,21 +414,31 @@ def main() -> int:
     ap.add_argument("--size", default="1440x900")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--only", default="")
+    ap.add_argument("--demo-iiif", default="", help="IIIF manifest URL of a public-domain manuscript to show instead of the sample")
+    ap.add_argument("--demo-slug", default="demo")
+    ap.add_argument("--demo-title", default="")
+    ap.add_argument("--demo-pages", default=DEFAULT_PAGES, help="N (the first N canvases) or comma-separated canvas labels")
+    ap.add_argument("--cache", type=Path, default=None, help="where the demo manifest and pages are kept")
+    ap.add_argument("--target-dir", type=Path, default=Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")))
+    ap.add_argument("--web-dist", type=Path, default=ROOT / "web" / "dist")
     a = ap.parse_args()
-    sample = a.sample.resolve()
-    if not sample.is_dir():
-        raise SystemExit(f"make_screenshots: no sample at {sample}")
-    text = sample.parent / f"{sample.name}.txt"
     only = {s for s in a.only.split(",") if s}
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     if not a.no_build:
-        run(["cargo", "build", "--release", "-p", "ws-cli", "-p", "ws-native"], cwd=ROOT)
+        env_b = {**os.environ, "CARGO_TARGET_DIR": str(a.target_dir)}
+        run(["cargo", "build", "--release", "-p", "ws-cli", "-p", "ws-native"], cwd=ROOT, env=env_b)
         run(["npm", "ci"], cwd=ROOT / "web")
         run(["npm", "run", "build"], cwd=ROOT / "web")
-    bin_dir = ROOT / "target" / "release"
+    bin_dir = a.target_dir / "release"
     ws, native = bin_dir / "ws", bin_dir / "ws-native"
-    # Always under /tmp (where it exists): the Add window shows the sample's path, and a TMPDIR
+    demo = bool(a.demo_iiif)
+    if not demo:
+        sample = a.sample.resolve()
+        if not sample.is_dir():
+            raise SystemExit(f"make_screenshots: no sample at {sample}")
+    cache = a.cache or Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "manuscript-workshop-screenshots"
+    # Always under /tmp (where it exists): the Add window shows the folder's path, and a TMPDIR
     # inside a home directory would put a user name into the picture.
     base_tmp = "/tmp" if Path("/tmp").is_dir() else None
     with tempfile.TemporaryDirectory(prefix="mw-", dir=base_tmp) as tmp:
@@ -289,31 +449,62 @@ def main() -> int:
         env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_DATA_HOME=str(home / ".local/share"),
                    XDG_CACHE_HOME=str(home / ".cache"), USER="reader", LOGNAME="reader")
         home.mkdir()
-        # A neutral copy of the sample: the Add window shows this path (no spaces: script
-        # arguments are split on them).
-        demo = t / "sample-codex"
-        shutil.copytree(sample, demo)
-        cfg_dir = home / ".config" / "manuscript-workshop"
+        work = t / "work"
+        work.mkdir()
+        data = t / "data"
+        library = data / "library"
+        folder = t / "pages-to-import"
+        if demo:
+            title = a.demo_title or a.demo_slug
+            man = trimmed(load_manifest(cache, a.demo_iiif), a.demo_pages, title)
+            library = cache / "library"
+            demo_fetch(ws, env, work, library, a.demo_slug, title, man)
+            manifest_file = t / f"{a.demo_slug}-manifest.json"
+            manifest_file.write_text(json.dumps(man))
+            labels = [canvas_label(c) for c in man["items"]]
+            # A neutral folder of three of the downloaded page images for the Add window shots.
+            folder.mkdir()
+            srcs = sorted((library / "manuscripts" / a.demo_slug / "source").glob("*.jpg"))[:3]
+            files = [f"page-{i}.jpg" for i in range(1, len(srcs) + 1)]
+            for s_, f in zip(srcs, files):
+                shutil.copy(s_, folder / f)
+            text = t / f"{a.demo_slug}.txt"
+            text.write_text(page_text(labels))
+            kind = dict(iiif=True, slug=a.demo_slug, title=title, manifest_file=manifest_file, folder=folder, files=files,
+                        pages=["-"] * 3,  # the real ids are read back after the import
+                        note="Marginal annotation, later ink?", finding="A demo finding, written by the screenshot tool as example data.")
+        else:
+            # A neutral copy of the sample: the Add window shows this path (no spaces: script
+            # arguments are split on them).
+            shutil.copytree(sample, folder)
+            files = ["p1.jpg", "p2.jpg", "p3.jpg"]
+            text = sample.parent / f"{sample.name}.txt"
+            kind = dict(iiif=False, slug="sample", title="Sample codex", folder=folder, files=files, pages=["p1", "p2", "p3"],
+                        note="The title line is written larger than the body text.",
+                        finding="Every page of the sample has four ruled guide lines.")
         port, agent_port = free_port(), free_port()
         cfg = t / "workshop.toml"
-        data = t / "data"
         cfg.write_text(
-            f'library_dir = "{data}/library"\ndata_dir = "{data}"\ncache_dir = "{t}/cache"\n'
-            f'web_dist = "{ROOT / "web" / "dist"}"\nbrowser_bind = "127.0.0.1:{port}"\n'
+            f'library_dir = "{library}"\ndata_dir = "{data}"\ncache_dir = "{t}/cache"\n'
+            f'web_dist = "{a.web_dist.resolve()}"\nbrowser_bind = "127.0.0.1:{port}"\n'
             f'agent_bind = "127.0.0.1:{agent_port}"\nlocal_mode = true\nagent_api = true\n')
         cfg.chmod(0o600)
         env["WS_CONFIG"] = str(cfg)
-        del cfg_dir
-        work = t / "work"
-        work.mkdir()
-        alts = native_shots(native, env, work, out, demo, a.size, only, BEFORE_SEED)
-        seed(ws, env, demo, text, port, agent_port)
-        install_counts_addon(env, data)
+        alts = native_shots(native, env, work, out, kind, a.size, only, BEFORE_SEED)
+        kind["pages"] = seed(ws, env, kind, text, port, agent_port)
+        install_counts_addon(env, data, a.target_dir)
         rest = tuple(n for n in NATIVE if n not in BEFORE_SEED)
-        alts.update(native_shots(native, env, work, out, demo, a.size, only, rest))
-        alts.update(web_shots(ws, env, port, out, a.size, only))
+        alts.update(native_shots(native, env, work, out, kind, a.size, only, rest))
+        alts.update(web_shots(ws, env, port, out, a.size, only, kind))
     finish(out, list(alts))
-    (out / "ALT.json").write_text(json.dumps(alts, indent=1) + "\n")
+    prior = {}
+    if (out / "ALT.json").is_file():
+        try:
+            prior = json.loads((out / "ALT.json").read_text())
+        except ValueError:
+            prior = {}
+    prior.update(alts)
+    (out / "ALT.json").write_text(json.dumps(prior, indent=1) + "\n")
     print(f"make_screenshots: {len(alts)} screenshots in {out}", file=sys.stderr)
     return 0
 

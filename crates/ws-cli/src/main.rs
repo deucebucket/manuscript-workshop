@@ -32,7 +32,9 @@ struct Common {
     /// `ws init`). The current directory is never searched unless `--dev` is given.
     #[arg(long, global = true)]
     config: Option<PathBuf>,
-    /// Developer convenience: inside a workshop source checkout, use its `workshop/config/workshop.toml`.
+    /// Developer convenience: inside a workshop source checkout, use the checkout's
+    /// `config/workshop.toml` (create it from `config/workshop.example.toml`). Without that file
+    /// the normal lookup is used, with a warning.
     #[arg(long, global = true)]
     dev: bool,
     /// Use this data directory (database, snapshots) instead of the config's.

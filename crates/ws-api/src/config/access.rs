@@ -2,6 +2,7 @@
 //! which views the web app offers. See `auth` for the trust model.
 use super::{Config, ConfigError};
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use ws_core::Author;
 
 /// The identity header proxy mode reads when `proxy_login_header` is not set. A local-first build
@@ -13,51 +14,60 @@ pub const DEFAULT_LOGIN_HEADER: Option<&str> = Some(super::legacy::LOGIN_HEADER)
 #[cfg(not(feature = "legacy-defaults"))]
 pub const DEFAULT_LOGIN_HEADER: Option<&str> = None;
 
-/// The views `GET /api/features` reports, in order. `import` is always on and not listed here.
-pub const VIEW_NAMES: &[&str] =
-    &["lab", "fonts", "groups", "atlas", "label", "explore", "research", "tests", "chat", "kb", "filters", "counts", "addons"];
+/// The views `GET /api/features` reports in every build, in order. `import` is always on and not
+/// listed here; a build with extras adds its own (see [`view_names`]).
+pub const VIEW_NAMES: &[&str] = &["lab", "findings", "chat", "filters", "counts", "addons"];
 
-/// `[views]`: optional per-view switches. A view the build or the config cannot serve (no
-/// `[assistant]` for `chat`, a build without the research extras for `atlas`) stays off whatever
-/// is written here; otherwise `true` shows it even with no data yet and `false` hides it.
-/// Left out, a view is shown when it has something to show (see `routes_features`).
-#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
-pub struct ViewsConfig {
-    pub lab: Option<bool>,
-    pub fonts: Option<bool>,
-    pub groups: Option<bool>,
-    pub atlas: Option<bool>,
-    pub label: Option<bool>,
-    pub explore: Option<bool>,
-    pub research: Option<bool>,
-    pub tests: Option<bool>,
-    pub chat: Option<bool>,
-    pub kb: Option<bool>,
-    pub filters: Option<bool>,
-    pub counts: Option<bool>,
-    pub addons: Option<bool>,
+/// Every view this build knows: [`VIEW_NAMES`] and the views of the extras, if compiled in.
+pub fn view_names() -> Vec<&'static str> {
+    #[allow(unused_mut)]
+    let mut out = VIEW_NAMES.to_vec();
+    #[cfg(feature = "extras")]
+    out.extend_from_slice(crate::extras::VIEWS);
+    out
+}
+
+/// `[views]`: optional per-view switches, `<view> = true|false`. A view the build or the config
+/// cannot serve (no `[assistant]` for `chat`) stays off whatever is written here; otherwise `true`
+/// shows it even with no data yet and `false` hides it. Left out, a view is shown when it has
+/// something to show (see `routes_features`). Names this build does not know are reported as
+/// unknown keys and otherwise ignored.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ViewsConfig(BTreeMap<String, bool>);
+
+impl<'de> Deserialize<'de> for ViewsConfig {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[allow(unused_mut)]
+        let mut map = BTreeMap::<String, bool>::deserialize(d)?;
+        #[cfg(feature = "legacy-defaults")]
+        for (old, new) in super::legacy::VIEW_ALIASES {
+            if let Some(v) = map.remove(*old) {
+                map.entry((*new).to_string()).or_insert(v);
+            }
+        }
+        Ok(ViewsConfig(map))
+    }
 }
 
 impl ViewsConfig {
-    /// The override for a view named in [`VIEW_NAMES`].
+    /// The override for a view, if the config has one.
     pub fn get(&self, view: &str) -> Option<bool> {
-        match view {
-            "lab" => self.lab,
-            "fonts" => self.fonts,
-            "groups" => self.groups,
-            "atlas" => self.atlas,
-            "label" => self.label,
-            "explore" => self.explore,
-            "research" => self.research,
-            "tests" => self.tests,
-            "chat" => self.chat,
-            "kb" => self.kb,
-            "filters" => self.filters,
-            "counts" => self.counts,
-            "addons" => self.addons,
-            _ => None,
-        }
+        self.0.get(view).copied()
     }
+
+    /// Set an override (tests and tools that build a config in code).
+    pub fn set(&mut self, view: &str, on: bool) {
+        self.0.insert(view.to_string(), on);
+    }
+}
+
+/// Names accepted inside `[views]` without an unknown-key warning.
+pub(super) fn known_view_keys() -> Vec<&'static str> {
+    #[allow(unused_mut)]
+    let mut out = view_names();
+    #[cfg(feature = "legacy-defaults")]
+    out.extend(super::legacy::VIEW_ALIASES.iter().map(|(old, _)| *old));
+    out
 }
 
 pub(super) fn default_local_user() -> String {
@@ -103,9 +113,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_view_name_has_an_override() {
-        let all: ViewsConfig = toml::from_str(&VIEW_NAMES.iter().map(|v| format!("{v} = false\n")).collect::<String>()).unwrap();
-        assert!(VIEW_NAMES.iter().all(|v| all.get(v) == Some(false)));
+    fn every_view_name_can_be_switched() {
+        let names = view_names();
+        let all: ViewsConfig = toml::from_str(&names.iter().map(|v| format!("{v} = false\n")).collect::<String>()).unwrap();
+        assert!(names.iter().all(|v| all.get(v) == Some(false)));
         assert_eq!(ViewsConfig::default().get("lab"), None);
         assert_eq!(all.get("import"), None, "import is not switchable");
     }

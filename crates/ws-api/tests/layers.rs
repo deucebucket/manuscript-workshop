@@ -19,6 +19,7 @@ fn fixture_with(mode: &str, timeout_s: u64, prerender: Vec<String>) -> Fixture {
     let mut cfg = (*fx.state.cfg).clone();
     cfg.layers = Some(LayersConfig {
         command: vec!["python3".into(), stub_path()],
+        builtin: true,
         workdir: None,
         cache_dir: None,
         max_concurrent: 1,
@@ -38,7 +39,8 @@ fn uri() -> String {
 }
 
 async fn wait_for(fx: &Fixture, want: &str) -> serde_json::Value {
-    for _ in 0..200 {
+    // generous: a debug build on a busy machine renders slowly
+    for _ in 0..900 {
         let j = browser_get(fx, &uri()).await.json();
         if j["status"] == want {
             return j;
@@ -50,11 +52,17 @@ async fn wait_for(fx: &Fixture, want: &str) -> serde_json::Value {
 }
 
 #[tokio::test]
-async fn disabled_without_config() {
-    let fx = Fixture::new();
+async fn disabled_when_the_builtin_set_is_off_and_no_command() {
+    let mut fx = Fixture::new();
+    let mut cfg = (*fx.state.cfg).clone();
+    cfg.layers = Some(LayersConfig { builtin: false, ..Default::default() });
+    let (bus, _rx) = tokio::sync::broadcast::channel(4);
+    fx.state = ws_api::AppState::new(fx.state.store.clone(), cfg, bus);
     let j = browser_get(&fx, &uri()).await.json();
     assert_eq!(j["status"], "disabled");
     assert_eq!(j["layers"].as_array().unwrap().len(), 0);
+    let r = browser_get(&fx, &format!("/iiif-layers/{MS}/{PAGE}/builtin-1-ab12/invert/info.json")).await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
@@ -98,8 +106,12 @@ async fn renders_then_serves_tiles() {
     assert_unauthorized(&get(fx.browser(), &iiif, &[]).await);
 
     // An event announced it.
+    // The event can trail the status the route already reports, on a loaded machine.
     let ev = loop {
-        let ev = fx.bus_rx.try_recv().expect("layers.ready event");
+        let ev = tokio::time::timeout(std::time::Duration::from_secs(10), fx.bus_rx.recv())
+            .await
+            .expect("layers.ready event in time")
+            .expect("layers.ready event");
         if ev.kind == "layers.ready" {
             break ev;
         }
@@ -247,4 +259,119 @@ async fn on_demand_render_starts_with_the_prerender_set() {
 async fn prerender_needs_a_set() {
     let fx = fixture("ok", 60);
     assert!(ws_api::prerender_page(&fx.state, MS, PAGE).await.unwrap_err().contains("prerender is empty"));
+}
+
+// ------------------------------------------------------------ built-in filter set
+
+/// The fixture with a real page image (600x400, the page record changed to match) and no `[layers]`.
+fn builtin_fixture(prerender: &[&str]) -> Fixture {
+    let mut fx = Fixture::new();
+    let mut page = fx.state.store.get_page(MS, PAGE).unwrap().unwrap();
+    (page.image.width, page.image.height) = (600, 400);
+    fx.state.store.upsert_page(&page).unwrap();
+    let img = image::RgbImage::from_fn(600, 400, |x, y| image::Rgb([(x % 251) as u8, (y % 241) as u8, ((x + y) % 199) as u8]));
+    let path = fx.library().join(format!("manuscripts/{MS}/source/0001-f1r.jpg"));
+    img.save_with_format(&path, image::ImageFormat::Jpeg).unwrap();
+    if !prerender.is_empty() {
+        let mut cfg = (*fx.state.cfg).clone();
+        cfg.layers = Some(LayersConfig { prerender: prerender.iter().map(|s| s.to_string()).collect(), ..Default::default() });
+        let (bus, rx) = tokio::sync::broadcast::channel(64);
+        fx.state = ws_api::AppState::new(fx.state.store.clone(), cfg, bus);
+        fx.bus_rx = rx;
+    }
+    fx
+}
+
+const BUILTIN_KEY: &str = "builtin-1-ab12";
+
+#[tokio::test]
+async fn builtin_filters_render_without_any_config() {
+    let mut fx = builtin_fixture(&[]);
+    assert!(fx.state.cfg.layers.is_none(), "no [layers] table");
+    let first = browser_get(&fx, &uri()).await.json();
+    assert_eq!(first["status"], "pending", "{first}");
+    assert_eq!(first["version"], ws_api::image_layers::BUILTIN_VERSION);
+    let j = wait_for(&fx, "ready").await;
+    let layers = j["layers"].as_array().unwrap();
+    let ids: Vec<&str> = layers.iter().map(|l| l["id"].as_str().unwrap()).collect();
+    for want in ["contrast", "local-contrast", "sharpen", "gamma", "invert", "grayscale", "false-colour", "red-free", "channel-red", "channel-green", "channel-blue"] {
+        assert!(ids.contains(&want), "{want} in {ids:?}");
+    }
+    let fc = layers.iter().find(|l| l["id"] == "false-colour").unwrap();
+    assert_eq!(fc["label"], "False colour (decorrelation stretch)");
+    assert_eq!(fc["group"], "decorrelation");
+    assert!(fc["info"].as_str().unwrap().len() > 20);
+    let iiif = fc["iiif"].as_str().unwrap();
+    assert_eq!(iiif, format!("/iiif-layers/{MS}/{PAGE}/{BUILTIN_KEY}/false-colour/info.json"));
+    let info = browser_get(&fx, iiif).await;
+    assert_eq!(info.status, StatusCode::OK);
+    assert_eq!((info.json()["width"].clone(), info.json()["height"].clone()), (serde_json::json!(600), serde_json::json!(400)));
+    let tile = browser_get(&fx, &format!("/iiif-layers/{MS}/{PAGE}/{BUILTIN_KEY}/local-contrast/0,0,512,400/512,/0/default.jpg")).await;
+    assert_eq!(tile.status, StatusCode::OK);
+    assert_eq!(tile.content_type, "image/jpeg");
+    let decoded = image::load_from_memory(&tile.body).unwrap();
+    assert_eq!((decoded.width(), decoded.height()), (512, 400));
+    // the inverted tile really is the negative of the original's
+    let inv = browser_get(&fx, &format!("/iiif-layers/{MS}/{PAGE}/{BUILTIN_KEY}/invert/full/300,/0/default.jpg")).await;
+    assert_eq!(inv.status, StatusCode::OK);
+    // an event announced it, as for an external renderer
+    // The event can trail the status the route already reports, on a loaded machine.
+    let ev = loop {
+        let ev = tokio::time::timeout(std::time::Duration::from_secs(10), fx.bus_rx.recv())
+            .await
+            .expect("layers.ready event in time")
+            .expect("layers.ready event");
+        if ev.kind == "layers.ready" {
+            break ev;
+        }
+    };
+    assert_eq!(ev.payload["key"], BUILTIN_KEY);
+    // the features answer offers the filters view
+    let f = browser_get(&fx, "/api/features").await.json();
+    assert_eq!(f["views"]["filters"], true);
+}
+
+#[tokio::test]
+async fn builtin_prerender_is_partial_then_full() {
+    let fx = builtin_fixture(&["invert", "local-contrast"]);
+    assert_eq!(ws_api::prerender_page(&fx.state, MS, PAGE).await.unwrap(), ws_api::Prerendered::Rendered);
+    assert_eq!(ws_api::prerender_page(&fx.state, MS, PAGE).await.unwrap(), ws_api::Prerendered::Present);
+    let j = browser_get(&fx, &uri()).await.json();
+    assert_eq!((j["status"].clone(), j["partial"].clone()), (serde_json::json!("ready"), serde_json::json!(true)));
+    let ids: Vec<_> = j["layers"].as_array().unwrap().iter().map(|l| l["id"].as_str().unwrap().to_string()).collect();
+    assert_eq!(ids, ["local-contrast", "invert"], "catalogue order");
+    browser_get(&fx, &format!("{}?full=1", uri())).await;
+    for _ in 0..900 {
+        let j = browser_get(&fx, &uri()).await.json();
+        if j.get("partial").is_none() {
+            assert_eq!(j["layers"].as_array().unwrap().len(), 12, "{j}");
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("the full set never replaced the partial one");
+}
+
+#[tokio::test]
+async fn builtin_render_of_a_broken_image_fails_cleanly() {
+    // The fixture's page file is not an image at all.
+    let fx = Fixture::new();
+    browser_get(&fx, &uri()).await;
+    let j = wait_for(&fx, "failed").await;
+    assert_eq!(j["error"], "page image unreadable", "{j}");
+    let page_dir = fx.state.cfg.layers_cache_dir().join(MS).join(PAGE);
+    assert!(std::fs::read_dir(&page_dir).unwrap().next().is_none(), "work dir left behind");
+}
+
+#[tokio::test]
+async fn native_and_server_share_the_builtin_cache() {
+    let fx = builtin_fixture(&[]);
+    // what the native app does: render in-process into the same cache, then the server serves it
+    let page = fx.state.store.get_page(MS, PAGE).unwrap().unwrap();
+    let cache = fx.state.cfg.layers_cache_dir();
+    let r = ws_api::image_layers::render_builtin(&cache, &fx.state.cfg.library_dir, &page, Some(&["grayscale".to_string()]), None).unwrap();
+    assert_eq!((r.key.as_str(), r.partial), (BUILTIN_KEY, true));
+    let j = browser_get(&fx, &uri()).await.json();
+    assert_eq!((j["status"].clone(), j["partial"].clone()), (serde_json::json!("ready"), serde_json::json!(true)));
+    assert_eq!(ws_api::image_layers::cached(&cache, MS, PAGE, None).unwrap(), r);
 }

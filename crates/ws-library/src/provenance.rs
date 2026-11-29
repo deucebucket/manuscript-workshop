@@ -95,7 +95,12 @@ impl Provenance {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(e) => return Err(io_err(&path)(e)),
         };
-        serde_json::from_str(&text).map(Some).map_err(|e| ImportError::Provenance { path, msg: e.to_string() })
+        let mut loaded: Provenance =
+            serde_json::from_str(&text).map_err(|e| ImportError::Provenance { path, msg: e.to_string() })?;
+        for p in &mut loaded.pages {
+            p.source_url = public_source(&p.source_url);
+        }
+        Ok(Some(loaded))
     }
 
     /// Replace `provenance.json` in one step, so a crash never leaves half a file.
@@ -111,6 +116,24 @@ impl Provenance {
     fn page(&self, page: &str) -> Option<&PageProvenance> {
         self.pages.iter().find(|p| p.page == page)
     }
+}
+
+/// A page's recorded source as it may be served: a URL as it is; an absolute local path
+/// (`/data/x/a/b.jpg`, `/data/x/s.zip!/p1.jpg`, `/data/x/s.pdf#page=3`) reduced to its own name, so a record written
+/// before only names were kept does not show where the import was read from.
+pub fn public_source(s: &str) -> String {
+    if s.contains("://") {
+        return s.to_string();
+    }
+    let (path, rest) = match s.find("!/").or_else(|| s.find("#page=")) {
+        Some(i) => s.split_at(i),
+        None => (s, ""),
+    };
+    let absolute = path.starts_with('/') || path.starts_with('\\') || path.as_bytes().get(1) == Some(&b':');
+    if !absolute {
+        return s.to_string();
+    }
+    format!("{}{rest}", ws_core::path_basename(path))
 }
 
 /// `x.jpg` → `x.jpg.part`: where a file is written until it is verified.
@@ -162,6 +185,9 @@ pub struct PageSpec {
     pub file: String,
     /// Pixel size the source claims, if it claims one.
     pub declared: Option<(u32, u32)>,
+    /// The IIIF image service to take the original from at full size; `source_url` is then the
+    /// image the manifest names, which is used when the service does not work.
+    pub service: Option<crate::iiif::ImageService>,
 }
 
 /// What a file on disk actually is.
@@ -171,6 +197,8 @@ pub struct FileFacts {
     pub sha256: String,
     pub width: u32,
     pub height: u32,
+    /// Where an IIIF image service request really got the bytes, when it did.
+    pub fetched: Option<crate::iiif_image::FetchedImage>,
 }
 
 pub fn hex(bytes: &[u8]) -> String {
@@ -225,7 +253,7 @@ pub fn inspect(path: &Path) -> std::result::Result<FileFacts, String> {
         .map_err(io)?
         .into_dimensions()
         .map_err(|e| format!("not a decodable image: {e}"))?;
-    Ok(FileFacts { bytes, sha256: hex(&hasher.finalize()), width, height })
+    Ok(FileFacts { bytes, sha256: hex(&hasher.finalize()), width, height, fetched: None })
 }
 
 /// Verify a finished `.part` file and move it into place. It must hash to
@@ -266,7 +294,13 @@ pub fn existing(layout: &Layout, prior: Option<&Provenance>, spec: &PageSpec) ->
     // A file with no record was verified before its rename by a run that
     // did not finish; its fetch time is that file's modification time.
     let fetched_ms = earlier.map(|r| r.fetched_ms).or_else(|| modified_ms(&dest)).unwrap_or_default();
-    Ok(Some(record(spec, &facts, fetched_ms)))
+    let mut rec = record(spec, &facts, fetched_ms);
+    if let Some(e) = earlier {
+        // Where the bytes really came from was recorded when they were fetched.
+        rec.source_url = e.source_url.clone();
+        rec.notes = e.notes.clone();
+    }
+    Ok(Some(rec))
 }
 
 fn modified_ms(path: &Path) -> Option<i64> {
@@ -281,11 +315,16 @@ pub fn record(spec: &PageSpec, facts: &FileFacts, fetched_ms: i64) -> PageProven
             notes.push(format!("dims_mismatch: manifest {w}x{h}, file {}x{}", facts.width, facts.height));
         }
     }
+    let mut source_url = spec.source_url.clone();
+    if let Some(f) = &facts.fetched {
+        source_url = f.url.clone();
+        notes.extend(f.note.clone());
+    }
     PageProvenance {
         page: spec.page.clone(),
         label: spec.label.clone(),
         order: spec.order,
-        source_url: spec.source_url.clone(),
+        source_url,
         file: spec.file.clone(),
         bytes: facts.bytes,
         sha256: facts.sha256.clone(),

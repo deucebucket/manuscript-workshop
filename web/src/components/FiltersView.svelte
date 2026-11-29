@@ -169,8 +169,10 @@
       </div>
       <div class="row tools">
         <button type="button" class="chip" class:on={!!cmp} aria-pressed={!!cmp} disabled={all.length < 2} onclick={toggleCompare}>Compare</button>
-        <button type="button" class="chip" class:on={pref.on && !!strokesMeta} aria-pressed={pref.on && !!strokesMeta} disabled={!strokesMeta}
-                title={strokesMeta ? 'Show the traced strokes' : 'No traced strokes for this page'} onclick={() => setPref({ ...pref, on: !pref.on })}>Strokes</button>
+        {#if strokesMeta}
+          <button type="button" class="chip" class:on={pref.on} aria-pressed={pref.on}
+                  title="Show the traced strokes overlay" onclick={() => setPref({ ...pref, on: !pref.on })}>Strokes</button>
+        {/if}
         {#if pref.on && strokesMeta}
           <label class="op">Opacity<input type="range" min="0.05" max="1" step="0.05" value={pref.opacity} aria-label="Strokes opacity"
                                            oninput={(e) => setPref({ ...pref, opacity: Number(e.currentTarget.value) })} /></label>
@@ -197,7 +199,7 @@
         {#if waiting}
           <div class="banner" role="status">
             <b>Rendering the filters for this page</b>
-            <span>{asked ? 'The first view of a page starts the render and it takes a few minutes.' : 'Asking the server…'} Elapsed {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}. Checking every 5 seconds; the original is shown meanwhile.</span>
+            <span>{asked ? 'The first view of a page starts the render; a large page can take a minute or more.' : 'Asking the server…'} Elapsed {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}. Checking every 5 seconds; the original is shown meanwhile.</span>
             <progress aria-label="Render in progress"></progress>
           </div>
         {:else if netError}

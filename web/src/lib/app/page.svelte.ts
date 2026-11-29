@@ -1,7 +1,8 @@
-// The open page: its image, notes, overlays, text, counts and research, loaded in one request
+// The open page: its image, notes, overlays, text, counts and findings, loaded in one request
 // where the server allows it (bundle.ts), and the loading/offline state the stage shows.
-import { api, type Annotation, type CountInput, type CountsExport, type Finding, type PageCounts, type PageDetail, type PageTest, type TextLayer } from '../api';
+import { api, type Annotation, type CountInput, type CountsExport, type Finding, type PageCounts, type PageDetail, type TextLayer } from '../api';
 import { pageLoader } from '../bundle';
+import { extras } from '../extras';
 import { isNetworkFailure, reduce, type Load, type LoadEvent } from '../offline';
 import { correctionNote, loadPref, savePref, type Correction, type OverlayMeta, type OverlayPref } from '../overlay';
 import type { OverlayInfo } from '../../components/OverlayLayers.svelte';
@@ -21,7 +22,8 @@ export class PageState {
   overlayInfo = $state<Record<string, OverlayInfo>>({});
   textLayers = $state<TextLayer[]>([]);
   pageFindings = $state<Finding[]>([]);
-  pageTests = $state<PageTest[]>([]);
+  /** Data extras add to the page (see `PagePart` in extras.ts), by part id. */
+  parts = $state<Record<string, unknown[]>>({});
   counts = $state<PageCounts | null>(null);
   countsExport = $state<CountsExport | null>(null);
   countsError = $state<string | null>(null);
@@ -34,6 +36,11 @@ export class PageState {
 
   constructor(features: () => Features) { this.want = features; }
 
+  /** The extra parts whose feature switch is on. */
+  private wantedParts() { const v = this.want().views; return extras.pageParts.filter((x) => v[x.id]); }
+  /** How many records the page's findings panel lists (findings and extra parts). */
+  get panelCount() { return this.pageFindings.length + Object.values(this.parts).reduce((n, xs) => n + xs.length, 0); }
+
   private send(ev: LoadEvent) { this.load = reduce(this.load, ev); }
   private isAt(m: string, p: string) { return this.at?.m === m && this.at?.p === p; }
 
@@ -42,11 +49,16 @@ export class PageState {
     if (this.isAt(m, p) && this.load.s !== 'idle') return;
     this.at = { m, p };
     this.detail = null; this.annotations = []; this.overlayMetas = []; this.overlayInfo = {};
-    this.textLayers = []; this.pageFindings = []; this.pageTests = []; this.counts = null;
+    this.textLayers = []; this.pageFindings = []; this.parts = {}; this.counts = null;
     this.send({ e: 'request', key: pageKey(m, p) });
     this.fetcher.call(pageKey(m, p));
   }
-  close() { this.at = null; this.detail = null; this.counts = null; this.send({ e: 'clear' }); }
+  /** Nothing to show (a manuscript route before its first page is known). A no-op when already clear,
+   *  so calling it from an effect never writes state the effect just read. */
+  close() {
+    if (this.at === null && this.detail === null && this.counts === null && this.load.s === 'idle') return;
+    this.at = null; this.detail = null; this.counts = null; this.send({ e: 'clear' });
+  }
 
   /** Load the page again (after a failure, on reconnect, or when its image changed). */
   retry() {
@@ -60,9 +72,9 @@ export class PageState {
   private async fetch(m: string, p: string) {
     const f = this.want().views;
     try {
-      const d = await pageLoader.load(m, p, { counts: f.counts, tests: f.tests });
+      const d = await pageLoader.load(m, p, { counts: f.counts, parts: this.wantedParts() });
       if (!this.isAt(m, p)) return;
-      this.detail = d.detail; this.annotations = d.annotations; this.textLayers = d.text; this.counts = d.counts; this.pageTests = d.tests;
+      this.detail = d.detail; this.annotations = d.annotations; this.textLayers = d.text; this.counts = d.counts; this.parts = d.parts;
       for (const o of d.overlays) if (!this.overlayPrefs[o.layer]) this.overlayPrefs[o.layer] = loadPref(o.layer);
       this.overlayMetas = d.overlays;
       this.send({ e: 'loaded', key: pageKey(m, p) });
@@ -85,32 +97,32 @@ export class PageState {
     if (a && this.isAt(m, p)) this.annotations = a;
   }
 
-  /** Findings, tests, text and overlays again (after a record changed). */
-  async refreshResearch() {
+  /** Findings, extra parts, text and overlays again (after a record changed). */
+  async refreshRecords() {
     if (!this.at) return;
     const { m, p } = this.at;
-    const f = this.want().views;
+    const wanted = this.wantedParts();
     const [t, x, ov] = await Promise.all([
-      f.tests ? api.pageTests(m, p).catch(() => [] as PageTest[]) : Promise.resolve([] as PageTest[]),
+      Promise.all(wanted.map((w) => w.fetch(m, p).catch(() => [] as unknown[]))),
       api.pageText(m, p).catch(() => [] as TextLayer[]),
       api.pageOverlays(m, p).catch(() => [] as OverlayMeta[]),
     ]);
     if (!this.isAt(m, p)) return;
-    this.pageTests = t; this.textLayers = x;
+    this.parts = Object.fromEntries(wanted.map((w, i) => [w.id, t[i]])); this.textLayers = x;
     for (const o of ov) if (!this.overlayPrefs[o.layer]) this.overlayPrefs[o.layer] = loadPref(o.layer);
     this.overlayMetas = ov;
     this.refreshFindings();
   }
 
   async refreshFindings() {
-    if (!this.at || !this.want().views.research) return;
+    if (!this.at || !this.want().views.findings) return;
     const { m, p } = this.at;
     const f = await api.findings(m, { page: p }).catch(() => [] as Finding[]);
     if (this.isAt(m, p)) this.pageFindings = f;
   }
 
   async refreshAllFindings(m: string) {
-    if (!this.want().views.research) return;
+    if (!this.want().views.findings) return;
     this.allLoading = true;
     const f = await api.findings(m).catch(() => [] as Finding[]);
     this.allFindings = f; this.allLoading = false;

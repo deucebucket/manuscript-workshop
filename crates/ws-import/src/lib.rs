@@ -29,6 +29,7 @@ mod journal;
 mod loader;
 mod manifest;
 mod pdf;
+pub use pdf::PdfLimits;
 mod plan;
 mod preview;
 mod preview_local;

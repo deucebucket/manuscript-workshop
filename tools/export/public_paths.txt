@@ -11,6 +11,8 @@ CONTRIBUTING.md
 CODE_OF_CONDUCT.md
 SECURITY.md
 CHANGELOG.md
+THIRD_PARTY_NOTICES.md
+RELEASE_CHECKLIST.md
 config/
 docs/maintainers/
 samples/

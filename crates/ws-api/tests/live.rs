@@ -98,13 +98,13 @@ async fn reload_changes_only_the_safe_parts() {
     let fx = Fixture::new();
     let mut cfg = (*fx.state.cfg).clone();
     cfg.counts.fields = vec!["stamps".into()];
-    cfg.views.research = Some(false);
+    cfg.views.set("findings", false);
     let out = ws_api::reload::apply(&fx.state, &cfg);
     assert!(out.applied && !out.needs_restart, "{out:?}");
     assert_eq!(fx.state.live().counts.fields, ["stamps"]);
     let fields = browser_get(&fx, &format!("/api/manuscripts/{MS}/count-fields")).await.json();
     assert!(fields.to_string().contains("stamps") && !fields.to_string().contains("figures"), "{fields}");
-    assert_eq!(browser_get(&fx, "/api/features").await.json()["views"]["research"], false);
+    assert_eq!(browser_get(&fx, "/api/features").await.json()["views"]["findings"], false);
     // Unsafe changes are reported and not applied.
     let mut moved = cfg.clone();
     moved.browser_bind = "127.0.0.1:9999".parse().unwrap();
@@ -115,7 +115,7 @@ async fn reload_changes_only_the_safe_parts() {
     assert_eq!(get(fx.browser(), "/api/me", &[(LOGIN_HEADER, LOGIN)]).await.status, StatusCode::OK, "logins unchanged");
     // A label without the assistant the server started with stays null.
     let mut labelled = cfg.clone();
-    labelled.assistant = Some(ws_api::AssistantConfig { command: vec!["true".into()], root: cfg.data_dir.clone(), workdir: None, sources: vec![], label: Some("X".into()), author: None });
+    labelled.assistant = Some(ws_api::AssistantConfig { command: vec!["true".into()], root: cfg.data_dir.clone(), workdir: None, sources: vec![], label: Some("X".into()), author: None, ..Default::default() });
     let out = ws_api::reload::apply(&fx.state, &labelled);
     assert!(out.needs_restart);
     assert_eq!(browser_get(&fx, "/api/features").await.json()["chat_label"], json!(null));

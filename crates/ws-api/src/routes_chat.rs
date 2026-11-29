@@ -1,7 +1,7 @@
-//! Multi-turn chat with the research assistant, streamed.
+//! Multi-turn chat with the assistant, streamed.
 //!
-//! The model is reached only through the configured client program (the
-//! guarded Python client): argv only, never a shell, one request at a time
+//! The model is reached only through the configured client program
+//! (`[assistant] command` and `args`): argv only, never a shell, one request at a time
 //! with a FIFO queue whose positions are broadcast, and a hard timeout.
 //! Conversations are stored as chat messages; deltas go out live on
 //! `GET /api/chat/stream`, and each stored message is also an event on the
@@ -258,7 +258,7 @@ pub(crate) struct SendBody {
     /// Attach that page's transcription, notes and findings.
     #[serde(default)]
     attach_page: bool,
-    /// An allowlisted research source to attach.
+    /// An allowlisted source file to attach.
     source: Option<String>,
     /// A Symbol composition to attach, as `manuscript/key`.
     #[serde(default)]
@@ -325,7 +325,7 @@ pub(crate) async fn page_context(state: &AppState, m: &str, p: &str) -> ApiResul
         }
     }
     if !findings.is_empty() {
-        out.push_str("\nResearch findings on this page:\n");
+        out.push_str("\nFindings on this page:\n");
         for f in findings {
             out.push_str(&format!(
                 "- {} [{}]: {}\n",
@@ -522,7 +522,7 @@ async fn run_job(state: AppState, cfg: AssistantConfig, conversation: String, sl
     hub.send(ChatUpdate::Done { conversation, job, message_id, outcome: label.to_string(), owner });
 }
 
-/// Run `command chat --messages <file>` and read its JSON lines.
+/// Run `command args...` (with `{messages}` the conversation file) and read its JSON lines.
 pub(crate) async fn run_client(cfg: &AssistantConfig, tmp_dir: &FsPath, messages: &[Value], grounded: bool, mut on_delta: impl FnMut(&str)) -> Outcome {
     let file = (|| -> std::io::Result<NamedTempFile> {
         std::fs::create_dir_all(tmp_dir)?;
@@ -539,12 +539,8 @@ pub(crate) async fn run_client(cfg: &AssistantConfig, tmp_dir: &FsPath, messages
     };
     let Some((program, leading)) = cfg.command.split_first() else { return Outcome::Failed };
     let mut command = Command::new(program);
-    command.args(leading).arg("chat").arg("--messages").arg(file.path());
-    if grounded {
-        command.arg("--grounded");
-    }
+    command.args(leading).args(cfg.client_args(file.path(), grounded));
     command
-        .args(["--profile", "vendor-cool", "--task", "workshop-chat", "--max-tokens", "1500"])
         .current_dir(cfg.workdir.as_deref().unwrap_or(&cfg.root))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -639,19 +635,38 @@ mod tests {
         let mut p = std::fs::metadata(&script).unwrap().permissions();
         p.set_mode(0o755);
         std::fs::set_permissions(&script, p).unwrap();
-        AssistantConfig { command: vec![script.to_string_lossy().into_owned()], root: dir.to_path_buf(), workdir: None, sources: vec![], label: None, author: None }
+        AssistantConfig {
+            command: vec![script.to_string_lossy().into_owned()],
+            args: Some(vec!["chat".into(), "--messages".into(), "{messages}".into(), "{grounded}".into(), "--max-tokens".into(), "1500".into()]),
+            grounded_args: Some(vec!["--grounded".into()]),
+            root: dir.to_path_buf(),
+            ..Default::default()
+        }
     }
 
     #[tokio::test]
     async fn client_lines_become_deltas_and_an_answer() {
         let dir = tempfile::tempdir().unwrap();
         // Checks the argv it was given, then streams.
-        let cfg = fake(dir.path(), r#"case "$*" in *"chat --messages "*"--grounded --profile vendor-cool"*) ;; *) echo "bad args: $*" >&2; exit 9;; esac
+        let cfg = fake(dir.path(), r#"case "$*" in *"chat --messages "*"--grounded --max-tokens 1500") ;; *) echo "bad args: $*" >&2; exit 9;; esac
 echo '{"delta": "Hel"}'; echo 'noise'; echo '{"delta": "lo"}'; echo '{"done": true, "looped": false}'"#);
         let mut seen = Vec::new();
         let out = run_client(&cfg, &dir.path().join("tmp"), &[json!({"role": "user", "content": "x"})], true, |d| seen.push(d.to_string())).await;
         assert_eq!(out, Outcome::Answer { text: "Hello".into(), looped: false });
         assert_eq!(seen, ["Hel", "lo"]);
+    }
+
+    #[test]
+    fn client_args_follow_the_config() {
+        let file = FsPath::new("work/m.json");
+        let os = |v: Vec<std::ffi::OsString>| v.into_iter().map(|a| a.into_string().unwrap()).collect::<Vec<_>>();
+        let mut cfg = AssistantConfig { command: vec!["client".into()], args: Some(vec!["--in={messages}".into(), "{grounded}".into(), "-v".into()]), grounded_args: Some(vec!["--ctx".into()]), ..Default::default() };
+        assert_eq!(os(cfg.client_args(file, true)), ["--in=work/m.json", "--ctx", "-v"]);
+        assert_eq!(os(cfg.client_args(file, false)), ["--in=work/m.json", "-v"]);
+        cfg.args = Some(vec!["{messages}".into()]);
+        assert_eq!(os(cfg.client_args(file, true)), ["work/m.json", "--ctx"], "without {{grounded}} the extra arguments go last");
+        cfg.args = Some(vec!["chat".into()]);
+        assert!(cfg.validate().is_err(), "args without {{messages}} are refused");
     }
 
     #[tokio::test]

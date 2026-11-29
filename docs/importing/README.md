@@ -36,6 +36,16 @@ Each page of a PDF that is a single embedded scan becomes a page with that
 image, losslessly. Pages that are not a single image (text, vector drawings)
 are listed as not importable unless `[import] pdf_renderer` in the config names
 a program that renders pages to images (for example a `pdftoppm` command line).
+A PDF is read whole into memory, so `[import] pdf_max_mb` (default 512) caps the
+file size and `pdf_max_decoded_mb` (default 256) caps what one compressed stream
+may inflate to; a PDF past either limit is refused.
+
+## Where an import was read from
+
+A folder, zip, PDF or image import records only the name of what was imported
+(`sample-codex`, `pages.zip`), never the directories above it. The library, its
+backups and the API therefore do not carry the importing account's paths; older
+records that hold a full path are shown by name only.
 
 ## Catalogues
 

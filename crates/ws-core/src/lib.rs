@@ -8,18 +8,18 @@ mod manuscript;
 mod measurement;
 mod region;
 mod overlay;
-mod research;
+mod records;
 
 pub use annotation::{Annotation, AnnotationKind, NewAnnotation};
 pub use author::Author;
 pub use error::CoreError;
 pub use event::Event;
 pub use ids::now_ms;
-pub use manuscript::{ImageVersion, Manuscript, Page, Source};
+pub use manuscript::{path_basename, ImageVersion, Manuscript, Page, Source};
 pub use measurement::{CountChange, CountData, CountItem, Measurement, MAX_COUNT};
 pub use region::{Region, Shape};
 pub use overlay::{InfoValue, OverlayItem, OverlayLayer, COLLECTION_OVERLAY, MAX_OVERLAY_ITEMS};
-pub use research::{
-    valid_key, Chart, Figure, Finding, FindingStatus, LineBox, TestDef, TestResult, TextLayer, TextLine, Verdict,
-    COLLECTION_FINDING, COLLECTION_TEST, COLLECTION_TEST_RESULT, COLLECTION_TEXT,
+pub use records::{
+    check_len, check_opt, check_tags, valid_key, Finding, FindingStatus, LineBox, TextLayer, TextLine, COLLECTION_FINDING, COLLECTION_TEXT,
+    MAX_BODY, MAX_SHORT, MAX_TITLE,
 };

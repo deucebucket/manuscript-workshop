@@ -3,6 +3,7 @@
 //! name after its bytes were hashed and checked, so a second run fetches
 //! just what is missing.
 use crate::iiif::parse_manifest;
+pub use crate::iiif_image::DEFAULT_MAX_PX;
 use crate::net_policy::{blocked_reason, dns_failure, NetPolicy};
 pub use crate::provenance::{ImportError, Result};
 use crate::provenance::{self, io_err, FileFacts, Layout, PageProvenance, PageSpec, Provenance};
@@ -66,12 +67,35 @@ impl RetryPolicy {
 pub struct Http {
     pub client: reqwest::Client,
     pub policy: NetPolicy,
+    /// Longest side, in pixels, of an image requested from an IIIF image service (`0`: no limit).
+    pub max_px: u32,
+    /// Memory shared by the canvases being stitched from tiles.
+    pub stitch: std::sync::Arc<crate::iiif_image::StitchBudget>,
+    pub timeouts: crate::iiif_image::TileTimeouts,
 }
 
 impl Http {
     pub fn new(policy: NetPolicy) -> std::result::Result<Http, String> {
         let client = policy.client().map_err(|e| format!("HTTP client: {e}"))?;
-        Ok(Http { client, policy })
+        Ok(Http { client, policy, max_px: DEFAULT_MAX_PX, stitch: crate::iiif_image::StitchBudget::global(), timeouts: Default::default() })
+    }
+
+    /// The same client with its own stitching memory budget, in MiB (default: the process-wide one).
+    pub fn with_stitch_budget_mib(mut self, mib: u32) -> Http {
+        self.stitch = std::sync::Arc::new(crate::iiif_image::StitchBudget::new(mib));
+        self
+    }
+
+    /// The same client with other deadlines for stitching tiles.
+    pub fn with_tile_timeouts(mut self, timeouts: crate::iiif_image::TileTimeouts) -> Http {
+        self.timeouts = timeouts;
+        self
+    }
+
+    /// The same client with another cap on the size requested from IIIF image services.
+    pub fn with_max_px(mut self, max_px: u32) -> Http {
+        self.max_px = max_px;
+        self
     }
 }
 
@@ -164,7 +188,7 @@ async fn load_manifest(
 }
 
 /// One attempt at streaming `url` into `part`. Returns the SHA-256 of the bytes received.
-async fn download_once(http: &Http, url: &str, part: &Path) -> std::result::Result<String, Failure> {
+pub(crate) async fn download_once(http: &Http, url: &str, part: &Path) -> std::result::Result<String, Failure> {
     let mut resp = get(http, url).await?;
     let disk = |e: std::io::Error| Failure::Permanent(format!("{}: {e}", part.display()));
     // A fresh file: never write through a planted link or into a stale file.
@@ -194,8 +218,16 @@ pub async fn fetch_page(
 ) -> std::result::Result<FileFacts, String> {
     let dest = layout.source_dir.join(&spec.file);
     let part = provenance::part_path(&dest);
-    match with_retry(retry, || download_once(http, &spec.source_url, &part)).await {
-        Ok(sha256) => blocking(move || provenance::install(&part, &dest, &sha256)).await.map_err(|e| e.to_string())?,
+    let got = match &spec.service {
+        Some(svc) => crate::iiif_image::fetch(http, svc, &spec.source_url, retry, &part).await.map(|(sha, from)| (sha, Some(from))),
+        None => with_retry(retry, || download_once(http, &spec.source_url, &part)).await.map(|sha| (sha, None)),
+    };
+    match got {
+        Ok((sha256, fetched)) => {
+            let mut facts = blocking(move || provenance::install(&part, &dest, &sha256)).await.map_err(|e| e.to_string())??;
+            facts.fetched = fetched;
+            Ok(facts)
+        }
         Err(msg) => {
             let _ = tokio::fs::remove_file(&part).await;
             Err(msg)
@@ -234,9 +266,23 @@ pub async fn import_iiif_with_retry(
     policy: NetPolicy,
     retry: RetryPolicy,
 ) -> Result<ImportReport> {
+    import_iiif_with_options(store, library_root, slug, manifest, policy, retry, DEFAULT_MAX_PX).await
+}
+
+/// [`import_iiif_with_retry`] with a cap on the size requested from IIIF image services: the
+/// longest side in pixels, `0` for no limit (`[import] iiif_max_px` in the configuration).
+pub async fn import_iiif_with_options(
+    store: &Store,
+    library_root: &Path,
+    slug: &str,
+    manifest: ManifestSource,
+    policy: NetPolicy,
+    retry: RetryPolicy,
+    max_px: u32,
+) -> Result<ImportReport> {
     let layout = Layout::new(library_root, slug)?;
     let client = policy.client().map_err(|e| ImportError::Worker(format!("HTTP client: {e}")))?;
-    let http = &Http { client, policy };
+    let http = &Http { client, policy, max_px, stitch: crate::iiif_image::StitchBudget::global(), timeouts: Default::default() };
     let (manifest_from, manifest) = load_manifest(&manifest, http, retry).await?;
     let parsed = parse_manifest(&manifest)?;
     let labels: Vec<String> = parsed.canvases.iter().map(|c| c.label.clone()).collect();
@@ -251,7 +297,11 @@ pub async fn import_iiif_with_retry(
             page,
             label: canvas.label.clone(),
             source_url: canvas.full_url.clone(),
-            declared: Some((canvas.width, canvas.height)),
+            declared: Some(match &canvas.service {
+                Some(_) => crate::iiif_image::target_size((canvas.width, canvas.height), max_px),
+                None => (canvas.width, canvas.height),
+            }),
+            service: canvas.service.clone(),
         })
         .collect();
     let imported_ms = now_ms();
@@ -301,7 +351,14 @@ pub async fn import_iiif_with_retry(
     let manuscript = Manuscript {
         slug: slug.to_string(),
         title: if parsed.title.is_empty() { slug.to_string() } else { parsed.title },
-        source: Source::Iiif { manifest_url: manifest_from },
+        // A manifest read from a file is recorded by the file's name, a URL as it is.
+        source: Source::Iiif {
+            manifest_url: if manifest_from.starts_with("http://") || manifest_from.starts_with("https://") {
+                manifest_from
+            } else {
+                ws_core::path_basename(&manifest_from)
+            },
+        },
         license: parsed.license,
         imported_ms,
     };

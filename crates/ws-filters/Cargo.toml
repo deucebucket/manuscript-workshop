@@ -1,0 +1,11 @@
+[package]
+name = "ws-filters"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Built-in image filters (contrast, gamma, channels, CLAHE, unsharp mask, decorrelation stretch) in pure Rust."
+
+[dependencies]
+image.workspace = true
+rayon.workspace = true

@@ -24,6 +24,15 @@ fn layers(c: &Ctx) -> bool {
 fn overlays_on(c: &Ctx) -> bool {
     !c.layers_on.is_empty()
 }
+fn filters(c: &Ctx) -> bool {
+    c.filters
+}
+fn comparing(c: &Ctx) -> bool {
+    c.filters && c.comparing
+}
+fn filtered(c: &Ctx) -> bool {
+    c.filters && (c.comparing || c.filter_shown != crate::filters::ORIGINAL)
+}
 fn mirror(c: &Ctx) -> bool {
     c.mirror
 }
@@ -74,7 +83,7 @@ pub fn core() -> Vec<Command> {
         Command::new("page.goto", "Go to page…", ic::HASH, Group::Page).keys(&[S::ctrl(Key::G)]).words("jump find folio").enabled(ms.clone()).places(place::PAGES),
         Command::new("page.open", "Open page", ic::IMAGE, Group::Page).words("show view").context(When::Focused(Panel::Library)).enabled(ms.clone()).places(place::PAGES),
         Command::new("page.copy_ref", "Copy page reference", ic::COPY, Group::Page).keys(&[S::ctrl_shift(Key::C)]).words("clipboard id link").enabled(pg.clone()).places(place::VIEWER | place::PAGES),
-        Command::new("page.open_web", "Open in browser", ic::GLOBE, Group::Page).words("web app notes research tests filters").enabled(When::Test(web_page)).places(place::VIEWER | place::PAGES),
+        Command::new("page.open_web", "Open in browser", ic::GLOBE, Group::Page).words("web app notes findings filters").enabled(When::Test(web_page)).places(place::VIEWER | place::PAGES),
         Command::new("page.refresh", "Reload page data", ic::ARROWS_CLOCKWISE, Group::Page).keys(&[S::key(Key::F5)]).words("refresh texts notes findings layers").enabled(pg.clone()),
         Command::new("view.fit", "Fit page", ic::FRAME_CORNERS, Group::View).keys(&[S::key(Key::Home)]).words("zoom whole reset").enabled(pg.clone()).places(place::VIEWER | place::TOOLBAR),
         Command::new("view.zoom_in", "Zoom in", ic::MAGNIFYING_GLASS_PLUS, Group::View).keys(&[S::ctrl(Key::Equals), S::ctrl(Key::Plus), S::key(Key::Plus)]).words("bigger magnify").enabled(pg.clone()).places(place::VIEWER | place::TOOLBAR),
@@ -82,6 +91,11 @@ pub fn core() -> Vec<Command> {
         Command::new("view.actual", "Actual pixels", ic::ARROWS_OUT, Group::View).keys(&[S::ctrl(Key::Num0)]).words("100% one to one zoom").enabled(pg.clone()).places(place::VIEWER),
         Command::new("view.mirror", "Mirror page", ic::FLIP_HORIZONTAL, Group::View).keys(&[S::key(Key::M)]).words("flip reverse horizontal").enabled(pg.clone()).checked(When::Test(mirror)).places(place::VIEWER | place::TOOLBAR),
         Command::new("layers.toggle_all", "Show overlays", ic::STACK, Group::Layers).keys(&[S::key(Key::O)]).words("layers overlay toggle all hide").enabled(When::Test(layers)).checked(When::Test(overlays_on)).places(place::VIEWER | place::TOOLBAR),
+        Command::new("filter.next", "Next filter", ic::CARET_CIRCLE_RIGHT, Group::Filters).keys(&[S::key(Key::CloseBracket)]).words("image filter layer enhance contrast flip").enabled(When::Test(filters)).places(place::VIEWER),
+        Command::new("filter.prev", "Previous filter", ic::CARET_CIRCLE_LEFT, Group::Filters).keys(&[S::key(Key::OpenBracket)]).words("image filter layer enhance contrast flip back").enabled(When::Test(filters)).places(place::VIEWER),
+        Command::new("filter.original", "Show original", ic::IMAGE_SQUARE, Group::Filters).keys(&[S::key(Key::Num0)]).words("image filter none plain reset").enabled(When::Test(filtered)).places(place::VIEWER),
+        Command::new("filter.compare", "Compare filters (split view)", ic::SQUARE_SPLIT_HORIZONTAL, Group::Filters).keys(&[S::key(Key::C)]).words("image filter split side by side divider before after").enabled(When::Test(filters)).checked(When::Test(comparing)).places(place::VIEWER | place::TOOLBAR),
+        Command::new("filter.swap", "Swap compared filters", ic::ARROWS_LEFT_RIGHT, Group::Filters).words("image filter split exchange sides").enabled(When::Test(comparing)),
         Command::new("layers.clear_selection", "Clear selection", ic::X_CIRCLE, Group::Layers).keys(&[S::key(Key::Escape)]).words("deselect item").context(When::Test(selection)).places(place::VIEWER),
         Command::new("view.close_panel", "Close panel", ic::X, Group::Panels).keys(&[S::ctrl(Key::W)]).words("tab hide").enabled(When::Test(focused_some)),
         Command::new("view.float_panel", "Float panel in a window", ic::ARROW_SQUARE_OUT, Group::Panels).keys(&[S::ctrl_shift(Key::F)]).words("tear off detach undock window").enabled(When::Test(focused_some)),
@@ -122,6 +136,8 @@ fn num_key(n: usize) -> Key {
 #[derive(Default, Hash)]
 pub struct DynamicInputs {
     pub layers: Vec<String>,
+    /// (id, label) of every image filter the page can be shown through (the original excluded).
+    pub filters: Vec<(String, String)>,
     /// (id, name) of every add-on, for its panel.
     pub addons: Vec<(String, String)>,
     pub saved_layouts: Vec<String>,
@@ -133,6 +149,9 @@ pub fn dynamic(d: &DynamicInputs) -> Vec<Command> {
     let mut v = Vec::new();
     for l in &d.layers {
         v.push(Command::new(&format!("layers.toggle.{l}"), &format!("Layer: {l}"), ic::STACK, Group::Layers).words("overlay show hide").context(When::Test(page)).checked(When::LayerOn(l.clone())));
+    }
+    for (id, label) in &d.filters {
+        v.push(Command::new(&format!("filter.show.{id}"), &format!("Filter: {label}"), ic::SLIDERS_HORIZONTAL, Group::Filters).words("image filter layer show enhance").context(When::Test(filters)).checked(When::FilterShown(id.clone())));
     }
     for (id, name) in &d.addons {
         let p = Panel::Addon(id.clone());

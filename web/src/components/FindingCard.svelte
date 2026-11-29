@@ -1,23 +1,22 @@
 <script lang="ts">
   import type { Finding } from '../lib/api';
   import { renderMarkdown } from '../lib/markdown';
-  import { STATUS_LABEL } from '../lib/research';
+  import { STATUS_LABEL } from '../lib/findings';
+  import { extras } from '../lib/extras';
   import AuthorBadge from './AuthorBadge.svelte';
-  import KnownDrawer from './KnownDrawer.svelte';
 
   let { f, pageHref = null, open = false }: { f: Finding; pageHref?: string | null; open?: boolean } = $props();
   let expanded = $state(false);
   $effect(() => { if (open) expanded = true; });
   const isUrl = (s: string) => /^https?:\/\//.test(s);
-  // Notes from outside this project get their own look and label.
-  const origin = $derived(f.data.tags.includes('prior-research') ? 'prior research' : f.data.tags.includes('later-writing') ? 'later writing'
-    : f.data.tags.includes('owner-observation') ? "owner's observation" : f.data.tags.includes('idea') ? 'idea' : null);
+  // An extra may label where a finding comes from (see `findingOrigin`).
+  const origin = $derived(extras.findingOrigin?.(f) ?? null);
   const approx = $derived(f.data.tags.includes('page-approximate'));
 </script>
 
-<article class="card s-{f.data.status}" class:external={origin === 'prior research' || origin === 'later writing'}>
+<article class="card s-{f.data.status}" class:external={!!origin?.external}>
   <button type="button" class="head" aria-expanded={expanded} onclick={() => (expanded = !expanded)}>
-    {#if origin}<span class="origin">{origin}</span>{/if}
+    {#if origin}<span class="origin">{origin.label}</span>{/if}
     <span class="status">{STATUS_LABEL[f.data.status]}</span>
     <span class="title">{f.data.title}</span>
   </button>
@@ -25,7 +24,7 @@
     <AuthorBadge author={f.author} />
     {#if f.page && pageHref}<a href={pageHref}>page {f.page}</a>{:else if f.page}<span>page {f.page}</span>{:else}<span class="muted">whole manuscript</span>{/if}
     {#if approx}<span class="approx" title="Placed on this page approximately (the source names a panel or composite plate)">&asymp; approx.</span>{/if}
-    {#if f.data.round}<span class="muted">round {f.data.round}</span>{/if}
+    {#if f.data.round}<span class="muted">batch {f.data.round}</span>{/if}
     {#each f.data.tags as t}<span class="tag">#{t}</span>{/each}
     {#if f.version > 1}<span class="muted">v{f.version}</span>{/if}
   </div>
@@ -34,10 +33,7 @@
     {#if f.data.source}
       <p class="src">Source: {#if isUrl(f.data.source)}<a href={f.data.source} target="_blank" rel="noopener noreferrer">{f.data.source.replace(/^https?:\/\/[^/]+\//, '')}</a>{:else}<code>{f.data.source}</code>{/if}</p>
     {/if}
-    <div class="known">
-      {#if /^round-[0-9]+[a-z]?$/.test(f.key)}<KnownDrawer kind="test" value={f.key.slice(6)} label={`round ${f.key.slice(6)}`} />
-      {:else}<KnownDrawer kind="finding" value={f.data.title.slice(0, 300)} label="this finding" />{/if}
-    </div>
+    {#if extras.findingFoot}<div class="known">{#await extras.findingFoot() then { default: Foot }}<Foot {f} />{/await}</div>{/if}
   {/if}
 </article>
 

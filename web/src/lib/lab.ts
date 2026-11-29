@@ -32,7 +32,7 @@ export function effectiveBBox(it: Pick<SymbolItem, 'svg' | 'bbox'>): [number, nu
 }
 
 /**
- * Ensure the SVG's viewBox encloses all ink (some v3 glyphs have paths extending outside 0 0 1600 3550).
+ * Ensure the SVG's viewBox encloses all ink (some drawn symbols have paths that extend past their viewBox).
  * Keeps the original coordinate origin/scale when ink already fits inside viewBox.
  */
 export function safeCanvasSvg(it: Pick<SymbolItem, 'svg' | 'bbox'>, pad = 0.06): string {

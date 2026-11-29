@@ -2,7 +2,8 @@
 
 ## What you need
 
-- [Rust](https://rustup.rs) (stable, 1.94 or newer) with Cargo.
+- [rustup](https://rustup.rs). The checkout pins Rust 1.95.0 in `rust-toolchain.toml`;
+  rustup installs it on the first `cargo` command, next to your default toolchain.
 - [Node.js](https://nodejs.org) 20 or newer with npm, to build the web app.
 - Optional: the `wasm32-unknown-unknown` Rust target to build add-ons
   (`rustup target add wasm32-unknown-unknown`).
@@ -65,7 +66,7 @@ See [importing](importing/README.md). The quickest test uses the synthetic
 sample shipped in this repository:
 
 ```sh
-target/release/ws import-folder --slug sample --title "Sample codex" --dir samples/sample-codex
+target/release/ws import samples/sample-codex --slug sample --title "Sample codex"
 target/release/ws import-text sample samples/sample-codex.txt --layer transcription
 ```
 

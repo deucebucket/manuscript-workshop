@@ -2,7 +2,7 @@ use crate::Author;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// Largest value a count may take; a typo guard, not a research limit.
+/// Largest value a count may take; a typo guard, not a limit on what can be counted.
 pub const MAX_COUNT: i64 = 1_000_000;
 
 /// The latest recorded value of one measurement field on one page.

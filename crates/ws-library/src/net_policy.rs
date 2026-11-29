@@ -111,8 +111,9 @@ fn v4_class(ip: Ipv4Addr) -> Option<&'static str> {
         "multicast"
     } else if ip.is_documentation() {
         "documentation"
-    } else if a == 0 || a >= 240 || (a == 198 && (b & 0xfe) == 18) || (a == 192 && b == 0 && c == 0) {
-        // 0/8, 240/4, benchmarking 198.18/15, protocol assignments 192.0.0/24.
+    } else if a == 0 || a >= 240 || (a == 198 && (b & 0xfe) == 18) || (a == 192 && b == 0 && c == 0) || (a == 192 && b == 88 && c == 99) {
+        // 0/8, 240/4, benchmarking 198.18/15, protocol assignments 192.0.0/24, the old 6to4
+        // relay anycast range 192.88.99/24.
         "reserved"
     } else {
         return None;
@@ -150,6 +151,9 @@ fn v6_class(ip: Ipv6Addr) -> Option<&'static str> {
         "multicast"
     } else if (first == 0x2001 && ip.segments()[1] == 0x0db8) || (first & 0xfff0) == 0x3ff0 {
         "documentation"
+    } else if first == 0x2001 && ip.segments()[1] == 0 {
+        // Teredo (2001::/32): a tunnel whose far end is an IPv4 address of its own choosing.
+        "tunnel"
     } else if (first & 0xffc0) == 0xfec0 {
         // Deprecated site-local.
         "reserved"

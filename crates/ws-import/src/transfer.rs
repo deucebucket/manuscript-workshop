@@ -10,13 +10,10 @@ use ws_library::mirror::{fetch_page, Http, CONCURRENT_DOWNLOADS};
 use ws_library::provenance::{self, hex, Layout, PageSpec, Provenance};
 use ws_library::slug::page_slugs;
 
-/// A local path as it is recorded: relative to the library root when it lies inside it, else the
-/// absolute path it was read from on this machine. Never relative to the working directory,
-/// which means nothing once the import has ended.
-pub(crate) fn recorded_path(path: &str, library: &Path) -> String {
-    let Ok(abs) = std::fs::canonicalize(path) else { return path.to_string() };
-    let root = std::fs::canonicalize(library).unwrap_or_else(|_| library.to_path_buf());
-    abs.strip_prefix(&root).unwrap_or(&abs).to_string_lossy().into_owned()
+/// A local path as it is recorded: the name of the folder or file alone. The directories above it
+/// name the account and the machine, and a library is copied, backed up and shown to others.
+pub(crate) fn recorded_path(path: &str, _library: &Path) -> String {
+    ws_core::path_basename(path)
 }
 
 fn describe(src: &PageSource, library: &Path) -> String {
@@ -32,7 +29,7 @@ fn describe(src: &PageSource, library: &Path) -> String {
 pub(crate) fn transfer_pages(sess: &mut Session<'_>, plan: &ImportPlan) -> Result<()> {
     let labels: Vec<String> = plan.pages.iter().map(|p| p.label.clone()).collect();
     let slugs = page_slugs(&labels);
-    let mut loader = Loader::new(sess.ctx.pdf_renderer.clone());
+    let mut loader = Loader::new(sess.ctx.pdf_renderer.clone(), sess.ctx.pdf_limits);
     let mut remote = Vec::new();
     // What an earlier (interrupted) run stored: a page whose original is on disk with the hash the
     // plan expects is kept as it is, without reading its source again.
@@ -47,6 +44,7 @@ pub(crate) fn transfer_pages(sess: &mut Session<'_>, plan: &ImportPlan) -> Resul
             source_url: describe(&page.source, &sess.ctx.library_dir),
             file: String::new(),
             declared,
+            service: page.service.clone(),
         };
         if let PageSource::Url(_) = &page.source {
             spec.file = format!("{order:04}-{}.jpg", spec.page);
@@ -118,9 +116,9 @@ fn download(sess: &mut Session<'_>, specs: Vec<PageSpec>) -> Result<()> {
         .enable_all()
         .build()
         .map_err(|e| ImportError::Refused(format!("cannot start the download runtime: {e}")))?;
-    let (layout, retry, net) = (sess.layout.clone(), sess.ctx.retry, sess.ctx.net);
+    let (layout, retry, net, max_px) = (sess.layout.clone(), sess.ctx.retry, sess.ctx.net, sess.ctx.iiif_max_px);
     rt.block_on(async {
-        let http = Http::new(net).map_err(ImportError::Refused)?;
+        let http = Http::new(net).map_err(ImportError::Refused)?.with_max_px(max_px);
         let prior = Provenance::load(&layout.manuscript_dir)?;
         let mut todo = Vec::new();
         for spec in specs {

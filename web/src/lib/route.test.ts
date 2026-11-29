@@ -7,45 +7,38 @@ describe('hash route', () => {
   });
   it('names a view without a manuscript', () => {
     expect(parseHash('#/lab')).toEqual({ m: null, p: null, view: 'lab', t: null });
-    expect(parseHash('#/research/')).toEqual({ m: null, p: null, view: 'research', t: null });
+    expect(parseHash('#/findings/')).toEqual({ m: null, p: null, view: 'findings', t: null });
   });
-  it('parses the glyph rating view', () => {
-    expect(parseHash('#/m/s/fonts')).toEqual({ m: 's', p: null, view: 'fonts', t: null });
-    expect(parseHash('#/fonts')).toEqual({ m: null, p: null, view: 'fonts', t: null });
-    expect(formatHash({ m: 's', view: 'fonts' })).toBe('#/m/s/fonts');
-    expect(parseHash('#/m/s/fonts/v3%3Afam%3Ach')).toEqual({ m: 's', p: null, view: 'fonts', t: 'v3:fam:ch' });
-    expect(formatHash({ m: 's', view: 'fonts', t: 'v3:fam:ch' })).toBe('#/m/s/fonts/v3%3Afam%3Ach');
+  it('parses any other view by name, with a key', () => {
+    expect(parseHash('#/m/s/board')).toEqual({ m: 's', p: null, view: 'board', t: null });
+    expect(parseHash('#/board')).toEqual({ m: null, p: null, view: 'board', t: null });
+    expect(formatHash({ m: 's', view: 'board' })).toBe('#/m/s/board');
+    expect(parseHash('#/m/s/board/v2%3Aset%3Aa')).toEqual({ m: 's', p: null, view: 'board', t: 'v2:set:a' });
+    expect(formatHash({ m: 's', view: 'board', t: 'v2:set:a' })).toBe('#/m/s/board/v2%3Aset%3Aa');
   });
-  it('parses the groups view', () => {
-    expect(parseHash('#/m/s/groups')).toEqual({ m: 's', p: null, view: 'groups', t: null });
-    expect(parseHash('#/m/s/groups/set%3Ag1')).toEqual({ m: 's', p: null, view: 'groups', t: 'set:g1' });
-    expect(formatHash({ m: 's', view: 'groups', t: 'set:g1' })).toBe('#/m/s/groups/set%3Ag1');
-    expect(parseHash('#/groups')).toEqual({ m: null, p: null, view: 'groups', t: null });
+  it('maps old view names through the aliases', () => {
+    expect(parseHash('#/m/s/old-name', { 'old-name': 'findings' })).toEqual({ m: 's', p: null, view: 'findings', t: null });
+    expect(parseHash('#/old-name', { 'old-name': 'findings' })).toMatchObject({ view: 'findings' });
+  });
+  it('never reads route parts as views', () => {
+    for (const h of ['#/m/s/p', '#/m/s/chat', '#/m/s/Bad Name', '#/p', '#/filters']) expect(parseHash(h).view, h).toBe('page');
   });
   it('accepts a manuscript alone', () => {
     expect(parseHash('#/m/sample')).toEqual({ m: 'sample', p: null, view: 'page', t: null });
   });
-  it('parses research, tests and chat views', () => {
-    expect(parseHash('#/m/s/research')).toEqual({ m: 's', p: null, view: 'research', t: null });
-    expect(parseHash('#/m/s/tests')).toEqual({ m: 's', p: null, view: 'tests', t: null });
-    expect(parseHash(formatHash({ m: 's', view: 'tests', t: 'test-21' }))).toEqual({ m: 's', p: null, view: 'tests', t: 'test-21' });
+  it('parses the findings, lab and chat views', () => {
+    expect(parseHash('#/m/s/findings')).toEqual({ m: 's', p: null, view: 'findings', t: null });
+    expect(parseHash(formatHash({ m: 's', view: 'board', t: 'note-21' }))).toEqual({ m: 's', p: null, view: 'board', t: 'note-21' });
     expect(parseHash('#/chat')).toEqual({ m: null, p: null, view: 'chat', t: null });
-    expect(formatHash({ m: 's', view: 'research' })).toBe('#/m/s/research');
+    expect(formatHash({ m: 's', view: 'findings' })).toBe('#/m/s/findings');
     expect(parseHash(formatHash({ m: 's', view: 'lab', t: 'try-1' }))).toEqual({ m: 's', p: null, view: 'lab', t: 'try-1' });
     expect(parseHash('#/m/s/lab')).toEqual({ m: 's', p: null, view: 'lab', t: null });
   });
-  it('parses the atlas routes', () => {
-    expect(parseHash('#/m/s/atlas')).toEqual({ m: 's', p: null, view: 'atlas', t: null });
-    expect(parseHash('#/m/s/atlas/ch/usage')).toEqual({ m: 's', p: null, view: 'atlas', t: 'ch/usage' });
-    expect(parseHash('#/atlas')).toEqual({ m: null, p: null, view: 'atlas', t: null });
-    expect(formatHash({ m: 's', view: 'atlas', t: 't165/compare' })).toBe('#/m/s/atlas/t165/compare');
-    expect(parseHash('#/m/s/atlas/a/b/c').view).toBe('page');
-  });
-  it('parses the explore sections', () => {
-    expect(parseHash('#/m/s/explore')).toEqual({ m: 's', p: null, view: 'explore', t: null });
-    expect(parseHash('#/m/s/explore/task/spot-1')).toEqual({ m: 's', p: null, view: 'explore', t: 'task/spot-1' });
-    expect(parseHash(formatHash({ m: 's', view: 'explore', t: 'ideas/idea a' }))).toEqual({ m: 's', p: null, view: 'explore', t: 'ideas/idea a' });
-    expect(parseHash('#/m/s/explore/a/b/c').view).toBe('page');
+  it('keeps up to two parts of a view key', () => {
+    expect(parseHash('#/m/s/board/ch/usage')).toEqual({ m: 's', p: null, view: 'board', t: 'ch/usage' });
+    expect(formatHash({ m: 's', view: 'board', t: 't165/compare' })).toBe('#/m/s/board/t165/compare');
+    expect(parseHash(formatHash({ m: 's', view: 'board', t: 'cards/card a' }))).toEqual({ m: 's', p: null, view: 'board', t: 'cards/card a' });
+    expect(parseHash('#/m/s/board/a/b/c').view).toBe('page');
   });
   it('round-trips the filters view with layer and compare layer', () => {
     const h = formatHash({ m: 's', p: 'f1r', view: 'filters', l: 'clahe2.5', c: 'original' });
@@ -83,9 +76,9 @@ describe('bare routes open the last-used manuscript', () => {
     expect(pickManuscript(['a', 'b'], null)).toBe('a');
     expect(pickManuscript([], 'x')).toBeNull();
   });
-  it('#/lab and #/research are bare routes', () => {
+  it('#/lab and #/findings are bare routes', () => {
     expect(parseHash('#/lab')).toMatchObject({ m: null, view: 'lab' });
-    expect(parseHash('#/research')).toMatchObject({ m: null, view: 'research' });
+    expect(parseHash('#/findings')).toMatchObject({ m: null, view: 'findings' });
   });
   it('storage that throws is ignored', () => {
     const bad = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };

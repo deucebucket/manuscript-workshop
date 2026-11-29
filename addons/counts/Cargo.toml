@@ -2,6 +2,8 @@
 name = "addon-counts"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
 description = "First-party page counts add-on: one stepper per configured count field."
 
 [lib]

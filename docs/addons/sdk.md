@@ -7,7 +7,9 @@ add-on is one Rust type that implements `ws_addon_sdk::Addon`, exported with
 - natively, linked into a test binary (the macro expands to nothing), so you
   can unit-test an add-on with `cargo test` and no host; and
 - to `wasm32-unknown-unknown`, which the host (`crates/ws-addon`, on wasmtime
-  47) loads into a sandbox with no files, no network and no clock.
+  47) loads into a sandbox with no files, no network and no clock of its own (host functions are its only
+  contact with the outside; see [permissions.md](permissions.md) for the two that
+  make the host fetch from the internet).
 
 ## The contract
 

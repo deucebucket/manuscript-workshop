@@ -46,7 +46,7 @@ async fn local_mode_refuses_proxied_and_non_loopback_requests() {
     local(&mut fx);
     // A proxy host name is an allowed host, but it is not loopback: no local identity.
     assert_unauthorized(&get(fx.browser(), "/api/me", &[("Host", PROXY_HOST)]).await);
-    for (h, v) in [("X-Forwarded-For", "192.0.2.9"), ("Forwarded", "for=192.0.2.9"), ("X-Real-IP", "192.0.2.9"), ("X-Forwarded-Host", "x")] {
+    for (h, v) in [("X-Forwarded-For", "192.0.2.9"), ("Forwarded", "for=192.0.2.9"), ("X-Real-IP", "192.0.2.9"), ("X-Forwarded-Host", "x"), ("Via", "1.1 proxy.example"), ("X-Forwarded-Server", "proxy.example")] {
         assert_unauthorized(&get(fx.browser(), "/api/me", &[(h, v)]).await);
     }
     // The identity header of proxy mode means nothing here.

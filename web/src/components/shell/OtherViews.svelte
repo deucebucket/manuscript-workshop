@@ -21,7 +21,7 @@
   // A view an extra adds (see lib/extras.ts), with the common props it picks from.
   const extra = $derived(extraView(r.view));
   const common = $derived<ViewProps>({
-    m, sub: r.t, pages: nav.pages, openPage, openBox: onOpenBox,
+    m, title: nav.current?.title ?? m, sub: r.t, pages: nav.pages, openPage, openBox: onOpenBox,
     route: (t) => go({ m, view: r.view, t }), askChat: onAskChat, askEquation: onAskEquation,
   });
 </script>
@@ -31,17 +31,11 @@
 
 {#if extra}
   {#await extra.load()}{@render loading()}{:then { default: V }}{#key r.view}<V {...extra.props(common)} />{/key}{:catch}{@render failed()}{/await}
-{:else if r.view === 'research'}
-  {#await import('../ResearchView.svelte')}{@render loading()}{:then { default: V }}<V {m} findings={page.allFindings} loading={page.allLoading} />{:catch}{@render failed()}{/await}
+{:else if r.view === 'findings'}
+  {#await import('../FindingsView.svelte')}{@render loading()}{:then { default: V }}<V {m} findings={page.allFindings} loading={page.allLoading} />{:catch}{@render failed()}{/await}
 {:else if r.view === 'filters' && r.p}
   {#await import('../FiltersView.svelte')}{@render loading()}{:then { default: V }}
     {#key `${m}/${r.p}`}<V {m} p={r.p} l={r.l ?? null} c={r.c ?? null} onRoute={(l: string | null, c: string | null) => nav.replace({ m, p: r.p, view: 'filters', l, c })} />{/key}
-  {:catch}{@render failed()}{/await}
-{:else if r.view === 'explore'}
-  {#await import('../../lib/explore/Explore.svelte')}{@render loading()}{:then { default: V }}<V {m} sub={r.t} />{:catch}{@render failed()}{/await}
-{:else if r.view === 'tests'}
-  {#await import('../TestsView.svelte')}{@render loading()}{:then { default: V }}
-    <V {m} manuscript={nav.current} t={r.t} findingsCount={page.allFindings.length} pagesCount={nav.pages.length} />
   {:catch}{@render failed()}{/await}
 {:else if r.view === 'compare'}
   {#await import('../CompareView.svelte')}{@render loading()}{:then { default: V }}

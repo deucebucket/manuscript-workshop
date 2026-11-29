@@ -80,6 +80,19 @@ impl NativeApp {
             "view.mirror" => self.viewer.mirror = !self.viewer.mirror,
             "layers.toggle_all" => self.overlays.toggle_all(),
             "layers.clear_selection" => self.overlays.selection = None,
+            "filter.next" => self.filters.step(1),
+            "filter.prev" => self.filters.step(-1),
+            "filter.original" => {
+                self.filters.compare = None;
+                self.filters.show(crate::filters::ORIGINAL);
+            }
+            "filter.compare" => self.filters.toggle_compare(),
+            "filter.swap" => {
+                if let Some(b) = self.filters.compare.clone() {
+                    let a = self.filters.shown.clone();
+                    self.filters.compare_pair(&b, &a);
+                }
+            }
             "view.close_panel" => {
                 if let Some(p) = self.ws.focused() {
                     self.close_panel(&p);
@@ -132,6 +145,8 @@ impl NativeApp {
                 }
                 self.ws.show(p);
             }
+        } else if let Some(f) = id.strip_prefix("filter.show.") {
+            self.filters.show(f);
         } else if let Some(l) = id.strip_prefix("layers.toggle.") {
             let on = self.overlays.is_on(l);
             self.overlays.prefs.entry(l.to_string()).or_insert((false, 0.85)).0 = !on;

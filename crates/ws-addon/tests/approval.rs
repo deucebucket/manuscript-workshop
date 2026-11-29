@@ -154,3 +154,66 @@ fn permissions_have_plain_words() {
     assert!(describe_permission("x:y").contains("unknown"));
     let _ = Event::Shutdown;
 }
+
+#[cfg(unix)]
+mod trust {
+    use super::*;
+    use std::os::unix::fs::{symlink, PermissionsExt};
+
+    fn sample() -> Approvals {
+        let mut a = Approvals::default();
+        a.approve(&counts_manifest(&[]), "abc", None, 1).unwrap();
+        a
+    }
+
+    #[test]
+    fn saved_file_is_0600_and_loads() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("approvals.toml");
+        sample().save(&path).unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(Approvals::load(&path).unwrap(), sample());
+        // Saving over an existing, wider file leaves 0600 too.
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        sample().save(&path).unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+    }
+
+    #[test]
+    fn writable_by_others_is_refused() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("approvals.toml");
+        sample().save(&path).unwrap();
+        for mode in [0o660, 0o606, 0o666] {
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+            let e = Approvals::load(&path).unwrap_err().to_string();
+            assert!(e.contains("refusing") && e.contains("write"), "{mode:o}: {e}");
+        }
+        // Readable by others is fine.
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(Approvals::load(&path).is_ok());
+    }
+
+    #[test]
+    fn symlink_is_refused() {
+        let d = tempfile::tempdir().unwrap();
+        let real = d.path().join("real.toml");
+        sample().save(&real).unwrap();
+        let link = d.path().join("approvals.toml");
+        symlink(&real, &link).unwrap();
+        let e = Approvals::load(&link).unwrap_err().to_string();
+        assert!(e.contains("symlink") && e.contains("refusing"), "{e}");
+    }
+
+    #[test]
+    fn writable_directory_is_refused() {
+        let d = tempfile::tempdir().unwrap();
+        let sub = d.path().join("open");
+        std::fs::create_dir(&sub).unwrap();
+        let path = sub.join("approvals.toml");
+        sample().save(&path).unwrap();
+        std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o777)).unwrap();
+        let e = Approvals::load(&path).unwrap_err().to_string();
+        assert!(e.contains("directory"), "{e}");
+    }
+}

@@ -2,6 +2,8 @@
 name = "ws-native"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
 description = "Native desktop client of the manuscript workshop (egui/wgpu), on the same core and caches as the server."
 
 [[bin]]
@@ -20,6 +22,7 @@ ws-import = { path = "../ws-import" }
 ws-texts = { path = "../ws-texts" }
 ws-discover = { path = "../ws-discover" }
 ws-library = { path = "../ws-library" }
+ws-filters = { path = "../ws-filters" }
 addon-counts = { path = "../../addons/counts" }
 eframe = { version = "=0.35.0", default-features = false, features = ["wgpu", "wayland", "x11", "default_fonts", "accesskit"] }
 # Docking tabs (split, drag, resize, close, tear off into windows); state serialises with serde.

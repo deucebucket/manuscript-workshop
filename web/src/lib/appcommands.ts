@@ -7,7 +7,7 @@ import type { IconName } from './icons';
 import type { View } from './route';
 import type { ThemePref } from './theme';
 
-export type SidePanel = 'research' | 'items' | 'counts' | null;
+export type SidePanel = 'findings' | 'items' | 'counts' | null;
 
 export interface AppCtx {
   view: View;
@@ -66,9 +66,7 @@ const hasTool = (id: string) => extras.pageTools.some((t) => t.id === id);
 /** The other views of a manuscript, in the order the Tools list shows them. */
 export const VIEWS: { view: View; label: string; icon: IconName; keywords: string }[] = [
   { view: 'compare', label: 'Side by side', icon: 'columns', keywords: 'compare two pages items' },
-  { view: 'research', label: 'Research findings', icon: 'lightbulb', keywords: 'findings notes records' },
-  { view: 'tests', label: 'Tests', icon: 'chart-bar', keywords: 'results dashboard verdicts' },
-  { view: 'explore', label: 'Explore', icon: 'compass', keywords: 'concepts browse' },
+  { view: 'findings', label: 'Findings', icon: 'lightbulb', keywords: 'findings notes records' },
   // Views an extra adds (see extras.ts), in their order.
   ...[...extras.views].sort((a, b) => (a.order ?? 99) - (b.order ?? 99)).map(({ view, label, icon, keywords }) => ({ view, label, icon, keywords })),
 ];
@@ -89,7 +87,7 @@ export function buildCommands(a: Actions): Command<AppCtx>[] {
     { id: 'page.last', label: 'Last page', icon: 'caret-right', group: 'Page', shortcuts: ['Mod+End'], when: page, enabled: (c) => c.canNext, run: () => a.edge(true) },
     { id: 'note.add', label: 'Add a note', icon: 'map-pin-plus', group: 'Page', shortcuts: ['N'], keywords: 'pin annotate comment', when: page, enabled: open, checked: (c) => c.placing, places: ['top'], run: () => a.addNote() },
     // Panels (top bar)
-    { id: 'view.show.research', label: 'Findings and tests of this page', icon: 'lightbulb', group: 'Panels', keywords: 'research findings tests', when: (c) => page(c) && (c.features.views.research || c.features.views.tests), checked: (c) => c.panel === 'research', badge: (c) => c.findings || null, places: ['top'], run: (c) => a.setPanel(c.panel === 'research' ? null : 'research') },
+    { id: 'view.show.findings', label: 'Findings of this page', icon: 'lightbulb', group: 'Panels', keywords: 'findings records', when: (c) => page(c) && (c.features.views.findings || extras.pageParts.some((x) => c.features.views[x.id])), checked: (c) => c.panel === 'findings', badge: (c) => c.findings || null, places: ['top'], run: (c) => a.setPanel(c.panel === 'findings' ? null : 'findings') },
     { id: 'view.show.items', label: 'Saved items shelf', icon: 'bookmarks-simple', group: 'Panels', keywords: 'crops shelf links compare', when: (c) => (page(c) || c.view === 'compare') && !!c.m, checked: (c) => c.panel === 'items', badge: (c) => c.items || null, places: ['top'], run: (c) => a.setPanel(c.panel === 'items' ? null : 'items') },
     { id: 'view.show.tags', label: 'Tag palette', icon: 'tag', group: 'Panels', keywords: 'stamp presets labels', when: page, checked: (c) => c.tagsOpen, places: ['top'], run: () => a.toggleTags() },
     { id: 'view.show.text', label: 'Text and layers', icon: 'text-aa', group: 'Panels', shortcuts: ['T'], keywords: 'transcription overlay font layers opacity', when: page, enabled: open, checked: (c) => c.textToolsOpen, places: ['top'], run: () => a.toggleTextTools() },

@@ -195,6 +195,19 @@ impl Addons {
     }
 }
 
+/// A manifest name is free text from code that is not approved yet: one short plain line.
+fn card_name(name: &str) -> String {
+    const MAX: usize = 60;
+    let one_line: String = name.chars().map(|c| if c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') { ' ' } else { c }).collect();
+    let one_line = one_line.split_whitespace().collect::<Vec<_>>().join(" ");
+    if one_line.chars().count() > MAX {
+        let cut: String = one_line.chars().take(MAX - 1).collect();
+        format!("{}…", cut.trim_end())
+    } else {
+        one_line
+    }
+}
+
 /// What an add-on wants, in plain words, with Approve / Keep disabled. `Some(true)` = approve,
 /// `Some(false)` = keep disabled.
 fn approval_card(ui: &mut egui::Ui, s: &AddonStatus, changed: bool) -> Option<bool> {
@@ -214,14 +227,14 @@ fn approval_card(ui: &mut egui::Ui, s: &AddonStatus, changed: bool) -> Option<bo
         .inner_margin(egui::Margin::same(t.space.s4 as i8))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
+            ui.horizontal_top(|ui| {
                 ui.label(egui::RichText::new(egui_phosphor::regular::SHIELD_CHECK).size(t.typ.title.size).color(p.warning.color()));
-                ui.label(egui::RichText::new(format!("{} {title}", s.name)).strong());
+                ui.add(egui::Label::new(egui::RichText::new(format!("{} {title}", card_name(&s.name))).strong()).wrap());
             });
             ui.add_space(t.space.s2);
-            ui.label("It will be able to:");
+            ui.add(egui::Label::new("It will be able to:").wrap());
             for w in wants {
-                ui.label(format!("  •  {}", describe_permission(w)));
+                ui.add(egui::Label::new(format!("  •  {}", describe_permission(w))).wrap());
             }
             ui.add_space(t.space.s3);
             ui.horizontal(|ui| {
@@ -307,6 +320,15 @@ fn draw(ui: &mut egui::Ui, node: &UiNode, emit: &mut dyn FnMut(String, Value)) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn card_name_is_one_short_plain_line() {
+        assert_eq!(super::card_name("Counts"), "Counts");
+        assert_eq!(super::card_name("a\nb\u{1b}[31m\u{202e}c"), "a b [31m c");
+        let long = super::card_name(&"x".repeat(500));
+        assert_eq!(long.chars().count(), 60);
+        assert!(long.ends_with('…'));
+    }
+
     use super::*;
 
     const TOML: &str = "id = \"probe\"\nname = \"Probe\"\nversion = \"1\"\napi = 0\nentry = \"probe.wasm\"\n[permissions]\nwrite = [\"counts\"]\n";

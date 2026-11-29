@@ -4,11 +4,13 @@
 import { extraView } from './extras';
 import type { View } from './route';
 
-export const VIEW_KEYS = ['lab', 'fonts', 'groups', 'atlas', 'label', 'explore', 'research', 'tests', 'chat', 'kb', 'filters', 'counts', 'import', 'addons'] as const;
+/** The switches every server reports. A server with extras reports more (read as they come). */
+export const VIEW_KEYS = ['lab', 'findings', 'chat', 'filters', 'counts', 'import', 'addons'] as const;
 export type FeatureKey = (typeof VIEW_KEYS)[number];
 
 export interface Features {
-  views: Record<FeatureKey, boolean>;
+  /** The generic switches, and any others the server reports (`f.views.<name>`, undefined when absent). */
+  views: Record<FeatureKey, boolean> & Partial<Record<string, boolean>>;
   /** Name of the assistant shown on the chat button; null means a generic name. */
   chat_label: string | null;
   /** Filter layer ids the server renders; empty means "whatever the page's layer list says". */
@@ -22,7 +24,7 @@ const all = (on: boolean) => Object.fromEntries(VIEW_KEYS.map((k) => [k, on])) a
 
 /** Without /api/features only the generic reading tools are shown; specialised views stay hidden. */
 export const FALLBACK: Features = {
-  views: { ...all(false), research: true, tests: true, counts: true, import: true, filters: true },
+  views: { ...all(false), findings: true, counts: true, import: true, filters: true },
   chat_label: null, filters: [], mode: 'proxy', source: 'fallback',
 };
 
@@ -30,21 +32,21 @@ export const FALLBACK: Features = {
 export function parseFeatures(raw: unknown): Features {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const v = (r.views && typeof r.views === 'object' ? r.views : {}) as Record<string, unknown>;
-  const views = all(false);
-  for (const k of VIEW_KEYS) views[k] = v[k] === true;
+  const views: Features['views'] = all(false);
+  for (const [k, on] of Object.entries(v)) if (/^[a-z][a-z0-9-]{0,39}$/.test(k)) views[k] = on === true;
   const label = typeof r.chat_label === 'string' && r.chat_label.trim() ? r.chat_label.trim() : null;
   const filters = Array.isArray(r.filters) ? r.filters.filter((x): x is string => typeof x === 'string') : [];
   return { views, chat_label: label, filters, mode: r.mode === 'local' ? 'local' : 'proxy', source: 'server' };
 }
 
-/** Views the generic app has no screen for: only a build with the matching extra (see extras.ts) can show them. */
-export const OPTIONAL_VIEWS: readonly View[] = ['lab', 'fonts', 'groups', 'atlas', 'label'];
+/** Views the generic app has its own screen for. Any other view needs the extra that adds it (see extras.ts). */
+export const CORE_VIEWS: readonly View[] = ['page', 'compare', 'findings', 'filters', 'chat'];
 
 /** The view a route shows, and whether it is on. The page and side-by-side views are always on. */
 export function viewEnabled(f: Features, view: View, has: (v: View) => boolean = (v) => !!extraView(v)): boolean {
   if (view === 'page' || view === 'compare') return true;
-  if (OPTIONAL_VIEWS.includes(view) && !has(view)) return false;
-  return f.views[view as FeatureKey] ?? false;
+  if (!CORE_VIEWS.includes(view) && !has(view)) return false;
+  return f.views[view] ?? false;
 }
 
 export const chatLabel = (f: Features): string => f.chat_label ?? 'Assistant';

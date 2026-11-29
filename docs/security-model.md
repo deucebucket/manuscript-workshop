@@ -68,7 +68,7 @@ bound input sizes.
 
 ## Configuration and programs
 
-A config can name programs to run (`[assistant]`, `[layers]`, `[kb]`), so it is
+A config can name programs to run (`[assistant]`, `[layers] command`), so it is
 treated like code: on Linux and macOS it must be your own regular file, not
 writable by others, in a directory others cannot write to. The current
 directory is never searched for one. Programs are run with an argument list,

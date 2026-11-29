@@ -92,7 +92,7 @@ impl NativeApp {
     /// Everything wanted for the view is drawn: tiles, overlays, page data, imports started.
     pub(crate) fn is_settled(&self) -> bool {
         let viewer_waits = self.viewer_rect.is_some() && !self.viewer.is_settled() && self.viewer.page().is_some();
-        !(viewer_waits || self.building.is_some() || !self.overlays.settled() || !self.import.settled() || self.page_data.loading || self.float_pending.is_some())
+        !(viewer_waits || self.building.is_some() || self.filters.rendering_now() || !self.overlays.settled() || !self.import.settled() || self.page_data.loading || self.float_pending.is_some())
     }
 
     fn overlays_ready(&self) -> bool {

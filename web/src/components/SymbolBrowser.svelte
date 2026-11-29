@@ -6,7 +6,7 @@
   import { LazyMap, svgUrl, thumbSvg, type SymbolItem, type SymbolSet } from '../lib/lab';
   import { extras } from '../lib/extras';
   import { gridWindow } from '../lib/virtual';
-  import { DATE_MAX, DATE_MIN, PRESET, compareByDate, dateBadge, isFaulty, passesFilter, rangeOf, safeUrl } from '../lib/provenance';
+  import { DATE_MAX, DATE_MIN, compareByDate, dateBadge, isFaulty, passesFilter, rangeOf, safeUrl } from '../lib/provenance';
   import { matchSymbolScore } from '../lib/symbol-picker';
 
   let { m, sets, loading = false, error = null, onRetry = () => {}, onPick, onClose = () => {}, onSearchFocus = () => {},
@@ -61,7 +61,8 @@
   const dateFilter = $derived({ from, to, includeUndated, verifiedOnly, showFaulty });
   const range = $derived(rangeOf(dateFilter));
   const rangeLabel = $derived(range ? (range[0] === range[1] ? String(range[0]) : `${range[0]}–${range[1]}`) : 'any date');
-  const isPreset = $derived(range?.[0] === PRESET.from && range?.[1] === PRESET.to);
+  const preset = extras.datePreset ?? null;
+  const isPreset = $derived(!!preset && range?.[0] === preset.from && range?.[1] === preset.to);
   const activeFilterCount = $derived((range ? 1 : 0) + (verifiedOnly ? 1 : 0) + (sortByDate ? 1 : 0) + (showFaulty ? 1 : 0) + (showArchived ? 1 : 0));
   const badges = $derived(new Map<string, string | null>(sets.flatMap((s) => s.items).map((i) => [i.key, dateBadge(i.provenance)])));
   const setNames = $derived(new Map(sets.flatMap((s) => s.items.map((i) => [i.key, shortName(s.name)] as const))));
@@ -272,7 +273,7 @@
       {#if yearsOpen}
         <div class="years" data-test="dates-panel">
           <div class="ychips">
-            <button type="button" class="chip sm" class:on={isPreset} aria-pressed={isPreset} data-test="preset" title={PRESET.label} onclick={() => (isPreset ? setRange(null, null) : setRange(PRESET.from, PRESET.to))}>{PRESET.from}–{PRESET.to}</button>
+            {#if preset}<button type="button" class="chip sm" class:on={isPreset} aria-pressed={isPreset} data-test="preset" title={preset.label} onclick={() => (isPreset ? setRange(null, null) : setRange(preset.from, preset.to))}>{preset.from}–{preset.to}</button>{/if}
             <button type="button" class="chip sm" class:on={verifiedOnly} aria-pressed={verifiedOnly} data-test="verified" onclick={() => (verifiedOnly = !verifiedOnly)}>✓ Verified</button>
             <button type="button" class="chip sm" class:on={includeUndated} aria-pressed={includeUndated} data-test="undated" onclick={() => (includeUndated = !includeUndated)}>Undated</button>
             <button type="button" class="chip sm" class:on={sortByDate} aria-pressed={sortByDate} data-test="sort" onclick={() => (sortByDate = !sortByDate)}>Sort date</button>
@@ -290,7 +291,7 @@
     <div class="pgrid" bind:this={gridEl} onscroll={(e) => (gridTop = e.currentTarget.scrollTop)} data-test="picker-grid">
       {#if loading && sets.length === 0}<p class="muted pad">Loading symbols…</p>
       {:else if error && sets.length === 0}<p class="muted pad">Couldn't load symbols: {error} <button type="button" class="link" onclick={onRetry}>Retry</button></p>
-      {:else if sets.length === 0}<p class="muted pad">No symbol sets yet. Agents add them through the API (see the sync tool), and "Save as symbol" adds your own.</p>{/if}
+      {:else if sets.length === 0}<p class="muted pad">No symbol sets yet. Agents add them through the agent API or MCP, and "Save as symbol" adds your own.</p>{/if}
       {#if matches.length === 0 && sets.length}
         <p class="muted pad">No symbols match{range ? ` (${rangeLabel})` : ''}{verifiedOnly ? ' · verified only' : ''}.
           {#if setFilter && filter.trim()}<button type="button" class="link" onclick={() => (setFilter = '')}>Search all sets</button>{/if}

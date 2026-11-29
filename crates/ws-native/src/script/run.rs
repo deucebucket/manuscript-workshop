@@ -174,6 +174,30 @@ impl NativeApp {
                     }
                     r.next();
                 }
+                Step::Filter(id) | Step::Compare(id, _, _) if !self.filters.choices().iter().any(|c| c.id == id) => {
+                    return bad(format!("no filter {id} (image layers off, or not rendered for this page)"));
+                }
+                Step::Compare(_, b, _) if !self.filters.choices().iter().any(|c| c.id == b) => {
+                    return bad(format!("no filter {b}"));
+                }
+                Step::Filter(id) => {
+                    self.filters.compare = None;
+                    self.filters.show(&id);
+                    r.next();
+                    break;
+                }
+                Step::Compare(a, b, split) => {
+                    self.filters.compare_pair(&a, &b);
+                    self.viewer.split = crate::viewer::clamp_split(split);
+                    r.next();
+                    break;
+                }
+                Step::AssertFilter(id) => {
+                    if self.filters.shown != id {
+                        return bad(format!("filter shown is {}, not {id}", self.filters.shown));
+                    }
+                    r.next();
+                }
                 Step::Quit => {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     r.next();

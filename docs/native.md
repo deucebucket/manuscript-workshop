@@ -32,7 +32,13 @@ the platform config directory, see [configuration](configuration.md)).
   offline), with a GPU texture budget (`--gpu-budget-mb` or `[native]
   gpu_budget_mb`). Overlays come in the compact WSOV binary form shared with the
   browser UI.
-- **Single instance:** starting it again while it runs passes the request (for
+- **Image filters:** the picker at the top-left of the viewer shows the page
+  through a filter layer, or two layers in a split view with a divider to drag
+  (`]`/`[` next and previous filter, `0` the original, C compare; the Filters
+  menu lists every filter). See [image filters](filters.md).
+- **One app per data directory:** a second app started on the same data
+  directory finds the first one's lock (`native.lock`) and shows a notice: quit,
+  or carry on anyway. It does not hand its request (for
   example `--page`) to the running window.
 
 ## Options
@@ -75,6 +81,9 @@ wait 500
 screenshot out.png
 assert-tab inspector
 assert-page p1
+filter local-contrast      # show the page through an image filter (`original`: none)
+compare original false-colour 0.5   # split view: A left, B right, divider at 50%
+assert-filter original
 quit
 ```
 

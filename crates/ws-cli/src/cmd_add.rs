@@ -63,6 +63,8 @@ pub(crate) fn import_ctx(ctx: &Ctx) -> Result<ImportCtx, Box<dyn std::error::Err
     let cfg = &ctx.cfg;
     let tiles = ws_tiles::TileCache::new(&cfg.library_dir, cfg.layers_cache_dir(), ws_tiles::DEFAULT_MEMORY_BUDGET);
     let mut ic = ImportCtx::new(store, cfg.library_dir.clone(), tiles, NetPolicy::default());
+    ic.iiif_max_px = cfg.import.iiif_max_px;
+    ic.pdf_limits = cfg.import.pdf_limits();
     if !cfg.import.pdf_renderer.is_empty() {
         ic.pdf_renderer = Some(PdfRenderer {
             argv: cfg.import.pdf_renderer.clone(),

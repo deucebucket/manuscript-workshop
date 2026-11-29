@@ -51,7 +51,7 @@ async fn resumes_after_failure() {
     assert_eq!(std::fs::read(source_file(&e.library, 3, "f1r", "jpg")).unwrap(), server.bodies[2]);
     assert_eq!(source_names(&e.library).len(), 7);
     let prov = provenance(&e.library);
-    assert_eq!(prov["source"]["manifest_url"], manifest_path.to_str().unwrap());
+    assert_eq!(prov["source"]["manifest_url"], manifest_path.file_name().unwrap().to_str().unwrap(), "a manifest file is recorded by name");
     assert_eq!(prov["pages"].as_array().unwrap().len(), 7);
     assert_eq!(imported_events(&e.store).len(), 7, "pages already imported do not emit again");
 }

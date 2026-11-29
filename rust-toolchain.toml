@@ -1,0 +1,7 @@
+# The add-on sandbox needs wasmtime 48.0.9 or newer (RustSec fixes), which needs Rust 1.95.
+# rustup installs this toolchain next to any other one; it does not change your default.
+[toolchain]
+channel = "1.95.0"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

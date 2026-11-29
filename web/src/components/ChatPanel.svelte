@@ -8,8 +8,6 @@
   import { CHAT_CHANNEL, newConversationId, openChatStream, queuePosition, type ChatSync } from '../lib/chat';
   import { renderMarkdown } from '../lib/markdown';
   import { autogrow } from '../lib/autogrow';
-  import IdeaCheck from './IdeaCheck.svelte';
-  import { kb, startKb } from '../lib/kb.svelte';
   import { assistantState } from '../lib/assistantcrop.svelte';
   import { extras, type SearchHit } from '../lib/extras';
   import { normalizeSymbolSvg, svgUrl, thumbSvg, type SymbolItem } from '../lib/lab';
@@ -21,8 +19,10 @@
     /** `manuscript/key` of a symbol equation that can be attached. */
     equation?: string | null;
   } = $props();
-  let mode = $state<'chat' | 'idea' | 'search'>('chat');
-  startKb();
+  let mode = $state<string>('chat');
+  // Tabs an extra adds (see `chatModes` in extras.ts).
+  const modes = $derived(extras.chatModes.filter((x) => x.when()));
+  const extraMode = $derived(modes.find((x) => x.id === mode) ?? null);
   let attachEq = $state(true);
   let attachComp = $state(true);
   let attachCrop = $state(true);
@@ -225,13 +225,13 @@
 
   <div class="modes" role="tablist" aria-label="Assistant mode">
     <button type="button" role="tab" aria-selected={mode === 'chat'} class:on={mode === 'chat'} onclick={() => (mode = 'chat')}>Chat ({chatLabel(feat.f)})</button>
-    <button type="button" role="tab" data-test="chat-tab-search" aria-selected={mode === 'search'} class:on={mode === 'search'} onclick={() => (mode = 'search')}>🔍 Search Glyphs &amp; Book</button>
-    {#if kb.enabled}
-      <button type="button" role="tab" aria-selected={mode === 'idea'} class:on={mode === 'idea'} onclick={() => (mode = 'idea')}>Check idea</button>
-    {/if}
+    <button type="button" role="tab" data-test="chat-tab-search" aria-selected={mode === 'search'} class:on={mode === 'search'} onclick={() => (mode = 'search')}>🔍 Search symbols &amp; text</button>
+    {#each modes as x (x.id)}
+      <button type="button" role="tab" aria-selected={mode === x.id} class:on={mode === x.id} onclick={() => (mode = x.id)}>{x.label}</button>
+    {/each}
   </div>
-  {#if mode === 'idea' && kb.enabled}
-    <div class="log idea-log"><IdeaCheck /></div>
+  {#if extraMode}
+    {#await extraMode.load() then { default: Mode }}<Mode />{/await}
   {:else if mode === 'search'}
     <div class="log search-log" data-test="chat-search-pane">
       <form class="sform" onsubmit={(e) => { e.preventDefault(); runInBrowserSearch(); }}>
@@ -253,7 +253,7 @@
               </div>
               <div class="sacts">
                 {#if extras.repair}<button type="button" title="Repair in place" onclick={() => extras.repair?.open({ m: (page ?? '').split('/')[0] || readLastManuscript() || '', key: sym.key, glyph: sym.id, label: sym.name, svg: sym.svg })}>✏</button>{/if}
-                <button type="button" title={`Ask ${chatLabel(feat.f)} about this glyph`} onclick={() => { mode = 'chat'; text = `Tell me what the records and research findings say about the symbol ${sym.name} (${sym.key}).`; }}><Icon name="chat-circle-text" size={16} /></button>
+                <button type="button" title={`Ask ${chatLabel(feat.f)} about this glyph`} onclick={() => { mode = 'chat'; text = `Tell me what the records and findings say about the symbol ${sym.name} (${sym.key}).`; }}><Icon name="chat-circle-text" size={16} /></button>
               </div>
             </div>
           {/each}
@@ -361,8 +361,8 @@
       {#if equation}<label class="check"><input type="checkbox" bind:checked={attachEq} /> Attach equation ({equation.split('/').pop()})</label>{/if}
       {#if composition}<label class="check"><input type="checkbox" bind:checked={attachComp} /> Attach composition ({composition.split('/').pop()})</label>{/if}
       <button type="button" class="quick" disabled={!page || busy} title="Ask the model to cross-check this page's counts and notes" onclick={checkCounts}>Check my counts</button>
-      <select bind:value={source} aria-label="Attach a research report">
-        <option value="">No report</option>
+      <select bind:value={source} aria-label="Attach a source file">
+        <option value="">No source file</option>
         {#each sources as s}<option value={s}>{s}</option>{/each}
       </select>
     </div>
@@ -371,7 +371,7 @@
                 onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}></textarea>
       <button class="send" type="submit" disabled={busy || !text.trim()}>{busy ? '…' : 'Send'}</button>
     </div>
-    <p class="muted foot">Local model through the GPU-guarded client. Check numbers against the source.</p>
+    <p class="muted foot">Answers come from the configured assistant program. Check numbers against the source.</p>
   </form>
   {/if}
 </section>
@@ -380,7 +380,7 @@
   .modes { display: flex; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
   .modes button { flex: 1; min-height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 0.82rem; cursor: pointer; padding: 0 6px; }
   .modes button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
-  .idea-log, .search-log { padding: 10px; display: grid; gap: 10px; align-content: start; }
+  .search-log { padding: 10px; display: grid; gap: 10px; align-content: start; }
   .sform { display: flex; gap: 6px; }
   .sform input { flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); padding: 0 10px; font: inherit; min-width: 0; }
   .sform button { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 700; cursor: pointer; }

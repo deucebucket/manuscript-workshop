@@ -18,6 +18,10 @@
 //! assert-tab <panel id>         the panel is in the layout (`viewer`, `addon:<id>`, ...)
 //! assert-focused <panel id>
 //! assert-page <page id>
+//! filter <id>                   show the page through an image filter (`original`: none)
+//! compare <a> <b> [<split>]     split view, `a` left of the divider and `b` right; `split` is
+//!                               the divider position, 0-1 of the width (default 0.5)
+//! assert-filter <id>            the filter shown (side A when comparing)
 //! quit
 //! ```
 pub mod run;
@@ -46,6 +50,9 @@ pub enum Step {
     AssertTab(String),
     AssertFocused(String),
     AssertPage(String),
+    Filter(String),
+    Compare(String, String, f32),
+    AssertFilter(String),
     Quit,
 }
 
@@ -93,6 +100,19 @@ pub fn parse(text: &str) -> Result<Script, String> {
             "assert-tab" => Step::AssertTab(arg(rest, verb, n)?.to_string()),
             "assert-focused" => Step::AssertFocused(arg(rest, verb, n)?.to_string()),
             "assert-page" => Step::AssertPage(arg(rest, verb, n)?.to_string()),
+            "filter" => Step::Filter(arg(rest, verb, n)?.to_string()),
+            "compare" => {
+                let parts: Vec<&str> = arg(rest, verb, n)?.split_whitespace().collect();
+                let split = match parts.get(2) {
+                    None => 0.5,
+                    Some(s) => s.parse::<f32>().ok().filter(|f| (0.0..=1.0).contains(f)).ok_or(format!("line {n}: split {s:?} is not a number from 0 to 1"))?,
+                };
+                match parts.as_slice() {
+                    [a, b] | [a, b, _] => Step::Compare(a.to_string(), b.to_string(), split),
+                    _ => return Err(format!("line {n}: compare wants <a> <b> [<split>]")),
+                }
+            }
+            "assert-filter" => Step::AssertFilter(arg(rest, verb, n)?.to_string()),
             "quit" => Step::Quit,
             other => return Err(format!("line {n}: unknown action {other:?}")),
         };
@@ -102,7 +122,7 @@ pub fn parse(text: &str) -> Result<Script, String> {
 }
 
 /// Commands made at run time (per layer, add-on, saved layout, manuscript, add-on command).
-const DYNAMIC: [&str; 5] = ["layers.toggle.", "view.show.addon:", "layout.saved.", "library.open.", "addon:"];
+const DYNAMIC: [&str; 6] = ["layers.toggle.", "view.show.addon:", "layout.saved.", "library.open.", "addon:", "filter.show."];
 
 /// Problems found without running: unknown command ids and panel ids.
 pub fn check(s: &Script, reg: &Registry) -> Vec<String> {
@@ -146,6 +166,20 @@ mod tests {
         assert_eq!(s.steps[8].1, Step::Resize(900.0, 700.0));
         assert_eq!(s.steps[15].1, Step::Drop(vec!["a.png".into(), "b.png".into()]));
         assert!(check(&s, &Registry::new(core())).is_empty());
+    }
+
+    #[test]
+    fn filter_steps() {
+        let s = parse("filter local-contrast\ncompare original false-colour\ncompare original invert 0.3\nassert-filter original\ncommand filter.show.invert\ncommand filter.compare\n").unwrap();
+        assert_eq!(s.steps[0].1, Step::Filter("local-contrast".into()));
+        assert_eq!(s.steps[1].1, Step::Compare("original".into(), "false-colour".into(), 0.5));
+        assert_eq!(s.steps[2].1, Step::Compare("original".into(), "invert".into(), 0.3));
+        assert_eq!(s.steps[3].1, Step::AssertFilter("original".into()));
+        assert!(check(&s, &Registry::new(core())).is_empty());
+        assert!(parse("compare a").is_err());
+        assert!(parse("compare a b 2").is_err());
+        assert!(parse("compare a b c d").is_err());
+        assert!(parse("filter").is_err());
     }
 
     #[test]

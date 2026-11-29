@@ -1,6 +1,9 @@
 // The route (hash) and the library lists: manuscripts and the pages of the open one.
 import { api, ApiError, type Manuscript, type Page } from '../api';
-import { formatHash, parseHash, pickManuscript, readLastManuscript, rememberManuscript, type Route } from '../route';
+import { extras } from '../extras';
+import { formatHash, parseHash as parseRoute, pickManuscript, readLastManuscript, rememberManuscript, type Route } from '../route';
+
+const parseHash = (h: string) => parseRoute(h, extras.routeAliases);
 
 export const errText = (e: unknown) => (e instanceof ApiError ? (e.code === 'stale_image' ? 'This page image changed since it was loaded. Reloading it; try again.' : e.message) : e instanceof TypeError ? 'No connection to the server.' : String(e));
 
@@ -22,7 +25,7 @@ export class Nav {
 
   onHash = () => { this.route = parseHash(location.hash); this.fillManuscript(); };
 
-  /** A bare route (`#/lab`, `#/research`: install shortcuts) opens the manuscript used last. */
+  /** A bare route (`#/lab`, `#/findings`: install shortcuts) opens the manuscript used last. */
   fillManuscript() {
     if (this.route.m || this.route.view === 'chat' || !this.manuscripts.length) return;
     const m = pickManuscript(this.manuscripts.map((x) => x.slug), readLastManuscript());
