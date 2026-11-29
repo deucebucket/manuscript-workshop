@@ -75,6 +75,25 @@ pub struct NativeApp {
     /// Another app has this data directory open (from the instance lock).
     pub(crate) other_instance: bool,
     pub(crate) script: Option<crate::script::run::Runner>,
+    // View tools, text pane, notes and the shelf.
+    pub(crate) tools: crate::viewtools::ViewTools,
+    pub(crate) fonts: crate::fontpack::FontPacks,
+    pub(crate) shelf: crate::shelf::Shelf,
+    pub(crate) draft: crate::notes::Draft,
+    /// The note picked on the page (its thread is shown first in the notes panel).
+    pub(crate) note_focus: Option<i64>,
+    pub(crate) tag_palette: Option<(String, crate::notes::TagPalette)>,
+    pub(crate) crop_job: Option<std::sync::mpsc::Receiver<crate::crop::Done>>,
+    /// Scroll the text pane to the selected line on the next frame.
+    pub(crate) scroll_line: bool,
+    pub(crate) bar_size: egui::Vec2,
+    pub(crate) bar_active: f64,
+    pub(crate) bar_hovered: bool,
+    pub(crate) egui_ctx: egui::Context,
+    /// The page the open-with filter was applied to.
+    pub(crate) filter_applied_for: Option<(String, String)>,
+    /// A primary-button drag played by a script (`drag`), seen by the page tools.
+    pub(crate) script_pointer: Option<crate::pagetools::ScriptPointer>,
 }
 
 impl NativeApp {
@@ -111,6 +130,20 @@ impl NativeApp {
             other_instance: opts.other_instance,
             script: opts.script.clone().map(crate::script::run::Runner::new),
             meta: MetaLoader::new(opts.library_dir.clone()),
+            tools: crate::viewtools::ViewTools::new(ui_state.view_tools.clone()),
+            fonts: crate::fontpack::FontPacks::new(store.clone(), opts.library_dir.clone(), opts.author.clone()),
+            shelf: Default::default(),
+            draft: Default::default(),
+            note_focus: None,
+            tag_palette: None,
+            crop_job: None,
+            scroll_line: false,
+            bar_size: egui::vec2(640.0, 44.0),
+            bar_active: 0.0,
+            bar_hovered: false,
+            egui_ctx: cc.egui_ctx.clone(),
+            filter_applied_for: None,
+            script_pointer: None,
             store,
             tiles,
             manuscripts,
@@ -260,7 +293,22 @@ impl NativeApp {
             filters: page_open && self.filters.enabled(),
             filter_shown: self.filters.shown.clone(),
             comparing: self.filters.compare.is_some(),
-            mirror: self.viewer.mirror,
+            mirror: self.tools.conf.orient.mirror,
+            orient: self.tools.conf.orient,
+            invert: self.tools.conf.invert,
+            loupe: self.tools.loupe,
+            cone: self.tools.cone,
+            lines: self.tools.lines,
+            grid: self.tools.grid,
+            mode: self.tools.mode.clone(),
+            angle_open: self.tools.angle_open,
+            transformed: self.tools.transformed(&self.filters.shown) || self.filters.compare.is_some(),
+            has_lines: self.page_lines(),
+            assistant: self.opts.assistant,
+            bar_visible: self.tools.conf.visible,
+            text_over: self.ui_state.text.over_image,
+            bar_auto_hide: self.tools.conf.auto_hide,
+
             theme: self.ui_state.theme,
             dark,
             reduced_motion: self.ui_state.reduced_motion,
@@ -290,6 +338,32 @@ impl NativeApp {
         if let Some(a) = a {
             self.viewer.set_layers(a, b);
         }
+    }
+
+    /// The shown text layer has lines with positions on the page.
+    pub(crate) fn page_lines(&self) -> bool {
+        match &self.page_data.data {
+            Some(Ok(d)) => crate::textpane::shown(d, &self.ui_state.text).is_some_and(|(_, l)| l.lines.iter().any(|x| x.r#box.is_some())),
+            _ => false,
+        }
+    }
+
+    /// Keep the viewer in step with the view tools, and show a newly opened page through the
+    /// filter pages open with.
+    pub(crate) fn sync_tools(&mut self) {
+        self.viewer.orient = self.tools.conf.orient;
+        self.viewer.set_invert(self.tools.conf.invert);
+        self.viewer.loupe = self.tools.loupe.then(|| crate::viewer::Loupe { zoom: self.tools.conf.loupe_zoom, ..Default::default() });
+        self.viewer.tool_drag = matches!(self.tools.mode, crate::viewtools::Mode::Measure | crate::viewtools::Mode::CropItem | crate::viewtools::Mode::AskRegion | crate::viewtools::Mode::MarkLine(..));
+        let key = self.viewer.page().map(|p| (p.manuscript.clone(), p.page.clone()));
+        if key.is_some() && key != self.filter_applied_for {
+            self.filter_applied_for = key;
+            let f = self.tools.conf.open_filter.clone();
+            if self.filters.enabled() && f != crate::filters::ORIGINAL && self.filters.choices().iter().any(|c| c.id == f) && self.filters.compare.is_none() {
+                self.filters.show(&f);
+            }
+        }
+        self.ui_state.view_tools = self.tools.conf.clone();
     }
 
     pub(crate) fn set_theme(&mut self, ctx: &egui::Context, pref: ThemePref, reduced_motion: bool) {

@@ -1,0 +1,27 @@
+{
+  "note": "The view toolbar over the page, shared by the native app and the web app: the same items in the same order, the same short labels and tooltips. Ids are command ids (both apps register them). `filter` is the image filter picker. Items marked `assistant` show only when an assistant is configured; `lines` items only when the page has text lines with positions. Edit here, not in the apps; tests on both sides check that they follow this file.",
+  "default_place": "float",
+  "auto_hide_ms": 2500,
+  "items": [
+    { "id": "view.loupe", "label": "Loupe", "tooltip": "Magnifier under the pointer (L)" },
+    { "id": "view.rotate_left", "label": "−90°", "tooltip": "Rotate left 90° ([)" },
+    { "id": "view.rotate_right", "label": "+90°", "tooltip": "Rotate right 90° (])" },
+    { "id": "view.upside_down", "label": "180°", "tooltip": "Turn upside down" },
+    { "id": "view.rotate_reset", "label": "0°", "tooltip": "Upright: no rotation" },
+    { "id": "view.mirror", "label": "Mirror", "tooltip": "Mirror left to right (M)" },
+    { "id": "view.flip_v", "label": "Flip V", "tooltip": "Flip top to bottom" },
+    { "id": "view.invert", "label": "Invert", "tooltip": "Invert the colours (I)" },
+    { "id": "filter", "kind": "filter", "label": "Filter", "tooltip": "Image filter: show the page through another rendering (Manuscript ink is the recommended one)" },
+    { "id": "tools.cone", "label": "Cone", "tooltip": "Context cone: lists the words above and to the left of the pointer, inside a 45° cone (needs text lines with positions)", "lines": true },
+    { "id": "tools.measure", "label": "Measure", "tooltip": "Measure distance and angle: drag from one point to another" },
+    { "id": "tools.lines", "label": "Lines", "tooltip": "Show the text line positions on the page; click a line to select it in the text pane", "lines": true },
+    { "id": "items.crop", "label": "Crop item", "tooltip": "Drag a box to save that part of the page to the items shelf" },
+    { "id": "chat.crop", "label": "Ask region", "tooltip": "Drag a box and ask the assistant about that region", "assistant": true },
+    { "id": "chat.send_view", "label": "Send view", "tooltip": "Ask the assistant about what is in view", "assistant": true },
+    { "id": "view.reset", "label": "Reset", "tooltip": "Reset rotation, mirror, flip, invert and filter" }
+  ],
+  "filter_presets": [
+    { "id": "manuscript-ink", "label": "Manuscript ink", "recommended": true },
+    { "id": "clahe-2-5", "label": "CLAHE 2.5" }
+  ]
+}

@@ -14,11 +14,10 @@ const VERTEX_BYTES: u64 = 24;
 
 const SHADER: &str = r#"
 struct U {
-    scale: vec2<f32>,
+    m: vec4<f32>,
     offset: vec2<f32>,
     min_half: f32,
     opacity: f32,
-    pad: vec2<f32>,
     colors: array<vec4<f32>, 64>,
 };
 @group(0) @binding(0) var<uniform> u: U;
@@ -32,7 +31,7 @@ struct Out {
 fn vs(@location(0) pos: vec2<f32>, @location(1) normal: vec2<f32>, @location(2) half_width: f32, @location(3) cls: u32) -> Out {
     let p = pos + normal * max(half_width, u.min_half);
     var o: Out;
-    o.pos = vec4<f32>(p * u.scale + u.offset, 0.0, 1.0);
+    o.pos = vec4<f32>(vec2<f32>(u.m.x * p.x + u.m.y * p.y, u.m.z * p.x + u.m.w * p.y) + u.offset, 0.0, 1.0);
     var c = u.colors[min(cls, 63u)];
     c.a = c.a * u.opacity;
     o.color = vec4<f32>(c.rgb * c.a, c.a);
@@ -172,8 +171,8 @@ pub struct DrawLayer {
     pub lod: usize,
     /// Image area in view (x0, y0, x1, y1), for cell culling.
     pub view: [f32; 4],
-    /// clip = image * scale + offset
-    pub scale: [f32; 2],
+    /// clip = A * image + offset, A as `[a, b, c, d]` (x' = a x + b y, y' = c x + d y)
+    pub scale: [f32; 4],
     pub offset: [f32; 2],
     /// Smallest half-width drawn, in image pixels.
     pub min_half: f32,
@@ -184,7 +183,7 @@ pub struct DrawLayer {
 impl DrawLayer {
     fn uniform(&self) -> Vec<u8> {
         let mut b = Vec::with_capacity(UNIFORM_BYTES as usize);
-        for f in [self.scale[0], self.scale[1], self.offset[0], self.offset[1], self.min_half, self.opacity, 0.0, 0.0] {
+        for f in [self.scale[0], self.scale[1], self.scale[2], self.scale[3], self.offset[0], self.offset[1], self.min_half, self.opacity] {
             b.extend_from_slice(&f.to_le_bytes());
         }
         for i in 0..MAX_CLASSES {
@@ -282,7 +281,7 @@ mod tests {
         gpu.add_layer(&device, key.clone(), &[build_mesh(&g, 0.0)]);
         // identity page: 64 image px onto 64 screen px, centre in the middle
         let (s, o) = (2.0 / SIZE as f32, -1.0);
-        let layer = DrawLayer { key, lod: 0, view: [0.0, 0.0, 64.0, 64.0], scale: [s, -s], offset: [o, 1.0], min_half: 0.5, opacity: 1.0, colors: vec![[1.0, 0.0, 0.0, 1.0]] };
+        let layer = DrawLayer { key, lod: 0, view: [0.0, 0.0, 64.0, 64.0], scale: [s, 0.0, 0.0, -s], offset: [o, 1.0], min_half: 0.5, opacity: 1.0, colors: vec![[1.0, 0.0, 0.0, 1.0]] };
         let target = device.create_texture(&wgpu::TextureDescriptor {
             label: None,
             size: wgpu::Extent3d { width: SIZE, height: SIZE, depth_or_array_layers: 1 },

@@ -32,6 +32,7 @@ mod importer;
 mod importer_ops;
 mod inbox;
 pub mod addon_import;
+pub mod fontpack;
 mod routes_library;
 mod routes_records;
 mod routes_items;

@@ -36,11 +36,17 @@ pub struct UiState {
     /// Add-ons whose panel the person closed (not re-added when they start).
     #[serde(default)]
     pub closed_addons: Vec<String>,
+    /// The view tools: orientation, the view toolbar's place, the filter pages open with.
+    #[serde(default)]
+    pub view_tools: crate::viewtools::ToolsConf,
+    /// The text pane: layer, alphabet, text over the image.
+    #[serde(default)]
+    pub text: crate::textpane::TextConf,
 }
 
 impl Default for UiState {
     fn default() -> UiState {
-        UiState { version: VERSION, layout: None, saved: BTreeMap::new(), toolbars: crate::toolbar::default_toolbars(), theme: ThemePref::Dark, reduced_motion: false, perf: false, recent: Vec::new(), closed_addons: Vec::new() }
+        UiState { version: VERSION, layout: None, saved: BTreeMap::new(), toolbars: crate::toolbar::default_toolbars(), theme: ThemePref::Dark, reduced_motion: false, perf: false, recent: Vec::new(), closed_addons: Vec::new(), view_tools: Default::default(), text: Default::default() }
     }
 }
 

@@ -60,6 +60,63 @@ fn reduced(c: &Ctx) -> bool {
 fn perf(c: &Ctx) -> bool {
     c.perf
 }
+fn rotated(c: &Ctx) -> bool {
+    c.orient.rotation != 0.0
+}
+fn free_angle(c: &Ctx) -> bool {
+    c.angle_open || c.orient.rotation % 90.0 != 0.0
+}
+fn upside_down(c: &Ctx) -> bool {
+    c.orient.rotation.abs() == 180.0
+}
+fn flip_v(c: &Ctx) -> bool {
+    c.orient.flip_v
+}
+fn invert(c: &Ctx) -> bool {
+    c.invert
+}
+fn loupe(c: &Ctx) -> bool {
+    c.loupe
+}
+fn cone(c: &Ctx) -> bool {
+    c.cone
+}
+fn lines_on(c: &Ctx) -> bool {
+    c.lines
+}
+fn grid(c: &Ctx) -> bool {
+    c.grid
+}
+fn lined_page(c: &Ctx) -> bool {
+    c.page_open && c.has_lines
+}
+fn measuring(c: &Ctx) -> bool {
+    c.mode == crate::viewtools::Mode::Measure
+}
+fn cropping(c: &Ctx) -> bool {
+    c.mode == crate::viewtools::Mode::CropItem
+}
+fn asking(c: &Ctx) -> bool {
+    c.mode == crate::viewtools::Mode::AskRegion
+}
+fn placing(c: &Ctx) -> bool {
+    c.mode == crate::viewtools::Mode::PlaceNote
+}
+fn assistant_page(c: &Ctx) -> bool {
+    c.assistant && c.page_open
+}
+fn transformed(c: &Ctx) -> bool {
+    c.page_open && c.transformed
+}
+fn bar(c: &Ctx) -> bool {
+    c.bar_visible
+}
+fn bar_hide(c: &Ctx) -> bool {
+    c.bar_auto_hide
+}
+fn text_over(c: &Ctx) -> bool {
+    c.text_over
+}
 fn web_page(c: &Ctx) -> bool {
     c.web && c.page_open
 }
@@ -91,8 +148,29 @@ pub fn core() -> Vec<Command> {
         Command::new("view.actual", "Actual pixels", ic::ARROWS_OUT, Group::View).keys(&[S::ctrl(Key::Num0)]).words("100% one to one zoom").enabled(pg.clone()).places(place::VIEWER),
         Command::new("view.mirror", "Mirror page", ic::FLIP_HORIZONTAL, Group::View).keys(&[S::key(Key::M)]).words("flip reverse horizontal").enabled(pg.clone()).checked(When::Test(mirror)).places(place::VIEWER | place::TOOLBAR),
         Command::new("layers.toggle_all", "Show overlays", ic::STACK, Group::Layers).keys(&[S::key(Key::O)]).words("layers overlay toggle all hide").enabled(When::Test(layers)).checked(When::Test(overlays_on)).places(place::VIEWER | place::TOOLBAR),
-        Command::new("filter.next", "Next filter", ic::CARET_CIRCLE_RIGHT, Group::Filters).keys(&[S::key(Key::CloseBracket)]).words("image filter layer enhance contrast flip").enabled(When::Test(filters)).places(place::VIEWER),
-        Command::new("filter.prev", "Previous filter", ic::CARET_CIRCLE_LEFT, Group::Filters).keys(&[S::key(Key::OpenBracket)]).words("image filter layer enhance contrast flip back").enabled(When::Test(filters)).places(place::VIEWER),
+        Command::new("view.rotate_left", "Rotate left 90°", ic::ARROW_COUNTER_CLOCKWISE, Group::View).keys(&[S::key(Key::OpenBracket)]).words("turn anticlockwise orientation").enabled(pg.clone()).places(place::VIEWER),
+        Command::new("view.rotate_right", "Rotate right 90°", ic::ARROW_CLOCKWISE, Group::View).keys(&[S::key(Key::CloseBracket)]).words("turn clockwise orientation").enabled(pg.clone()).places(place::VIEWER),
+        Command::new("view.upside_down", "Turn upside down", ic::ARROWS_CLOCKWISE, Group::View).words("rotate 180 orientation").enabled(pg.clone()).checked(When::Test(upside_down)).places(place::VIEWER),
+        Command::new("view.rotate_reset", "Upright (no rotation)", ic::ARROW_UP, Group::View).words("rotate 0 straight orientation").enabled(When::Test(rotated)).places(place::VIEWER),
+        Command::new("view.rotate_free", "Rotate by any angle…", ic::ANGLE, Group::View).words("angle slider free rotation degrees").enabled(pg.clone()).checked(When::Test(free_angle)),
+        Command::new("view.flip_v", "Flip top to bottom", ic::FLIP_VERTICAL, Group::View).words("flip vertical upside").enabled(pg.clone()).checked(When::Test(flip_v)).places(place::VIEWER),
+        Command::new("view.invert", "Invert colours", ic::CIRCLE_HALF_TILT, Group::View).keys(&[S::key(Key::I)]).words("negative colours").enabled(pg.clone()).checked(When::Test(invert)).places(place::VIEWER),
+        Command::new("view.loupe", "Magnifier under the pointer", ic::MAGNIFYING_GLASS, Group::View).keys(&[S::key(Key::L)]).words("loupe lens zoom glass").enabled(pg.clone()).checked(When::Test(loupe)).places(place::VIEWER),
+        Command::new("view.reset", "Reset orientation and filter", ic::ARROW_U_UP_LEFT, Group::View).words("undo rotation mirror flip invert filter").enabled(When::Test(transformed)).places(place::VIEWER),
+        Command::new("viewbar.toggle", "Show the view toolbar", ic::TOOLBOX, Group::View).keys(&[S::ctrl_shift(Key::V)]).words("floating hovering tools bar").checked(When::Test(bar)),
+        Command::new("viewbar.auto_hide", "Hide the view toolbar automatically", ic::EYE_SLASH, Group::View).words("floating toolbar fade").checked(When::Test(bar_hide)),
+        Command::new("tools.cone", "Context cone (words above and left)", ic::TRIANGLE, Group::Tools).words("spatial neighbours context words").enabled(When::Test(lined_page)).checked(When::Test(cone)).places(place::VIEWER),
+        Command::new("tools.measure", "Measure distance and angle", ic::RULER, Group::Tools).keys(&[S::key(Key::R)]).words("ruler length angle protractor").enabled(pg.clone()).checked(When::Test(measuring)).places(place::VIEWER),
+        Command::new("tools.lines", "Show text line positions", ic::ROWS, Group::Tools).words("line boxes map transcription").enabled(When::Test(lined_page)).checked(When::Test(lines_on)).places(place::VIEWER),
+        Command::new("tools.grid", "Show a grid over the page", ic::GRID_FOUR, Group::Tools).words("ruled guides tenths").enabled(pg.clone()).checked(When::Test(grid)).places(place::VIEWER),
+        Command::new("items.crop", "Crop an item to the shelf", ic::CROP, Group::Tools).words("save motif object shelf region").enabled(pg.clone()).checked(When::Test(cropping)).places(place::VIEWER),
+        Command::new("note.add", "Add a note", ic::MAP_PIN_PLUS, Group::Tools).keys(&[S::key(Key::N)]).words("pin annotate comment").enabled(pg.clone()).checked(When::Test(placing)).places(place::VIEWER),
+        Command::new("chat.crop", "Ask about a region…", ic::SELECTION_PLUS, Group::Tools).words("assistant crop region question").context(When::Test(assistant_page)).checked(When::Test(asking)).places(place::VIEWER),
+        Command::new("chat.send_view", "Ask about this view", ic::PAPER_PLANE_TILT, Group::Tools).words("assistant send screen").context(When::Test(assistant_page)).places(place::VIEWER),
+        Command::new("text.over_image", "Show the text over the image", ic::TEXT_AA, Group::Tools).words("transcription overlay font lines boxes").enabled(When::Test(lined_page)).checked(When::Test(text_over)),
+        Command::new("fonts.add", "Add a font for this manuscript…", ic::TEXT_AA, Group::File).words("font pack ttf otf woff script overlay").enabled(ms.clone()),
+        Command::new("filter.next", "Next filter", ic::CARET_CIRCLE_RIGHT, Group::Filters).keys(&[S::key(Key::Period)]).words("image filter layer enhance contrast flip").enabled(When::Test(filters)).places(place::VIEWER),
+        Command::new("filter.prev", "Previous filter", ic::CARET_CIRCLE_LEFT, Group::Filters).keys(&[S::key(Key::Comma)]).words("image filter layer enhance contrast flip back").enabled(When::Test(filters)).places(place::VIEWER),
         Command::new("filter.original", "Show original", ic::IMAGE_SQUARE, Group::Filters).keys(&[S::key(Key::Num0)]).words("image filter none plain reset").enabled(When::Test(filtered)).places(place::VIEWER),
         Command::new("filter.compare", "Compare filters (split view)", ic::SQUARE_SPLIT_HORIZONTAL, Group::Filters).keys(&[S::key(Key::C)]).words("image filter split side by side divider before after").enabled(When::Test(filters)).checked(When::Test(comparing)).places(place::VIEWER | place::TOOLBAR),
         Command::new("filter.swap", "Swap compared filters", ic::ARROWS_LEFT_RIGHT, Group::Filters).words("image filter split exchange sides").enabled(When::Test(comparing)),

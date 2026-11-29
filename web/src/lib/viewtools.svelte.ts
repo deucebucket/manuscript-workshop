@@ -25,11 +25,15 @@ export const vt = $state({
   contrast: 1,
   /** A live CSS filter id, or `server:<layer>` for a filter layer the server renders. */
   browseFilter: load('ws-browse-filter', 'normal'),
+  /** How text over the image fits its line box (`line`: end to end; `natural`: the font's own size). */
+  textFit: (load('ws-text-fit', 'line') === 'natural' ? 'natural' : 'line') as 'line' | 'natural',
   angleOpen: false,
   loupeOn: false,
   loupeZoom: 3 as 2 | 3 | 4 | 6,
   loupeLens: 'match' as 'match' | 'ink-boost' | 'invert',
   coneOn: false,
+  /** Measure tool: a drag draws a line and reads its length and angle. */
+  measureOn: false,
   linesOpen: false,
   symbolsOpen: load('ws-symdock-open', '0') === '1',
   symbolsPlaced: 0,
@@ -50,6 +54,7 @@ export function persistViewTools(): void {
     $effect(() => save('ws-view-flipv', vt.flipV ? '1' : '0'));
     $effect(() => save('ws-view-invert', vt.invert ? '1' : '0'));
     $effect(() => save('ws-browse-filter', vt.browseFilter));
+    $effect(() => save('ws-text-fit', vt.textFit));
     $effect(() => save('ws-symdock-open', vt.symbolsOpen ? '1' : '0'));
   });
 }

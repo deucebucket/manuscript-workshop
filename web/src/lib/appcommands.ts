@@ -31,7 +31,7 @@ export interface AppCtx {
   dark: boolean;
   /** The page has text lines with positions (the context cone needs them). */
   hasLines: boolean;
-  tools: { mirror: boolean; flipV: boolean; invert: boolean; rotation: number; loupe: boolean; cone: boolean; lines: boolean; symbols: boolean; aiCrop: boolean; itemCrop: boolean; transformed: boolean };
+  tools: { mirror: boolean; flipV: boolean; invert: boolean; rotation: number; loupe: boolean; cone: boolean; measure: boolean; lines: boolean; symbols: boolean; aiCrop: boolean; itemCrop: boolean; transformed: boolean };
 }
 
 export interface Actions {
@@ -52,7 +52,7 @@ export interface Actions {
   palette(): void;
   theme(t: ThemePref | 'toggle'): void;
   viewer(req: 'zoom-in' | 'zoom-out' | 'fit' | 'send-view'): void;
-  tool(name: 'mirror' | 'flipV' | 'invert' | 'loupe' | 'cone' | 'lines' | 'symbols' | 'aiCrop' | 'itemCrop' | 'angle'): void;
+  tool(name: 'mirror' | 'flipV' | 'invert' | 'loupe' | 'cone' | 'measure' | 'lines' | 'symbols' | 'aiCrop' | 'itemCrop' | 'angle'): void;
   rotate(deg: number | 'flip'): void;
   reset(): void;
 }
@@ -100,6 +100,7 @@ export function buildCommands(a: Actions): Command<AppCtx>[] {
     { id: 'view.fit', label: 'Fit page', icon: 'frame-corners', group: 'View', shortcuts: ['0'], keywords: 'zoom whole reset home', when: open, places: ['viewer'], run: () => a.viewer('fit') },
     { id: 'view.rotate_left', label: 'Rotate left 90°', icon: 'arrow-counter-clockwise', group: 'View', shortcuts: ['['], keywords: 'turn anticlockwise', when: open, places: ['viewer'], run: (c) => a.rotate(c.tools.rotation - 90) },
     { id: 'view.rotate_right', label: 'Rotate right 90°', icon: 'arrow-clockwise', group: 'View', shortcuts: [']'], keywords: 'turn clockwise', when: open, places: ['viewer'], run: (c) => a.rotate(c.tools.rotation + 90) },
+    { id: 'view.rotate_reset', label: 'Upright (no rotation)', icon: 'compass', group: 'View', keywords: 'rotate zero level straight', when: open, places: ['viewer'], run: () => a.rotate(0) },
     tool('view.rotate_free', 'Rotate by any angle…', 'angle', 'angle', (c) => c.tools.rotation % 90 !== 0, { keywords: 'angle slider free rotation degrees' }),
     { id: 'view.upside_down', label: 'Turn upside down', icon: 'arrows-clockwise', group: 'View', keywords: 'rotate 180', when: open, checked: (c) => Math.abs(c.tools.rotation) === 180, run: () => a.rotate('flip') },
     tool('view.mirror', 'Mirror (left-right)', 'flip-horizontal', 'mirror', (c) => c.tools.mirror, { shortcuts: ['M'], keywords: 'flip reverse horizontal' }),
@@ -110,8 +111,9 @@ export function buildCommands(a: Actions): Command<AppCtx>[] {
     { id: 'view.filters', label: 'Compare filter layers', icon: 'stack', group: 'View', shortcuts: ['F'], keywords: 'filters layers multispectral enhance', when: (c) => open(c) && c.features.views.filters, places: ['viewer'], run: () => a.openFilters() },
     // Tools (folded into the viewer toolbar's overflow first)
     tool('tools.lines', 'Check text line positions', 'rows', 'lines', (c) => c.tools.lines, { group: 'Tools', keywords: 'line map repair boxes', when: (c) => open(c) && c.hasLines && hasTool('lines') }),
-    tool('tools.cone', 'Context cone (words above and left)', 'triangle', 'cone', (c) => c.tools.cone, { group: 'Tools', keywords: 'spatial neighbours context', when: (c) => open(c) && c.hasLines }),
+    tool('tools.cone', 'Context cone', 'triangle', 'cone', (c) => c.tools.cone, { group: 'Tools', keywords: 'spatial neighbours context', when: (c) => open(c) && c.hasLines }),
     tool('tools.symbols', 'Symbol library on the page', 'shapes', 'symbols', (c) => c.tools.symbols, { group: 'Tools', keywords: 'symbols place glyphs', when: (c) => open(c) && c.features.views.lab }),
+    tool('tools.measure', 'Measure distance and angle', 'ruler', 'measure', (c) => c.tools.measure, { group: 'Tools', keywords: 'ruler length angle protractor line' }),
     tool('items.crop', 'Crop an item to the shelf', 'crop', 'itemCrop', (c) => c.tools.itemCrop, { group: 'Tools', keywords: 'save motif object shelf' }),
     tool('chat.crop', 'Ask about a region…', 'selection-plus', 'aiCrop', (c) => c.tools.aiCrop, { group: 'Tools', keywords: 'assistant crop region question', when: (c) => open(c) && chat(c) }),
     { id: 'chat.send_view', label: 'Ask about this view', icon: 'paper-plane-tilt', group: 'Tools', keywords: 'assistant send screen', when: (c) => open(c) && chat(c), places: ['viewer'], run: () => a.viewer('send-view') },

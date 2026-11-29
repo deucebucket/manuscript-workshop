@@ -68,6 +68,7 @@ export default defineConfig({
   },
   plugins: [svelte(), serviceWorker()],
   build: { outDir: 'dist', emptyOutDir: true, sourcemap: false },
-  server: { proxy: { '/api': proxied, '/iiif': proxied, '/iiif-layers': proxied, '/tiles': proxied } },
+  // The toolbar spec lives in ../design (shared with the native app).
+  server: { fs: { allow: ['..'] }, proxy: { '/api': proxied, '/iiif': proxied, '/iiif-layers': proxied, '/tiles': proxied } },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 });

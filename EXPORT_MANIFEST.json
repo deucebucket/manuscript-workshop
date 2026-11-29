@@ -1,7 +1,7 @@
 {
  "format": 1,
- "shipped": 557,
- "identical": 541,
+ "shipped": 585,
+ "identical": 569,
  "adapted": 16,
  "excluded_by_category": {
   "deployment": 5,
@@ -12,7 +12,7 @@
  "files": [
   {
    "path": "Cargo.lock",
-   "sha256": "3cf1f70762b193875d961d795e45d47e07fbe7b9e2e78ef29255a30733f00471",
+   "sha256": "54391f3e9651b74c3323c3161f820c8d985e6afdbe0b34ecf19b9f2e8c160779",
    "status": "identical"
   },
   {
@@ -22,7 +22,7 @@
   },
   {
    "path": "README.md",
-   "sha256": "4df4b55118f01e5aacaa91490e575a4318c42ee83ccbfbc7895ac7da4ea63a96",
+   "sha256": "88edcd5e377628d3aa21cb3ea6c3eaf66adb76f2ad23a3bafce1e6556d76edf8",
    "status": "adapted"
   },
   {
@@ -211,6 +211,11 @@
    "status": "identical"
   },
   {
+   "path": "crates/ws-api/src/fontpack.rs",
+   "sha256": "417d989ed406b2c23375634e941a2631e8f639c180442c79d7c5ddc2a948490e",
+   "status": "identical"
+  },
+  {
    "path": "crates/ws-api/src/import_view.rs",
    "sha256": "c60952273e0365b7441ec1c2c74ab44434fdd4135ce93cfdb76042241637d7c3",
    "status": "identical"
@@ -242,7 +247,7 @@
   },
   {
    "path": "crates/ws-api/src/lib.rs",
-   "sha256": "2bddaf61419d4715bec79bcb7ca30edf0ac7158e3130db3c9b31655ba10d8859",
+   "sha256": "77909f29e7e9ac779b2d3e9094f8e3c0c9e62ac254977e199008cd6210be39fa",
    "status": "identical"
   },
   {
@@ -322,7 +327,7 @@
   },
   {
    "path": "crates/ws-api/src/routes_records.rs",
-   "sha256": "c0f70331886cf49b711a3fb9821caa3ee4655f4d2532015cac84bfcadb559ab7",
+   "sha256": "9b9eb99938ce56dbdf037ff3285deae9c73009e6eda26d312507cf3fa6b3bfb0",
    "status": "identical"
   },
   {
@@ -462,7 +467,7 @@
   },
   {
    "path": "crates/ws-api/tests/layers.rs",
-   "sha256": "3acbde2d0745bfe8e2d0d98b83ceb4526e14f795f7d14f58e2b5f03346147bfb",
+   "sha256": "2aa57c5b6b5bdb3295848611c14428ae91e1f9574f399aad65166eab5b145cb6",
    "status": "identical"
   },
   {
@@ -797,7 +802,7 @@
   },
   {
    "path": "crates/ws-filters/src/lib.rs",
-   "sha256": "542c46d5f270ee4c344ade18568f18125821a3639c3de0e135970308224d6b23",
+   "sha256": "7d9b55c1f57f3ffaea849b2258cb9ae17347d3fb9b3b6270f048b0cc282adf98",
    "status": "identical"
   },
   {
@@ -1152,7 +1157,7 @@
   },
   {
    "path": "crates/ws-native/Cargo.toml",
-   "sha256": "4300dbda4ec51f7a561c88d78838a15e19c490904b0fcf995a915ef8931cb8c6",
+   "sha256": "16760f217687b433cb60dc3002e5daaab714679e9374b09928c8c00fc1885b2f",
    "status": "identical"
   },
   {
@@ -1162,7 +1167,7 @@
   },
   {
    "path": "crates/ws-native/src/app.rs",
-   "sha256": "b4d399f244373062751bf58b54ab6ff5d4549df423bfee2e092989b9914893f3",
+   "sha256": "cdfaedcf2c6119d2c4f0ce488b2cc87f2a8c7bbf5fd10f8c95bc6c988285a9a0",
    "status": "identical"
   },
   {
@@ -1177,12 +1182,12 @@
   },
   {
    "path": "crates/ws-native/src/commands/core.rs",
-   "sha256": "7047cd6798a2c1a68db502767d44216130d1d38684d8b1fee911bdf4f2bf14e3",
+   "sha256": "13b3830568fbd2a9341200d91dc8e629cb277553eead46f5d835fc767349e6f8",
    "status": "identical"
   },
   {
    "path": "crates/ws-native/src/commands/mod.rs",
-   "sha256": "a33542ec42b47a7f1401c607c73d3a63ed2892781a94f2291cb95f675b4b050a",
+   "sha256": "fec9f47ee294dbf50417456d0414ce7f964c2f13d33f6984a529ae4a64bb3c32",
    "status": "identical"
   },
   {
@@ -1192,7 +1197,7 @@
   },
   {
    "path": "crates/ws-native/src/commands/run.rs",
-   "sha256": "d9988f7464206eb7eec4c793c71311588007d0ca0423b9d3814f20f9cf8f0ab9",
+   "sha256": "8306115bf22df7b619fa1c3fd33bf359096b339ddec9bcffe8fb9a92558b2ccc",
    "status": "identical"
   },
   {
@@ -1202,7 +1207,12 @@
   },
   {
    "path": "crates/ws-native/src/commands/tests.rs",
-   "sha256": "852588fd8137b6823556d73321eaa37dfe3ba37e77c897d2b8a729ce94bd72e4",
+   "sha256": "c9591001e099a821a3b924cf3c5f7272a59169b944686c5ad3e2aa85ba4dc433",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-native/src/crop.rs",
+   "sha256": "c8a63773c950c527dd757a7fe26214785abad012a224c6f287d35bc6dd3bfcd8",
    "status": "identical"
   },
   {
@@ -1217,12 +1227,17 @@
   },
   {
    "path": "crates/ws-native/src/filters.rs",
-   "sha256": "d2860a07aa85c31f4eea4f73a040d6ef485d3196229691d6636e5160e1b26143",
+   "sha256": "87e288d808a3e20738c3bd6b971abd02e58b2b6298cff0b2ceb77fbea5715748",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-native/src/fontpack.rs",
+   "sha256": "69da1606d37407f4d2c9af1291b9eb86229ba5c561d801515d861014208eaee1",
    "status": "identical"
   },
   {
    "path": "crates/ws-native/src/frame.rs",
-   "sha256": "5aaa1b377464219e5c57f669a148f32014ad9730c8c10654c670b9f928c31bdc",
+   "sha256": "12de3d7ee6c289e0ed8b33b9e8f0bc954053b416ae218917d262f75fb7aa979c",
    "status": "identical"
   },
   {
@@ -1302,7 +1317,7 @@
   },
   {
    "path": "crates/ws-native/src/main.rs",
-   "sha256": "83054b902f5aa7e9de72e78c4a10179ba0b2bcd8d722e29bd0067c8b947e3da0",
+   "sha256": "466b6aeee3750530852e00163c8cff7c03045600013b86ed9fa9803b9f57b037",
    "status": "identical"
   },
   {
@@ -1311,13 +1326,23 @@
    "status": "identical"
   },
   {
+   "path": "crates/ws-native/src/notes.rs",
+   "sha256": "ffd0c19f9aa95437ffec0b2fe9849b7f3d343f01037aef55dd57e910ff63913a",
+   "status": "identical"
+  },
+  {
    "path": "crates/ws-native/src/overlay/gpu.rs",
-   "sha256": "3fa2c6585e355ceadc05d480f7d85b1aebe825797681aa8d91a21a645f935c83",
+   "sha256": "74d0689831997fd249a0b303069a580b1d4cd3f025a6243bb7e65418181779bf",
    "status": "identical"
   },
   {
    "path": "crates/ws-native/src/overlay/mod.rs",
-   "sha256": "6921a2bd1eeb689398326034075ded81e9cb18659cf1812be761d4ea04873913",
+   "sha256": "367c1e7c88e561a3a694a0ac5b0d04208465e23f60d82f8df861f72831d8459f",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-native/src/pagetools.rs",
+   "sha256": "6892d286e8db7ed9b12eae737e70c3fa9160b917a098eb0f826a431b9403bf81",
    "status": "identical"
   },
   {
@@ -1332,22 +1357,22 @@
   },
   {
    "path": "crates/ws-native/src/panels/mod.rs",
-   "sha256": "d70da895e7e2657988e774d9dd6bdf67f2959eb9f373c811164f9c8d688b9041",
+   "sha256": "dce1249bd14a221ea6f3637209b88a067ebcdc4f247c5b2ebb307dc05e301207",
    "status": "identical"
   },
   {
    "path": "crates/ws-native/src/panels/page_data.rs",
-   "sha256": "1e7e34fa3cf044d124d7156a0677d885210a16b893feb1807a100ef6957ff7ac",
+   "sha256": "2dd119e4129f9b31b9860eb93040c26ef1b9525b4ea8e63fc44359bcd79471c4",
    "status": "identical"
   },
   {
    "path": "crates/ws-native/src/panels/records.rs",
-   "sha256": "381697cab2b7912474259028102791a34bd2c9e2494b625f66c5d8b59b8cdfcb",
+   "sha256": "526ebd4a4d12f782d27213438d2b17e31ab7e621e1dfb4a03ea16f45cd6cd2e1",
    "status": "identical"
   },
   {
    "path": "crates/ws-native/src/panels/settings.rs",
-   "sha256": "89102d15c30917cc13f7eeef8b8a3ee646fb10ee656693871e74119651498dba",
+   "sha256": "97c0114f99e4b880a90bd85009ead2b2d79e75347df2e2020e0d1843a5c2888b",
    "status": "identical"
   },
   {
@@ -1357,12 +1382,22 @@
   },
   {
    "path": "crates/ws-native/src/script/mod.rs",
-   "sha256": "c21516ca9a47e33fe89861f46c8e3674279a912fd0299353d219e9a644ede8e1",
+   "sha256": "6971aad212eda8aeb5be85c8d6b0936533f0052757b3f526c7546dad4a12067f",
    "status": "identical"
   },
   {
    "path": "crates/ws-native/src/script/run.rs",
-   "sha256": "27145e2382ead23e15d5701b1256cd3a58ba878ec358868fea19c31841d8525f",
+   "sha256": "db77894ddb5688a28f06a8c480271427f91fe3f1efe3168a87353e949e477be4",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-native/src/shelf.rs",
+   "sha256": "b7adf1f5d7df936531ea4baa25231c4a9baa6c9a8f75a76d7a9dd882e4541ffd",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-native/src/textpane.rs",
+   "sha256": "0a20acde715f75776d302a60eb495bcaf7eb0caa893b7e421a218c6400bbc3c1",
    "status": "identical"
   },
   {
@@ -1401,8 +1436,13 @@
    "status": "identical"
   },
   {
+   "path": "crates/ws-native/src/viewbar.rs",
+   "sha256": "f09ca779ae0b1a23a5421615e64a172647c49cfde5fe414b4745152823b64c57",
+   "status": "identical"
+  },
+  {
    "path": "crates/ws-native/src/viewer/camera.rs",
-   "sha256": "d4ae6b580093321d51513f01224e1eb5f84e795b0cf530183008f2afa3647577",
+   "sha256": "cc892428327bd53fb4bda636151e19c2ff8c0b765cc78cd5f3f729c153d65373",
    "status": "identical"
   },
   {
@@ -1412,12 +1452,22 @@
   },
   {
    "path": "crates/ws-native/src/viewer/mod.rs",
-   "sha256": "3e846f38236982721d2bfc9edd47928f565ed73018ceb2bde6e072aee13f25c2",
+   "sha256": "79e73c0ad631c62592b08a0f0b979b08137c2051b0da83a9f4b822aa40663cbf",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-native/src/viewer/orient.rs",
+   "sha256": "cd376e96e2519b97606e03d2b3949a45aec5e187aed5b10161d8ec2d85755125",
    "status": "identical"
   },
   {
    "path": "crates/ws-native/src/viewer/textures.rs",
-   "sha256": "59d17b0eaf325706fa4a2d342f700735da72d1e10001e55cebf12ff13eead857",
+   "sha256": "2d3ba63af384baae66fed4594162f7ead706d36b1039d238360dc479bcca548d",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-native/src/viewtools.rs",
+   "sha256": "5a742adc55eade566a4c9cdedaccb7f5368a103108c83d0ee4e5b97c38f0cd15",
    "status": "identical"
   },
   {
@@ -1427,22 +1477,32 @@
   },
   {
    "path": "crates/ws-native/src/workspace/mod.rs",
-   "sha256": "ebd0bf0634eb23b467a77f175b1029b0d3c894a9a3f064aff3ca55cf2b07168e",
+   "sha256": "c71a237a04bb051107ed7853a6a312fc898619f34a53d0d33cca33f7cb3eb9e3",
    "status": "identical"
   },
   {
    "path": "crates/ws-native/src/workspace/persist.rs",
-   "sha256": "8fbc234415a068582b098184eb4fae6117ccfa10a61a79fb8042626b1d22b083",
+   "sha256": "72e8ec2f2c4f7bd37d8904b2b34bdbc6c7f8c00c0a8e53ef8cbf3a572a61cc05",
    "status": "identical"
   },
   {
    "path": "crates/ws-native/src/workspace/presets.rs",
-   "sha256": "bdab7d6bd284462038394ceff2435812691bb7da7eae54e9b67d97247f693d96",
+   "sha256": "1e17737446c2acfc56bc74d7250281ed164d2e5b4a01f268d065219be338fe4d",
    "status": "identical"
   },
   {
    "path": "crates/ws-native/src/workspace/tabs.rs",
-   "sha256": "5c6b543bc5937aad8c598d07596c687d455a428505dcf4ee5c8b3f026a577eec",
+   "sha256": "5f2f7daa4aebe6e9da79843cd5f7d10053acfa5987193b1c1411e09cde060280",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-native/tests/fixtures/liga-test.ttf",
+   "sha256": "01587363b3528264f4ad41784a802c89064feb107aa4bbf72becfa1882c9d69c",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-native/tests/fixtures/make_liga_font.py",
+   "sha256": "c9c11b299ccfd196a4e1eecff9ce0dbfb96c7cdd005095d5f0fb2f2a4eccf47f",
    "status": "identical"
   },
   {
@@ -1781,6 +1841,11 @@
    "status": "identical"
   },
   {
+   "path": "design/viewer-toolbar.json",
+   "sha256": "1eb0773a20816cfad3e3761863f12f09e4e1bed90604e0e17c7744e6cfc1bc78",
+   "status": "identical"
+  },
+  {
    "path": "docs/add-your-first-manuscript.md",
    "sha256": "41d6aebe900fb4e204405883bd5a4465de18f678b7b60079be69e2604b503f4d",
    "status": "identical"
@@ -1822,7 +1887,7 @@
   },
   {
    "path": "docs/filters.md",
-   "sha256": "d6215c12140c23388eb70f2fd307cf1bb66253739adaddf2855d3ab5996c1072",
+   "sha256": "81185e2038a6aeacda678c1a722d68f1942907357eba9a206a84582b9760906b",
    "status": "identical"
   },
   {
@@ -1862,7 +1927,7 @@
   },
   {
    "path": "docs/native.md",
-   "sha256": "41a42c5eec8838958551652ac4a4e0fae5a5fa2072d839eff27077300aecc79b",
+   "sha256": "d5038cb19d59bdfbca2a611fcaedbf3cf71161decd20baf8a381530be54ab616",
    "status": "identical"
   },
   {
@@ -1876,8 +1941,23 @@
    "status": "identical"
   },
   {
+   "path": "docs/screenshots/native-clahe.png",
+   "sha256": "f6c545d7dcba530d07ccc3431bac19ab7bf8562f6097a6807a29a91227f94ad9",
+   "status": "identical"
+  },
+  {
    "path": "docs/screenshots/native-comparing.png",
    "sha256": "8de7bcdad09e8141ced80932e76bf4edba0478f653783f73b21c57e91b3f0240",
+   "status": "identical"
+  },
+  {
+   "path": "docs/screenshots/native-cone.png",
+   "sha256": "cd1bb9897cf8b730583a26f9853992ac5bcbce60039c20c2713e10777f1b7961",
+   "status": "identical"
+  },
+  {
+   "path": "docs/screenshots/native-crop-item.png",
+   "sha256": "a1c040a89d56f2ceccd68018dda5788c073d02fc5c165c039fe3e691f4f79e98",
    "status": "identical"
   },
   {
@@ -1891,6 +1971,11 @@
    "status": "identical"
   },
   {
+   "path": "docs/screenshots/native-filter-ink.png",
+   "sha256": "ce411d0c2c9f6bf1bc7e1f68bffe5497c05b963e5d4235a4c6f297a6de2a65e3",
+   "status": "identical"
+  },
+  {
    "path": "docs/screenshots/native-filters.png",
    "sha256": "8f5c7900e99a57d78170d05d738da4c13d4a86e0fba7e19772334100181a1cc5",
    "status": "identical"
@@ -1898,6 +1983,16 @@
   {
    "path": "docs/screenshots/native-light.png",
    "sha256": "33bea4fdd7785e593eb925e9db5d709e269bd11b1b93f1f6db42adb1e2e98454",
+   "status": "identical"
+  },
+  {
+   "path": "docs/screenshots/native-loupe.png",
+   "sha256": "6f37be44e0f4eeb240b3218c677f25e261f958b8716e6a6f818262f0b8c337cc",
+   "status": "identical"
+  },
+  {
+   "path": "docs/screenshots/native-measure.png",
+   "sha256": "c95e79e17118a97585134fadb7ce31c5fb9ecf0fddfc2dd0b00a75022ea07f2d",
    "status": "identical"
   },
   {
@@ -1916,8 +2011,28 @@
    "status": "identical"
   },
   {
+   "path": "docs/screenshots/native-rotate.png",
+   "sha256": "bc21ed9c96e8467d8137ed50429bb9b26a376cb5908e4d8766ff9af6100ecded",
+   "status": "identical"
+  },
+  {
+   "path": "docs/screenshots/native-text-font.png",
+   "sha256": "2228921bfa8d4d8fccdecf7565842427667b532f6eec2c30dbb815c0c590c643",
+   "status": "identical"
+  },
+  {
+   "path": "docs/screenshots/native-text-pane.png",
+   "sha256": "bfe2afeaaac69f7c837d5aaa28a796b9984fb23edd3b7c97456bc5ad7031d471",
+   "status": "identical"
+  },
+  {
    "path": "docs/screenshots/native-transcribing.png",
    "sha256": "65ff2d2f56b4ec52c7612beebe01e92981aee3540cef5abddfc24767e9406b3c",
+   "status": "identical"
+  },
+  {
+   "path": "docs/screenshots/native-view-toolbar.png",
+   "sha256": "d441cc43e21162491b7521101f3c52626eba62021d144594b4bbab2ae081855e",
    "status": "identical"
   },
   {
@@ -1927,7 +2042,7 @@
   },
   {
    "path": "docs/screenshots/web-desktop.png",
-   "sha256": "b0018aefa7b419a360a2af59dfd707a600164670317725d259def386e7709839",
+   "sha256": "0e4146478cdd0beabaa5935cceea91d8d72c4bfcd57635f96ab6e449a9e2682b",
    "status": "identical"
   },
   {
@@ -1937,7 +2052,12 @@
   },
   {
    "path": "docs/screenshots/web-phone.png",
-   "sha256": "48f3ec00095dd6883b68a1c623bf804a4ab76d0ed0eda4a7c1f8a6f6ea85a2c0",
+   "sha256": "550d540e87a3d07f4705e7512f5595a000a5302d87b305f93f0bdd0d3e8278eb",
+   "status": "identical"
+  },
+  {
+   "path": "docs/screenshots/web-text-font.png",
+   "sha256": "3d1638db79a0b5ef84c4d77f6a50dffa2f2ff40ec4aec3773a200f3a60b3d72b",
    "status": "identical"
   },
   {
@@ -1952,7 +2072,7 @@
   },
   {
    "path": "tools/make_screenshots",
-   "sha256": "d620fc413a9274a2cc3fcb4ae076dede2a7a7576cd29e99b083c2c62d13b7c83",
+   "sha256": "15db4207acf3db45e467175cd9de435b5eac2340a1cf101da1d16c715a077875",
    "status": "identical"
   },
   {
@@ -2017,7 +2137,7 @@
   },
   {
    "path": "web/src/App.svelte",
-   "sha256": "bc0285dc608f6c74f698c3aba28052c459b34d7efaaae8c6a11083ea58a8454b",
+   "sha256": "95baa8c262231b3885876adf5a19d51410095a6df8c6de8f1342734b0a346074",
    "status": "identical"
   },
   {
@@ -2147,7 +2267,7 @@
   },
   {
    "path": "web/src/components/PageViewer.svelte",
-   "sha256": "bfd32f8ec49677767915372db7422ce0cdabc70b2b2ff5db2a4134b38fb7227f",
+   "sha256": "277ee96746b8dad83c7a492e66ae984563dcba1fa2e89c7858d64732eff4d27a",
    "status": "identical"
   },
   {
@@ -2197,7 +2317,7 @@
   },
   {
    "path": "web/src/components/ViewTools.svelte",
-   "sha256": "0fd339eb7d0e376357423d821f3403329f935f12138a7937725f4aa62e0cc6dc",
+   "sha256": "d8dd04e51f81544e0806666fff21d114aea8758af547c6d246c1e81b3b6ea776",
    "status": "identical"
   },
   {
@@ -2227,7 +2347,7 @@
   },
   {
    "path": "web/src/components/shell/PageStage.svelte",
-   "sha256": "409e029d56fb8c5dbe03c61f8236ef892707e71da4f561d4d958f95118905eea",
+   "sha256": "1f9d8a0bb1ca763ae24d9b67903d8468b32b21f8eb47d8cef2fe8ce496762d2e",
    "status": "identical"
   },
   {
@@ -2257,7 +2377,7 @@
   },
   {
    "path": "web/src/components/shell/ViewerBar.svelte",
-   "sha256": "fd89b33302dc55286e80aa004b60a205b07803e8720637433cda4fd65c6ea785",
+   "sha256": "d34a758f7350b68f5f1dc0e6df0b0903aab2fbd8ab66951ea357a06f3eb60c86",
    "status": "identical"
   },
   {
@@ -2317,12 +2437,12 @@
   },
   {
    "path": "web/src/lib/appcommands.test.ts",
-   "sha256": "a2d71b9e36d8d19d787ba76d72e0b7c8ab9db6822bb40fd1952828ac37eff57d",
+   "sha256": "1207639c121b55e9bf4a0f294feafa7e9fcf3c4b7312109832f25283ec1248a0",
    "status": "identical"
   },
   {
    "path": "web/src/lib/appcommands.ts",
-   "sha256": "f821e04d9dad1093052af1bcfaf849b750f81032bc41df00e2a5f3f347654604",
+   "sha256": "a80188cd744c93f1c6d77e9ec5d94356255933c0d84c0a702705ad63f32f32e2",
    "status": "identical"
   },
   {
@@ -2441,6 +2561,16 @@
    "status": "identical"
   },
   {
+   "path": "web/src/lib/fitline.test.ts",
+   "sha256": "ebc6a727ad9f34b264869b0afb3bb8584ae0754933f840ea42941123a5db0e43",
+   "status": "identical"
+  },
+  {
+   "path": "web/src/lib/fitline.ts",
+   "sha256": "261bcd2ba856ddaedfed3cc0a2c1a28dea88040bf230b9b6b4fe3f589377c1d7",
+   "status": "identical"
+  },
+  {
    "path": "web/src/lib/fontchoice.test.ts",
    "sha256": "fe573eddf676580cf1bfbd904a48c81d6f4a552bf066437b14df66abe3148968",
    "status": "identical"
@@ -2477,7 +2607,7 @@
   },
   {
    "path": "web/src/lib/icons.ts",
-   "sha256": "9b203f3bfd56da517ff4fbee0dcc7c43cf559f6a0786f7c2ba9ba85bdab58774",
+   "sha256": "b57b2aca1ef6f1d6d0627e5f9cf2c783ead7722ff11661093f53de3d3a04cbf8",
    "status": "identical"
   },
   {
@@ -2721,6 +2851,16 @@
    "status": "identical"
   },
   {
+   "path": "web/src/lib/viewerbar.test.ts",
+   "sha256": "ca9b1b0f66519bb87dd70524fcb37fdcbbf0c4302f6dd4b8c23e470bd9ba73d8",
+   "status": "identical"
+  },
+  {
+   "path": "web/src/lib/viewerbar.ts",
+   "sha256": "5b0da854626376d37c003a7e79a56a5052e48fa1e12f6733f7c7efaa20584589",
+   "status": "identical"
+  },
+  {
    "path": "web/src/lib/viewport.test.ts",
    "sha256": "d4b699a4830d9a7d7a30b5d720b9097d4c527a4367617757b72e92172ee1bec0",
    "status": "identical"
@@ -2732,7 +2872,7 @@
   },
   {
    "path": "web/src/lib/viewtools.svelte.ts",
-   "sha256": "b24365ea7a7d0ef7de2a74fecbb1c9ed8cf912f3a6151652da604bc56bedb904",
+   "sha256": "1a3d13eb91d956c8cbbe4a1d7433874cb70a23b60ae214070b7a1c2539e9ab06",
    "status": "identical"
   },
   {
@@ -2787,12 +2927,12 @@
   },
   {
    "path": "web/tsconfig.json",
-   "sha256": "15348fa8f621f0973edc4c202b011fa17146e18497057672dd4c563f7df84bdd",
+   "sha256": "943acf87ef5b952fde9745c427f655df8c284cec9de81991c1230cd7d918a40a",
    "status": "identical"
   },
   {
    "path": "web/vite.config.ts",
-   "sha256": "f8b90e9e8c547b30fede1212377b13507e7582edac55b02f3839929ffe5b372f",
+   "sha256": "dbf1ad0adfc761bf8af5ff4aff9df4977d903fb6c4e019e29f58552c153e00e1",
    "status": "identical"
   }
  ]

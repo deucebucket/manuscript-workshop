@@ -5,6 +5,7 @@ use crate::app::NativeApp;
 use crate::dialogs::palette::Mode;
 use crate::import::Current;
 use crate::theme::ThemePref;
+use crate::viewtools::Mode as Tool;
 use crate::workspace::{persist::from_saved, presets, Panel};
 
 /// Recently used commands kept for the palette.
@@ -77,7 +78,51 @@ impl NativeApp {
             "view.zoom_in" => self.viewer.zoom_by(ZOOM_STEP),
             "view.zoom_out" => self.viewer.zoom_by(1.0 / ZOOM_STEP),
             "view.actual" => self.viewer.actual_pixels(),
-            "view.mirror" => self.viewer.mirror = !self.viewer.mirror,
+            "view.mirror" => self.tools.conf.orient.mirror = !self.tools.conf.orient.mirror,
+            "view.rotate_left" => self.tools.conf.orient.rotate_by(-90.0),
+            "view.rotate_right" => self.tools.conf.orient.rotate_by(90.0),
+            "view.upside_down" => {
+                let r = self.tools.conf.orient.rotation;
+                self.tools.conf.orient.rotation = if r.abs() == 180.0 { 0.0 } else { 180.0 };
+            }
+            "view.rotate_reset" => self.tools.conf.orient.rotation = 0.0,
+            "view.rotate_free" => self.tools.angle_open = !self.tools.angle_open,
+            "view.flip_v" => self.tools.conf.orient.flip_v = !self.tools.conf.orient.flip_v,
+            "view.invert" => self.tools.conf.invert = !self.tools.conf.invert,
+            "view.loupe" => self.tools.loupe = !self.tools.loupe,
+            "view.reset" => {
+                self.tools.reset_view();
+                self.tools.angle_open = false;
+                self.filters.compare = None;
+                self.filters.show(crate::filters::ORIGINAL);
+            }
+            "viewbar.toggle" => self.tools.conf.visible = !self.tools.conf.visible,
+            "viewbar.auto_hide" => {
+                self.tools.conf.auto_hide = !self.tools.conf.auto_hide;
+                self.tools.conf.visible = true;
+            }
+            "tools.cone" => self.tools.cone = !self.tools.cone,
+            "tools.measure" => self.tools.toggle_mode(Tool::Measure),
+            "tools.lines" => self.tools.lines = !self.tools.lines,
+            "tools.grid" => self.tools.grid = !self.tools.grid,
+            "items.crop" => self.tools.toggle_mode(Tool::CropItem),
+            "note.add" => self.tools.toggle_mode(Tool::PlaceNote),
+            "chat.crop" => self.tools.toggle_mode(Tool::AskRegion),
+            "chat.send_view" => {
+                if let (Some(rect), Some(page)) = (self.viewer.last_placement(), self.viewer.page().cloned()) {
+                    let b = rect.image_bbox(rect.rect);
+                    let frac = [b[0] / rect.image[0], b[1] / rect.image[1], (b[2] - b[0]) / rect.image[0], (b[3] - b[1]) / rect.image[1]];
+                    let look = crate::crop::Look { orient: self.tools.conf.orient, invert: self.tools.conf.invert, filter: self.filters.shown.clone() };
+                    self.crop_job = Some(crate::crop::take_image(self.opts.library_dir.clone(), page, frac, look));
+                    self.status = "Taking the view…".into();
+                }
+            }
+            "text.over_image" => self.ui_state.text.over_image = !self.ui_state.text.over_image,
+            "fonts.add" => {
+                if let Some(m) = self.manuscripts.get(self.ms).map(|m| m.slug.clone()) {
+                    self.fonts.pick(&m);
+                }
+            }
             "layers.toggle_all" => self.overlays.toggle_all(),
             "layers.clear_selection" => self.overlays.selection = None,
             "filter.next" => self.filters.step(1),

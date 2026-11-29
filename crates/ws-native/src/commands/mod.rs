@@ -3,7 +3,7 @@
 //! menus, command palette, shortcut sheet and keyboard handling are all generated from it.
 pub mod core;
 pub mod palette;
-mod run;
+pub(crate) mod run;
 pub mod shortcut;
 
 use crate::theme::ThemePref;
@@ -31,6 +31,26 @@ pub struct Ctx {
     pub filter_shown: String,
     pub comparing: bool,
     pub mirror: bool,
+    /// View tools (see `viewtools.rs`).
+    pub orient: crate::viewer::orient::Orient,
+    pub invert: bool,
+    pub loupe: bool,
+    pub cone: bool,
+    pub lines: bool,
+    pub grid: bool,
+    pub mode: crate::viewtools::Mode,
+    pub angle_open: bool,
+    /// Something differs from the plain upright page (rotation, mirror, flip, invert, filter).
+    pub transformed: bool,
+    /// The page has text lines with positions on the image.
+    pub has_lines: bool,
+    /// An assistant is configured (its commands are hidden otherwise).
+    pub assistant: bool,
+    pub bar_visible: bool,
+    /// The transcription is drawn over the image.
+    pub text_over: bool,
+    pub bar_auto_hide: bool,
+
     pub theme: ThemePref,
     pub dark: bool,
     pub reduced_motion: bool,
@@ -94,6 +114,7 @@ pub enum Group {
     View,
     Layers,
     Filters,
+    Tools,
     Panels,
     Layout,
     Theme,
@@ -102,7 +123,7 @@ pub enum Group {
 }
 
 impl Group {
-    pub const ALL: [Group; 10] = [Group::File, Group::Page, Group::View, Group::Layers, Group::Filters, Group::Panels, Group::Layout, Group::Theme, Group::Addons, Group::Help];
+    pub const ALL: [Group; 11] = [Group::File, Group::Page, Group::View, Group::Layers, Group::Filters, Group::Tools, Group::Panels, Group::Layout, Group::Theme, Group::Addons, Group::Help];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -111,6 +132,7 @@ impl Group {
             Group::View => "View",
             Group::Layers => "Layers",
             Group::Filters => "Filters",
+            Group::Tools => "Tools",
             Group::Panels => "Panels",
             Group::Layout => "Layout",
             Group::Theme => "Theme",

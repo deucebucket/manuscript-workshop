@@ -19,6 +19,11 @@ Add dialogs use). The README pictures were made with
         --demo-slug ms408 --demo-title "Beinecke MS 408" \\
         --demo-pages 2r,1v,1r,4r,13r,25r,67r,75r,103r,105r
 
+For the text pane and font pictures, `--demo-text FILE` gives the first page a real text layer
+(JSON: `{label, font, note, lines: [{n, text, box}]}`, boxes as page fractions) and `--demo-font FILE`
+(`--demo-font-label TEXT`) the manuscript's font; without them, example lines and a freely licensed
+system font are used. Credit what you pass next to the pictures.
+
 The manifest is read once; a trimmed copy with only the chosen canvases (by label, or the first N)
 and without the manifest's descriptive metadata is imported from a file, so the image URLs stay the
 library's. The pages are fetched one at a time, a second apart, and kept in the cache directory
@@ -55,6 +60,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -88,6 +94,30 @@ NATIVE: dict[str, tuple[str, str]] = {
                        "theme dark\nlayout reading\nopen-page {m}/{p1}\nwait-settled\ncompare original false-colour 0.5\nwait 500\nwait-settled\nscreenshot {out}\n"),
 }
 
+# The view tools, filters, text pane and font pack (dark). `{p1}` has the demo line positions.
+NATIVE.update({
+    "native-view-toolbar": ("The floating view toolbar over the page: loupe, rotations, mirror, flip, invert, the filter picker, cone, measure, lines, crop item and reset",
+                            "theme dark\nlayout reading\nopen-page {m}/{p1}\nwait-settled\nhover 0.5 0.6\nwait 400\nscreenshot {out}\n"),
+    "native-filter-ink": ("The page shown through the recommended Manuscript ink preset, picked on the view toolbar",
+                          "theme dark\nlayout reading\nopen-page {m}/{p1}\nwait-settled\nfilter manuscript-ink\nwait 500\nwait-settled\nhover 0.5 0.6\nwait 300\nscreenshot {out}\n"),
+    "native-clahe": ("A split view of the original page and the CLAHE 2.5 preset",
+                     "theme dark\nlayout reading\nopen-page {m}/{p1}\nwait-settled\ncompare original clahe-2-5 0.5\nwait 500\nwait-settled\nscreenshot {out}\n"),
+    "native-loupe": ("The loupe: a magnifier beside the pointer",
+                     "theme dark\nlayout reading\nopen-page {m}/{p1}\nwait-settled\ncommand view.loupe\nhover 0.45 0.62\nwait 600\nwait-settled\nhover 0.46 0.62\nwait 300\nscreenshot {out}\n"),
+    "native-rotate": ("The page turned 90 degrees and mirrored from the view toolbar",
+                      "theme dark\nlayout reading\nopen-page {m}/{p2}\nwait-settled\ncommand view.rotate_right\ncommand view.mirror\nwait 500\nwait-settled\nscreenshot {out}\n"),
+    "native-measure": ("Measuring a distance and an angle on the page",
+                       "theme dark\nlayout reading\nopen-page {m}/{p1}\nwait-settled\ncommand tools.measure\ndrag 0.32 0.62 0.6 0.4\nwait 300\nscreenshot {out}\n"),
+    "native-cone": ("The context cone: the words above and to the left of the pointer, from positioned text lines",
+                    "theme dark\nlayout reading\nopen-page {m}/{p1}\nwait-settled\ncommand tools.cone\nhover 0.6 0.5\nwait 300\nhover 0.61 0.5\nwait 300\nscreenshot {out}\n"),
+    "native-text-font": ("The transcription drawn over the page in the manuscript's font, each line in its box, through the Manuscript ink filter, with the text pane beside it",
+                         "theme dark\nlayout transcribing\nopen-page {m}/{p1}\nwait-settled\nfilter manuscript-ink\ncommand text.over_image\nselect-line 3\nwait 800\nwait-settled\nscreenshot {out}\n"),
+    "native-text-pane": ("The text pane: the transcription line by line in the manuscript's font, beside the page",
+                         "theme dark\nlayout transcribing\nopen-page {m}/{p1}\nwait-settled\nselect-line 3\nwait 800\nwait-settled\nscreenshot {out}\n"),
+    "native-crop-item": ("Crop item: a part of the page saved to the items shelf",
+                         "theme dark\nlayout reading\nopen-page {m}/{p1}\nwait-settled\ncommand items.crop\ndrag 0.3 0.3 0.6 0.55\nassert-status Saved\ncommand view.show.items\nwait 500\nwait-settled\nscreenshot {out}\n"),
+})
+
 # Shots that are not taken at the full --size.
 SHOT_SIZE = {"native-light": "1120x720"}
 
@@ -96,6 +126,7 @@ WEB: dict[str, str] = {
     "web-add-dialog": "The Add dialog of the browser UI with drag and drop",
     "web-phone": "The browser UI on a phone-sized screen",
     "web-filters": "The Filters screen: the original and the false-colour filter split by a divider, with the filter strip",
+    "web-text-font": "The browser UI with the transcription drawn over the page in the manuscript's font, each line fitted to its box",
 }
 
 OVERLAY = {
@@ -218,6 +249,25 @@ def page_text(labels: list[str]) -> str:
     return "\n".join(out) + "\n"
 
 
+def put_bytes(url: str, data: bytes, token: str) -> None:
+    req = urllib.request.Request(url, data=data, method="PUT")
+    req.add_header("Content-Type", "application/octet-stream")
+    req.add_header("Origin", url.split("/api/")[0])
+    req.add_header("Authorization", f"Bearer {token}")
+    urllib.request.urlopen(req, timeout=30).read()
+
+
+# A freely licensed font for the font-pack shots (SIL Open Font License), when the system has one.
+DEMO_FONTS = ["/usr/share/fonts/google-noto/NotoSerif-Italic.ttf", "/usr/share/fonts/noto/NotoSerif-Italic.ttf",
+              "/usr/share/fonts/truetype/noto/NotoSerif-Italic.ttf"]
+
+
+def demo_lines(n: int, label: str) -> list[dict]:
+    """Example line positions (demo data): evenly spaced boxes, not the page's real lines."""
+    return [{"n": str(i), "text": f"Example line {i}: demo transcription text for page {label}",
+             "box": {"x": 0.14, "y": round(0.2 + (i - 1) * 0.06, 4), "w": 0.72, "h": 0.045}} for i in range(1, n + 1)]
+
+
 def seed(ws: Path, env: dict, kind: dict, text: Path, port: int, agent_port: int) -> list[str]:
     """Import the manuscript, its text, one overlay layer, a note and a finding; install the counts add-on.
     Returns the page ids in order."""
@@ -247,7 +297,20 @@ def seed(ws: Path, env: dict, kind: dict, text: Path, port: int, agent_port: int
                  {**OVERLAY, "width": w, "height": h, "items": items}, token)
         first = rows[0]["page"]
         http("POST", f"{agent}/api/manuscripts/{m}/pages/{first}/annotations",
-             {"kind": "note", "body": kind["note"], "tags": ["demo"]}, token)
+             {"kind": "note", "body": kind["note"], "tags": ["demo"],
+              "region": {"image": rows[0]["image"]["sha256"], "shape": {"type": "point", "x": 0.7, "y": 0.16}}}, token)
+        # The first page's text layer: a real one from --demo-text (lines with positions), else
+        # example lines at example positions; and a font from --demo-font, else a freely licensed one.
+        layer = kind.get("demo_text") or {"label": "Example transcription (demo data)", "font": True,
+                                          "note": "Example lines at example positions (demo data), drawn in a demo font.",
+                                          "lines": demo_lines(6, rows[0].get("label") or first)}
+        http("PUT", f"{agent}/api/manuscripts/{m}/pages/{first}/text/transcription", layer, token)
+        font = kind.get("demo_font") or next((Path(f) for f in DEMO_FONTS if Path(f).is_file()), None)
+        if font:
+            label = kind.get("demo_font_label") or "Demo font (Noto Serif Italic, OFL)"
+            put_bytes(f"{agent}/api/manuscripts/{m}/font?label={urllib.parse.quote(label)}", Path(font).read_bytes(), token)
+        http("PUT", f"{agent}/api/manuscripts/{m}/presets",
+             {"groups": [{"name": "Example tags", "tags": ["figure", "heading", "margin"]}]}, token)
         http("PUT", f"{agent}/api/manuscripts/{m}/findings/example",
              {"page": None, "title": "Example finding", "body": kind["finding"],
               "source": None, "tags": ["demo"], "status": "supported"}, token)
@@ -360,6 +423,22 @@ def web_shots(ws: Path, env: dict, port: int, out: Path, size: str, only: set[st
                 page.wait_for_selector('[data-layer="false-colour"]', timeout=300_000)
                 page.wait_for_timeout(3500)
             shot("web-filters", f"{base}/#/m/{m}/p/{p1}/filters?l=original&c=false-colour", act=filters_ready)
+            def text_over(page):
+                page.keyboard.press("t")
+                page.wait_for_timeout(600)
+                page.get_by_role("radio", name="Over image").first.click()
+                page.wait_for_timeout(400)
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(800)
+                # closer in on the first lines of text: zoom twice, then drag the page down
+                page.keyboard.press("=")
+                page.wait_for_timeout(800)
+                page.mouse.move(w * 0.55, h * 0.3)
+                page.mouse.down()
+                page.mouse.move(w * 0.58, h * 0.62, steps=12)
+                page.mouse.up()
+                page.wait_for_timeout(3500)
+            shot("web-text-font", first, act=text_over)
             browser.close()
     finally:
         server.terminate()
@@ -421,6 +500,10 @@ def main() -> int:
     ap.add_argument("--cache", type=Path, default=None, help="where the demo manifest and pages are kept")
     ap.add_argument("--target-dir", type=Path, default=Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")))
     ap.add_argument("--web-dist", type=Path, default=ROOT / "web" / "dist")
+    ap.add_argument("--demo-text", type=Path, default=None,
+                    help="demo mode: a JSON text layer ({label, font, note, lines: [{n, text, box}]}) for the first page")
+    ap.add_argument("--demo-font", type=Path, default=None, help="demo mode: a font file (TTF/OTF/WOFF) for the font pack")
+    ap.add_argument("--demo-font-label", default="", help="the font's name as the app shows it")
     a = ap.parse_args()
     only = {s for s in a.only.split(",") if s}
     out = a.out.resolve()
@@ -472,7 +555,9 @@ def main() -> int:
             text.write_text(page_text(labels))
             kind = dict(iiif=True, slug=a.demo_slug, title=title, manifest_file=manifest_file, folder=folder, files=files,
                         pages=["-"] * 3,  # the real ids are read back after the import
-                        note="Marginal annotation, later ink?", finding="A demo finding, written by the screenshot tool as example data.")
+                        note="Marginal annotation, later ink?", finding="A demo finding, written by the screenshot tool as example data.",
+                        demo_text=json.loads(a.demo_text.read_text()) if a.demo_text else None,
+                        demo_font=a.demo_font, demo_font_label=a.demo_font_label)
         else:
             # A neutral copy of the sample: the Add window shows this path (no spaces: script
             # arguments are split on them).

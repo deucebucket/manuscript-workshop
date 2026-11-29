@@ -9,7 +9,7 @@ const ctx = (over: Partial<AppCtx> = {}): AppCtx => ({
   view: 'page', m: 'm', features: FALLBACK, pageOpen: true, canPrev: true, canNext: true, placing: false, panel: null,
   tagsOpen: false, textToolsOpen: false, chatOpen: false, hasCounts: false, findings: 0, items: 0, navShown: true,
   installable: false, theme: 'system', dark: true, hasLines: false,
-  tools: { mirror: false, flipV: false, invert: false, rotation: 0, loupe: false, cone: false, lines: false, symbols: false, aiCrop: false, itemCrop: false, transformed: false },
+  tools: { mirror: false, flipV: false, invert: false, rotation: 0, loupe: false, cone: false, measure: false, lines: false, symbols: false, aiCrop: false, itemCrop: false, transformed: false },
   ...over,
 });
 const reg = () => { const r = new Registry<AppCtx>(); r.register(buildCommands(actions())); return r; };

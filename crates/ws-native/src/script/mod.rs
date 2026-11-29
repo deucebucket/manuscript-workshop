@@ -22,6 +22,12 @@
 //! compare <a> <b> [<split>]     split view, `a` left of the divider and `b` right; `split` is
 //!                               the divider position, 0-1 of the width (default 0.5)
 //! assert-filter <id>            the filter shown (side A when comparing)
+//! hover <x> <y>                 the pointer over the page, at fractions (0-1) of the viewer
+//! drag <x0> <y0> <x1> <y1>      a primary-button drag over the viewer (fractions), over frames
+//! select-line <n>               click line <n> in the text pane
+//! add-font <file>               add a font file to the open manuscript's font pack
+//! assert-checked <id>           a toggle command is on
+//! assert-status <text>          the status line contains the text
 //! quit
 //! ```
 pub mod run;
@@ -53,6 +59,12 @@ pub enum Step {
     Filter(String),
     Compare(String, String, f32),
     AssertFilter(String),
+    Hover(f32, f32),
+    Drag([f32; 4]),
+    SelectLine(String),
+    AddFont(PathBuf),
+    AssertChecked(String),
+    AssertStatus(String),
     Quit,
 }
 
@@ -113,6 +125,18 @@ pub fn parse(text: &str) -> Result<Script, String> {
                 }
             }
             "assert-filter" => Step::AssertFilter(arg(rest, verb, n)?.to_string()),
+            "hover" | "drag" => {
+                let v: Vec<f32> = arg(rest, verb, n)?.split_whitespace().map(|s| s.parse::<f32>().ok().filter(|f| (0.0..=1.0).contains(f))).collect::<Option<_>>().ok_or(format!("line {n}: {verb} wants fractions from 0 to 1"))?;
+                match (verb, v.as_slice()) {
+                    ("hover", [x, y]) => Step::Hover(*x, *y),
+                    ("drag", [a, b, c, d]) => Step::Drag([*a, *b, *c, *d]),
+                    _ => return Err(format!("line {n}: hover wants <x> <y>, drag <x0> <y0> <x1> <y1>")),
+                }
+            }
+            "select-line" => Step::SelectLine(arg(rest, verb, n)?.to_string()),
+            "add-font" => Step::AddFont(PathBuf::from(arg(rest, verb, n)?)),
+            "assert-checked" => Step::AssertChecked(arg(rest, verb, n)?.to_string()),
+            "assert-status" => Step::AssertStatus(arg(rest, verb, n)?.to_string()),
             "quit" => Step::Quit,
             other => return Err(format!("line {n}: unknown action {other:?}")),
         };
@@ -129,7 +153,7 @@ pub fn check(s: &Script, reg: &Registry) -> Vec<String> {
     let mut out = Vec::new();
     for (n, step) in &s.steps {
         match step {
-            Step::Command(id) if reg.get(id).is_none() && !DYNAMIC.iter().any(|p| id.starts_with(p)) => out.push(format!("line {n}: no command {id:?}")),
+            Step::Command(id) | Step::AssertChecked(id) if reg.get(id).is_none() && !DYNAMIC.iter().any(|p| id.starts_with(p)) => out.push(format!("line {n}: no command {id:?}")),
             Step::AssertTab(p) | Step::AssertFocused(p) if crate::workspace::Panel::parse(p, |_| true).is_none() => out.push(format!("line {n}: no panel {p:?}")),
             _ => {}
         }
@@ -180,6 +204,17 @@ mod tests {
         assert!(parse("compare a b 2").is_err());
         assert!(parse("compare a b c d").is_err());
         assert!(parse("filter").is_err());
+    }
+
+    #[test]
+    fn view_tool_steps() {
+        let s = parse("hover 0.5 0.4\ndrag 0.1 0.2 0.6 0.7\nselect-line 3\nadd-font f.ttf\nassert-checked view.loupe\nassert-status Saved\ncommand tools.measure\n").unwrap();
+        assert_eq!(s.steps[0].1, Step::Hover(0.5, 0.4));
+        assert_eq!(s.steps[1].1, Step::Drag([0.1, 0.2, 0.6, 0.7]));
+        assert_eq!(s.steps[2].1, Step::SelectLine("3".into()));
+        assert!(check(&s, &Registry::new(core())).is_empty());
+        assert!(parse("hover 2 0").is_err() && parse("drag 0 0 1").is_err());
+        assert_eq!(check(&parse("assert-checked no.such").unwrap(), &Registry::new(core())).len(), 1);
     }
 
     #[test]

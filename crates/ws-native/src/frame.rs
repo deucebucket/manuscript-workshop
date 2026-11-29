@@ -48,6 +48,11 @@ impl NativeApp {
             return;
         }
         let typing = ctx.egui_wants_keyboard_input();
+        // Escape leaves a view tool first (and clears what it drew).
+        let tool_busy = self.tools.mode != crate::viewtools::Mode::None || self.tools.measure.is_some();
+        if !typing && tool_busy && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            self.tools.cancel();
+        }
         let pressed = ctx.input_mut(|i| self.registry.pressed(i, &self.cmd_ctx, typing));
         self.queue.extend(pressed);
     }
@@ -110,6 +115,16 @@ impl NativeApp {
                     }
                     _ => {
                         ui.label(small("No page open".into()).color(p.text_muted.color()));
+                    }
+                }
+                if let Some(Ok(d)) = &self.page_data.data {
+                    let notes = d.annotations.iter().filter(|a| a.parent.is_none()).count();
+                    if notes + d.findings.len() > 0 {
+                        ui.separator();
+                        let text = format!("{}  {}   {}  {}", ic::LIGHTBULB, d.findings.len(), ic::PUSH_PIN, notes);
+                        if ui.link(small(text).color(p.text.color())).on_hover_text("Findings and notes of this page: show the Notes panel").clicked() {
+                            self.ws.show(Panel::Notes);
+                        }
                     }
                 }
                 if self.filters.active() && self.viewer.page().is_some() {
@@ -208,6 +223,11 @@ impl eframe::App for NativeApp {
             ctx.request_repaint_after(std::time::Duration::from_secs(2));
         }
         self.page_data.poll();
+        if self.fonts.poll() {
+            ctx.request_repaint();
+        }
+        self.poll_crop(&ctx);
+        self.sync_tools();
         match self.viewer.page().cloned() {
             Some(p) => {
                 self.overlays.set_page(rs.as_ref(), &p.manuscript, &p.page);
@@ -247,6 +267,7 @@ impl eframe::App for NativeApp {
         let events = self.import.windows(&ctx, cur);
         self.import_events(events);
         self.dialogs(&ctx);
+        self.note_dialog(&ctx);
         self.run_queue(&ctx);
         self.persist(false);
         self.take_screenshot(&ctx);

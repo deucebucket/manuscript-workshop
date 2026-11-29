@@ -40,24 +40,55 @@ impl Tabs<'_> {
             return;
         }
         let ctx = ui.ctx().clone();
-        let Some((response, placement)) = app.viewer.ui(ui) else { return };
-        app.overlays.draw(ui, self.rs, &placement);
-        crate::filters::overlay_ui(ui, &mut app.filters, placement.rect, app.viewer.split);
-        if response.clicked() {
+        // the view toolbar as a row above the page
+        use crate::viewtools::BarPlace;
+        let place = app.tools.conf.place;
+        if app.tools.conf.visible && place == BarPlace::Top {
+            app.view_bar_row(ui);
+        }
+        let below = app.tools.conf.visible && place == BarPlace::Bottom;
+        let mut area = ui.available_rect_before_wrap();
+        if below {
+            area.max.y -= app.bar_size.y.clamp(36.0, 120.0);
+        }
+        let mut page_ui = ui.new_child(egui::UiBuilder::new().max_rect(area));
+        let Some((response, placement)) = app.viewer.ui(&mut page_ui) else { return };
+        let ui_ref = &mut page_ui;
+        app.overlays.draw(ui_ref, self.rs, &placement);
+        if app.filters.compare.is_some() {
+            crate::filters::overlay_ui(ui_ref, &mut app.filters, placement.rect, app.viewer.split);
+        }
+        let used = app.page_tools(ui_ref, &response, &placement);
+        if let Some(id) = app.note_pins(ui_ref, &placement) {
+            app.note_focus = Some(id);
+            app.ws.show(crate::workspace::Panel::Notes);
+        }
+        if response.clicked() && !used && app.tools.mode == crate::viewtools::Mode::None {
             if let Some(at) = response.interact_pointer_pos() {
                 app.overlays.click(&placement, at, ctx.pixels_per_point());
             }
         }
+        if app.tools.conf.visible && place == BarPlace::Float {
+            app.view_bar_float(&ctx, placement.rect);
+        }
+        if below {
+            let mut row = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(egui::pos2(area.min.x, area.max.y), ui.max_rect().max)));
+            app.view_bar_row(&mut row);
+            app.bar_size.y = row.min_rect().height();
+        }
         // A new page is being prepared: say so over the old one.
         if app.building.is_some() {
             let r = placement.rect;
+            let ui = &mut page_ui;
             let pill = egui::Rect::from_center_size(r.center_top() + egui::vec2(0.0, 32.0), egui::vec2(220.0, 32.0));
             let p = crate::theme::palette(ui);
             ui.painter().rect_filled(pill, egui::CornerRadius::same(16), p.overlay.color());
             ui.painter().text(pill.center(), egui::Align2::CENTER_CENTER, &app.status, egui::FontId::proportional(13.0), p.text.color());
         }
         let mut run = Vec::new();
-        response.context_menu(|ui| run = crate::menu::context(ui, &app.registry, &app.cmd_ctx, place::VIEWER));
+        if app.tools.mode == crate::viewtools::Mode::None {
+            response.context_menu(|ui| run = crate::menu::context(ui, &app.registry, &app.cmd_ctx, place::VIEWER));
+        }
         app.queue.extend(run);
     }
 }
@@ -95,6 +126,8 @@ impl TabViewer for Tabs<'_> {
                 Panel::Jobs => app.jobs_tab(ui),
                 Panel::Log => app.log_panel(ui),
                 Panel::Settings => app.settings_panel(ui),
+                Panel::Tags => app.tags_panel(ui),
+                Panel::Items => app.items_panel(ui),
                 Panel::Addon(id) => app.addon_panel(ui, id),
                 Panel::Viewer => {}
             }

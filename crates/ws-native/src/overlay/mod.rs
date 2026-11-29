@@ -164,23 +164,12 @@ impl Overlays {
         }
         let rect = placement.rect;
         let cam = placement.camera;
-        let (vw, vh) = (rect.width() as f64, rect.height() as f64);
         let ppp = ctx.pixels_per_point() as f64;
         let ipp = cam.image_px_per_screen_px(ppp);
-        let vis = cam.visible([vw, vh]);
-        let view = if placement.mirror {
-            [(cam.image[0] - vis[2]) as f32, vis[1] as f32, (cam.image[0] - vis[0]) as f32, vis[3] as f32]
-        } else {
-            [vis[0] as f32, vis[1] as f32, vis[2] as f32, vis[3] as f32]
-        };
-        // clip = image * scale + offset (see the shader); the mirror flips x about the page.
-        let sx = cam.zoom * 2.0 / vw;
-        let sy = -cam.zoom * 2.0 / vh;
-        let (scale, offset) = if placement.mirror {
-            ([-sx as f32, sy as f32], [((cam.image[0] - cam.center[0]) * sx) as f32, (-cam.center[1] * sy) as f32])
-        } else {
-            ([sx as f32, sy as f32], [(-cam.center[0] * sx) as f32, (-cam.center[1] * sy) as f32])
-        };
+        let v = placement.image_bbox(rect);
+        let view = [v[0] as f32, v[1] as f32, v[2] as f32, v[3] as f32];
+        // clip = A * image + b (see the shader): rotation, mirror and flip are all in A.
+        let (scale, offset) = placement.clip_transform();
         let mut layers = Vec::new();
         for k in wanted {
             let Some(r) = self.ready.get_mut(&k) else { continue };

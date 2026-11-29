@@ -58,6 +58,12 @@ impl TextureLru {
         }
     }
 
+    /// Drop every texture (the pixels changed, e.g. inverted colours).
+    pub fn clear(&mut self) {
+        self.map.clear();
+        self.bytes = 0;
+    }
+
     pub fn bytes(&self) -> usize {
         self.bytes
     }

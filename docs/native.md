@@ -32,10 +32,23 @@ the platform config directory, see [configuration](configuration.md)).
   offline), with a GPU texture budget (`--gpu-budget-mb` or `[native]
   gpu_budget_mb`). Overlays come in the compact WSOV binary form shared with the
   browser UI.
-- **Image filters:** the picker at the top-left of the viewer shows the page
-  through a filter layer, or two layers in a split view with a divider to drag
-  (`]`/`[` next and previous filter, `0` the original, C compare; the Filters
-  menu lists every filter). See [image filters](filters.md).
+- **View toolbar:** floats over the page (drag its grip; right-click it to dock
+  above or below the page or to hide it automatically; Ctrl+Shift+V shows or
+  hides it). Loupe (L), rotate (`[`, `]`, 180°, 0°, any angle), mirror (M),
+  flip, invert (I), the filter picker, context cone, measure (R), text lines,
+  crop item, reset; assistant tools only with an assistant configured. The
+  items come from `design/viewer-toolbar.json`, shared with the browser UI.
+- **Image filters:** the toolbar's picker shows the page through a filter
+  layer (presets first: Manuscript ink, the recommended one, and CLAHE 2.5), or
+  two layers in a split view with a divider to drag (`.`/`,` next and previous
+  filter, `0` the original, C compare; the Filters menu lists every filter).
+  See [image filters](filters.md).
+- **Text pane and fonts:** the transcription in the manuscript's own font
+  (File › Add a font for this manuscript; TTF, OTF or WOFF), alphabet and font
+  pickers, click a line to see it on the page or to mark its position, and the
+  text over the image in each line's box.
+- **Notes, tags and items:** note pins on the page, N then click to add a note,
+  the Tag palette panel to stamp preset tags, and the Items shelf of crops.
 - **One app per data directory:** a second app started on the same data
   directory finds the first one's lock (`native.lock`) and shows a notice: quit,
   or carry on anyway. It does not hand its request (for

@@ -61,7 +61,7 @@ async fn disabled_when_the_builtin_set_is_off_and_no_command() {
     let j = browser_get(&fx, &uri()).await.json();
     assert_eq!(j["status"], "disabled");
     assert_eq!(j["layers"].as_array().unwrap().len(), 0);
-    let r = browser_get(&fx, &format!("/iiif-layers/{MS}/{PAGE}/builtin-1-ab12/invert/info.json")).await;
+    let r = browser_get(&fx, &format!("/iiif-layers/{MS}/{PAGE}/builtin-2-ab12/invert/info.json")).await;
     assert_eq!(r.status, StatusCode::NOT_FOUND);
 }
 
@@ -282,7 +282,7 @@ fn builtin_fixture(prerender: &[&str]) -> Fixture {
     fx
 }
 
-const BUILTIN_KEY: &str = "builtin-1-ab12";
+const BUILTIN_KEY: &str = "builtin-2-ab12";
 
 #[tokio::test]
 async fn builtin_filters_render_without_any_config() {
@@ -344,7 +344,7 @@ async fn builtin_prerender_is_partial_then_full() {
     for _ in 0..900 {
         let j = browser_get(&fx, &uri()).await.json();
         if j.get("partial").is_none() {
-            assert_eq!(j["layers"].as_array().unwrap().len(), 12, "{j}");
+            assert_eq!(j["layers"].as_array().unwrap().len(), ws_filters::FILTERS.len(), "{j}");
             return;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;

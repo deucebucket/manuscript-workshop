@@ -111,5 +111,6 @@ fn filter_commands_follow_the_state() {
     let cmp = Ctx { comparing: true, ..shown };
     assert_eq!(r.get("filter.compare").unwrap().is_checked(&cmp), Some(true));
     assert!(r.get("filter.swap").unwrap().can_run(&cmp) && !r.get("filter.swap").unwrap().can_run(&on));
-    assert_eq!(r.get("filter.next").unwrap().shortcuts, vec![Shortcut::key(Key::CloseBracket)]);
+    assert_eq!(r.get("filter.next").unwrap().shortcuts, vec![Shortcut::key(Key::Period)]);
+    assert_eq!(r.get("view.rotate_right").unwrap().shortcuts, vec![Shortcut::key(Key::CloseBracket)], "brackets rotate, as in the browser UI");
 }

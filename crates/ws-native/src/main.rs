@@ -6,19 +6,27 @@ mod app;
 mod applog;
 mod automate;
 mod commands;
+mod crop;
 mod dialogs;
 mod filters;
+mod fontpack;
 mod frame;
 mod import;
 mod instance;
 mod library;
 mod menu;
+mod notes;
 mod overlay;
+mod pagetools;
 mod panels;
 mod script;
+mod shelf;
+mod textpane;
 mod theme;
 mod toolbar;
+mod viewbar;
 mod viewer;
+mod viewtools;
 mod widgets;
 mod workspace;
 
@@ -124,6 +132,10 @@ pub struct RunOptions {
     pub script: Option<script::Script>,
     /// Image filters: which renderer and where the renderings are cached.
     pub filters: filters::Setup,
+    /// Who writes notes, items and line positions from this app.
+    pub author: ws_core::Author,
+    /// An assistant is configured (its tools show only then).
+    pub assistant: bool,
 }
 
 /// The web app on this machine: the browser listener, with a wildcard bind read as loopback.
@@ -217,6 +229,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         other_instance: false,
         script,
         filters: filters::Setup::from_config(&cfg),
+        author: "owner".parse().expect("a plain user name"),
+        assistant: cfg.assistant.is_some(),
     };
     // One app per data directory (automation runs only read, so they skip the lock).
     let mut opts = opts;
@@ -238,6 +252,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let overlays = ws_overlay::OverlayCache::new(cfg.cache_dir().join("overlays"));
     let author = native.author.clone().or_else(|| cfg.allow_logins.values().next().cloned()).unwrap_or_else(|| "owner".into());
     let user: ws_core::Author = author.parse().map_err(|e| format!("[native] author {author:?}: {e}"))?;
+    opts.author = user.clone();
     let addons = addons::Addons::new(store.clone(), user.clone(), cfg.counts.fields.clone(), Some(ws_addon::addons_dir(&config_path, &cfg.data_dir)), ws_addon::approvals_path(&config_path));
     let env = std::sync::Arc::new(import::env::ImportEnv::new(&cfg, store.clone(), tiles.clone(), user.clone()));
     let add_flags = import::AddFlags { input: cli.add.clone(), start: cli.add_start };

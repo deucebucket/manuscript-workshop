@@ -82,7 +82,7 @@
     hasCounts: !!page.counts, findings: page.panelCount, items: shelf.items.length,
     navShown, installable: pwa.installable && !pwa.installed, theme, dark: effective(theme, systemDark) === 'dark',
     hasLines: !!text.layer?.lines.some((l) => l.box),
-    tools: { mirror: vt.mirror, flipV: vt.flipV, invert: vt.invert, rotation: vt.rotation, loupe: vt.loupeOn, cone: vt.coneOn, lines: vt.linesOpen, symbols: vt.symbolsOpen, aiCrop: vt.aiCropping, itemCrop: ui.itemCropping, transformed: transformed() },
+    tools: { mirror: vt.mirror, flipV: vt.flipV, invert: vt.invert, rotation: vt.rotation, loupe: vt.loupeOn, cone: vt.coneOn, measure: vt.measureOn, lines: vt.linesOpen, symbols: vt.symbolsOpen, aiCrop: vt.aiCropping, itemCrop: ui.itemCropping, transformed: transformed() },
   });
 
   const m = () => r.m;
@@ -106,9 +106,10 @@
     viewer: (req) => viewerRequest(req),
     tool(name) {
       if (name === 'angle') vt.angleOpen = !vt.angleOpen;
-      else if (name === 'itemCrop') { ui.itemCropping = !ui.itemCropping; vt.aiCropping = false; notes.placing = false; }
-      else if (name === 'aiCrop') { vt.aiCropping = !vt.aiCropping; ui.itemCropping = false; notes.placing = false; }
-      else { const key = ({ mirror: 'mirror', flipV: 'flipV', invert: 'invert', loupe: 'loupeOn', cone: 'coneOn', lines: 'linesOpen', symbols: 'symbolsOpen' } as const)[name]; vt[key] = !vt[key]; }
+      else if (name === 'measure') { vt.measureOn = !vt.measureOn; if (vt.measureOn) { ui.itemCropping = false; vt.aiCropping = false; notes.placing = false; } }
+      else if (name === 'itemCrop') { ui.itemCropping = !ui.itemCropping; vt.aiCropping = false; vt.measureOn = false; notes.placing = false; }
+      else if (name === 'aiCrop') { vt.aiCropping = !vt.aiCropping; ui.itemCropping = false; vt.measureOn = false; notes.placing = false; }
+      else { const key = ({ mirror: 'mirror', flipV: 'flipV', invert: 'invert', loupe: 'loupeOn', cone: 'coneOn', measure: 'measureOn', lines: 'linesOpen', symbols: 'symbolsOpen' } as const)[name]; vt[key] = !vt[key]; }
     },
     rotate: (deg) => setRotation(deg === 'flip' ? (Math.abs(vt.rotation) === 180 ? 0 : 180) : deg),
     reset: () => resetTransforms(),
@@ -166,7 +167,7 @@
 
   function onKey(e: KeyboardEvent) {
     if (e.defaultPrevented || ui.paletteOpen) return;
-    if (e.key === 'Escape') { ui.navOpen = false; notes.placing = false; notes.popupId = null; shelf.selectedKey = null; notes.stamp = null; notes.prefill = null; ui.cropping = false; ui.itemCropping = false; vt.aiCropping = false; return; }
+    if (e.key === 'Escape') { ui.navOpen = false; notes.placing = false; notes.popupId = null; shelf.selectedKey = null; notes.stamp = null; notes.prefill = null; ui.cropping = false; ui.itemCropping = false; vt.aiCropping = false; vt.measureOn = false; return; }
     const t = e.target as HTMLElement | null;
     // Arrow keys belong to whatever widget has them (sliders, splitters, menus, dialogs, tabs).
     if (e.key.startsWith('Arrow') && t?.closest?.('[role="slider"],[role="separator"],[role="menu"],[role="listbox"],[role="tablist"],[role="radiogroup"],[role="dialog"],[aria-modal="true"],input,select,textarea')) return;

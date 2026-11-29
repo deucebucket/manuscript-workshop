@@ -259,8 +259,9 @@ impl Filters {
 
 // ---------------------------------------------------------------------------------- UI
 
-/// The filter picker over the top-left corner of the viewer (`rect`), and the A/B labels of a
-/// split view (`split`: the divider as a fraction of the width).
+/// While comparing: the picker of side B over the bottom-left corner of the viewer (`rect`; side
+/// A is picked on the view toolbar), and the A/B labels of the split (`split`: the divider as a
+/// fraction of the width).
 pub fn overlay_ui(ui: &mut egui::Ui, f: &mut Filters, rect: egui::Rect, split: f32) {
     use crate::theme::{palette, tokens};
     use egui_phosphor::regular as ic;
@@ -289,28 +290,19 @@ pub fn overlay_ui(ui: &mut egui::Ui, f: &mut Filters, rect: egui::Rect, split: f
         });
         chosen
     };
-    let at = rect.left_top() + egui::vec2(t.space.s3, t.space.s3);
+    let at = rect.left_bottom() + egui::vec2(t.space.s3, -t.space.s3 - 76.0);
     egui::Area::new(ui.id().with("filter-bar")).order(egui::Order::Foreground).fixed_pos(at).constrain_to(rect).show(ui.ctx(), |ui| {
         frame.show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(ic::SLIDERS_HORIZONTAL).color(p.text_muted.color())).on_hover_text("Image filter");
-                let shown = f.shown.clone();
-                if let Some(id) = pick(ui, "a", &shown, &f.label(&shown)) {
-                    f.show(&id);
-                }
-                if let Some(info) = f.info(&shown) {
-                    ui.label(egui::RichText::new(ic::INFO).color(p.text_muted.color())).on_hover_text(info);
-                }
-                let comparing = f.compare.is_some();
-                let toggle = ui.selectable_label(comparing, format!("{}  Compare", ic::SQUARE_SPLIT_HORIZONTAL)).on_hover_text("Split view: two layers side by side (C)");
-                if toggle.clicked() {
-                    f.toggle_compare();
-                }
+                // side A is picked on the view toolbar; this picks side B of the split
+                ui.label(egui::RichText::new(format!("{}  Compare with", ic::SQUARE_SPLIT_HORIZONTAL)).color(p.text_muted.color()));
                 if let Some(b) = f.compare.clone() {
-                    ui.label(egui::RichText::new("with").color(p.text_muted.color()));
                     if let Some(id) = pick(ui, "b", &b, &f.label(&b)) {
                         let a = f.shown.clone();
                         f.compare_pair(&a, &id);
+                    }
+                    if let Some(info) = f.info(&b) {
+                        ui.label(egui::RichText::new(ic::INFO).color(p.text_muted.color())).on_hover_text(info);
                     }
                 }
                 if f.error.is_some() && ui.button("Retry").on_hover_text("Render the filters of this page again").clicked() {

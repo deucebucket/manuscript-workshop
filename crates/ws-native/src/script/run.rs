@@ -22,17 +22,20 @@ pub struct Runner {
     started: Option<Instant>,
     settled: u32,
     shot_pending: bool,
+    /// Frame of a `drag` in progress.
+    phase: u32,
 }
 
 impl Runner {
     pub fn new(script: Script) -> Runner {
-        Runner { script, pc: 0, started: None, settled: 0, shot_pending: false }
+        Runner { script, pc: 0, started: None, settled: 0, shot_pending: false, phase: 0 }
     }
 
     fn next(&mut self) {
         self.pc += 1;
         self.started = None;
         self.settled = 0;
+        self.phase = 0;
     }
 }
 
@@ -197,6 +200,70 @@ impl NativeApp {
                         return bad(format!("filter shown is {}, not {id}", self.filters.shown));
                     }
                     r.next();
+                }
+                Step::Hover(x, y) => {
+                    let Some(v) = self.viewer_rect else { return bad("no viewer".into()) };
+                    let at = v.min + egui::vec2(x * v.width(), y * v.height());
+                    // the real pointer is not ours to move: the viewer takes this position instead
+                    self.viewer.script_hover = Some(at);
+                    ctx.input_mut(|i| i.events.push(egui::Event::PointerMoved(at)));
+                    r.next();
+                    break;
+                }
+                Step::Drag(d) => {
+                    let Some(v) = self.viewer_rect else { return bad("no viewer".into()) };
+                    let pt = |x: f32, y: f32| v.min + egui::vec2(x * v.width(), y * v.height());
+                    const STEPS: u32 = 6;
+                    let t = r.phase as f32 / STEPS as f32;
+                    let at = pt(d[0] + (d[2] - d[0]) * t.min(1.0), d[1] + (d[3] - d[1]) * t.min(1.0));
+                    // played to the page tools directly (as a real drag on the page would arrive)
+                    self.script_pointer = Some(crate::pagetools::ScriptPointer { at, start: r.phase == 0, stop: r.phase > STEPS });
+                    if r.phase > STEPS {
+                        r.next();
+                    } else {
+                        r.phase += 1;
+                    }
+                    break;
+                }
+                Step::SelectLine(n) => {
+                    let Some(Ok(d)) = &self.page_data.data else {
+                        if timed_out {
+                            return bad("no text loaded".into());
+                        }
+                        break;
+                    };
+                    let Some((name, l)) = crate::textpane::shown(d, &self.ui_state.text) else { return bad("no text layer on this page".into()) };
+                    let Some(line) = l.lines.iter().find(|x| x.n == n) else { return bad(format!("no line {n}")) };
+                    self.tools.line = Some((name.to_string(), n.clone()));
+                    self.scroll_line = true;
+                    match &line.r#box {
+                        Some(b) => self.viewer.show_region([b.x, b.y, b.w, b.h]),
+                        None => self.tools.mode = crate::viewtools::Mode::MarkLine(name.to_string(), n),
+                    }
+                    r.next();
+                    break;
+                }
+                Step::AddFont(path) => {
+                    let Some(m) = self.manuscripts.get(self.ms).map(|m| m.slug.clone()) else { return bad("no manuscript".into()) };
+                    if let Err(e) = self.fonts.add_file(&m, &path) {
+                        return bad(format!("font {}: {e}", path.display()));
+                    }
+                    r.next();
+                }
+                Step::AssertChecked(id) => {
+                    if self.registry.get(&id).and_then(|c| c.is_checked(&self.cmd_ctx)) != Some(true) {
+                        return bad(format!("{id} is not on"));
+                    }
+                    r.next();
+                }
+                Step::AssertStatus(text) => {
+                    if self.status.contains(&text) {
+                        r.next();
+                    } else if timed_out {
+                        return bad(format!("status is {:?}, not {text:?}", self.status));
+                    } else {
+                        break;
+                    }
                 }
                 Step::Quit => {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);

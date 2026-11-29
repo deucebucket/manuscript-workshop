@@ -69,6 +69,7 @@ impl Camera {
     }
 
     /// The image rectangle in view: (x0, y0, x1, y1) in image pixels, clipped to the image.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn visible(&self, view: [f64; 2]) -> [f64; 4] {
         let a = self.view_to_image([0.0, 0.0], view);
         let b = self.view_to_image(view, view);

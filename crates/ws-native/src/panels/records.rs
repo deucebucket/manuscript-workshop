@@ -9,7 +9,7 @@ use egui_phosphor::regular as ic;
 use ws_core::{AnnotationKind, FindingStatus};
 
 /// Loading, error, or the data.
-fn state<'a>(app: &'a NativeApp, ui: &mut egui::Ui, what: &str) -> Option<&'a PageData> {
+pub(crate) fn state<'a>(app: &'a NativeApp, ui: &mut egui::Ui, what: &str) -> Option<&'a PageData> {
     if app.viewer.page().is_none() {
         empty_state(ui, ic::IMAGE, "No page open", "Pick a page in the Library.");
         return None;
@@ -91,34 +91,6 @@ fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
 }
 
 impl NativeApp {
-    pub(crate) fn transcription_panel(&mut self, ui: &mut egui::Ui) {
-        let Some(d) = state(self, ui, "the text layers") else { return };
-        if d.texts.is_empty() {
-            empty_state(ui, ic::ARTICLE, "No text on this page", "Add a transcription with File › Add text to manuscript (Ctrl+Shift+T).");
-            return;
-        }
-        let t = tokens();
-        let p = palette(ui);
-        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            for (name, layer) in &d.texts {
-                egui::CollapsingHeader::new(RichText::new(format!("{}  {}", ic::ARTICLE, layer.label)).strong()).id_salt(("text", name)).default_open(true).show(ui, |ui| {
-                    if let Some(note) = &layer.note {
-                        ui.label(RichText::new(note).color(p.warning.color()).size(t.typ.caption.size));
-                    }
-                    egui::Grid::new(("lines", name)).num_columns(2).spacing([t.space.s3, t.space.s1]).striped(false).show(ui, |ui| {
-                        for line in &layer.lines {
-                            ui.label(RichText::new(&line.n).monospace().color(p.text_muted.color()));
-                            ui.add(egui::Label::new(RichText::new(&line.text).size(t.typ.body.size)).wrap().selectable(true));
-                            ui.end_row();
-                        }
-                    });
-                    ui.label(RichText::new(format!("{} lines · layer {name}", layer.lines.len())).size(t.typ.caption.size).color(p.text_muted.color()));
-                });
-                ui.add_space(t.space.s2);
-            }
-        });
-    }
-
     pub(crate) fn notes_panel(&mut self, ui: &mut egui::Ui) {
         let Some(d) = state(self, ui, "the notes and findings") else { return };
         if d.annotations.is_empty() && d.findings.is_empty() {

@@ -21,12 +21,14 @@ pub enum Panel {
     Jobs,
     Log,
     Settings,
+    Tags,
+    Items,
     /// An add-on's panel (and its approval card), by add-on id.
     Addon(String),
 }
 
 impl Panel {
-    pub const CORE: [Panel; 10] = [Panel::Library, Panel::Viewer, Panel::Layers, Panel::Transcription, Panel::Notes, Panel::Inspector, Panel::Search, Panel::Jobs, Panel::Log, Panel::Settings];
+    pub const CORE: [Panel; 12] = [Panel::Library, Panel::Viewer, Panel::Layers, Panel::Transcription, Panel::Notes, Panel::Inspector, Panel::Search, Panel::Jobs, Panel::Log, Panel::Settings, Panel::Tags, Panel::Items];
 
     /// Stable id, as saved in layouts.
     pub fn id(&self) -> String {
@@ -41,6 +43,8 @@ impl Panel {
             Panel::Jobs => "jobs".into(),
             Panel::Log => "log".into(),
             Panel::Settings => "settings".into(),
+            Panel::Tags => "tags".into(),
+            Panel::Items => "items".into(),
             Panel::Addon(id) => format!("addon:{id}"),
         }
     }
@@ -65,6 +69,8 @@ impl Panel {
             Panel::Jobs => "Jobs",
             Panel::Log => "Log",
             Panel::Settings => "Settings",
+            Panel::Tags => "Tag palette",
+            Panel::Items => "Items shelf",
             Panel::Addon(id) => id,
         }
     }
@@ -81,6 +87,8 @@ impl Panel {
             Panel::Jobs => ic::LIST_CHECKS,
             Panel::Log => ic::TERMINAL_WINDOW,
             Panel::Settings => ic::GEAR_SIX,
+            Panel::Tags => ic::TAG,
+            Panel::Items => ic::BOOKMARKS_SIMPLE,
             Panel::Addon(_) => ic::PUZZLE_PIECE,
         }
     }

@@ -15,9 +15,11 @@ A local-first workbench for reading and studying manuscripts page by page, as a 
    - [Importing](#importing)
    - [Library and page navigation](#library-and-page-navigation)
    - [Deep zoom, caching and offline use](#deep-zoom-caching-and-offline-use)
+   - [The view toolbar and page tools](#the-view-toolbar-and-page-tools)
    - [Overlays and layers](#overlays-and-layers)
    - [Image filters](#image-filters)
    - [Transcriptions and alignment](#transcriptions-and-alignment)
+   - [Manuscript fonts](#manuscript-fonts)
    - [Notes and findings](#notes-and-findings)
    - [Docking workspace and layouts](#docking-workspace-and-layouts)
    - [Command palette and toolbars](#command-palette-and-toolbars)
@@ -157,6 +159,41 @@ offline.
 Ctrl+0 for actual pixels, M to mirror. `ws tiles --slug S` rebuilds tiles by
 hand; only changed pages are redone.
 
+### The view toolbar and page tools
+
+![The floating view toolbar over the page: loupe, rotations, mirror, flip, invert, the filter picker, cone, measure, lines, crop item and reset](docs/screenshots/native-view-toolbar.png)
+
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
+
+A toolbar hovers over the page with the tools for looking at it: **Loupe** (a magnifier beside the
+pointer), **−90°**, **+90°**, **180°** and **0°**, **Mirror**, **Flip V**, **Invert**, the image
+**filter** picker, **Cone**, **Measure**, **Lines**, **Crop item** and **Reset**. Both apps show
+the same items in the same order, with the same names and tooltips; they come from one file,
+`design/viewer-toolbar.json`. Drag its grip to move it anywhere over the page, right-click the
+grip to dock it above or below the page instead, or let it hide itself while the pointer rests.
+
+- **Cone** (context cone): lists the words above and to the left of the pointer inside a 45° cone,
+  from text lines that have positions on the page.
+- **Measure**: drag between two points for the distance (image pixels and % of the page width)
+  and the angle from the horizontal.
+- **Lines**: shows the text line positions with their numbers; click one to select it in the
+  text pane. A grid of tenths is in the palette (`tools.grid`).
+- **Crop item**: drag a box to save that part of the page to the items shelf, with a thumbnail.
+- **Ask region** and **Send view** appear only when an assistant is configured.
+
+| | |
+|---|---|
+| ![The loupe: a magnifier beside the pointer](docs/screenshots/native-loupe.png) | ![The page turned 90 degrees and mirrored from the view toolbar](docs/screenshots/native-rotate.png) |
+| ![Measuring a distance and an angle on the page](docs/screenshots/native-measure.png) | ![The context cone: the words above and to the left of the pointer, from positioned text lines](docs/screenshots/native-cone.png) |
+
+![Crop item: a part of the page saved to the items shelf](docs/screenshots/native-crop-item.png)
+
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).* The line positions and words are demo data.
+
+**How to use:** L loupe, `[` and `]` rotate, M mirror, I invert, R measure, N add a note (click
+the spot), Escape leaves a tool. Ctrl+Shift+V shows or hides the toolbar; Settings › View tools
+has its placement, the loupe's magnification and the filter pages open with.
+
 ### Overlays and layers
 
 ![An overlay layer of example line boxes (demo data) drawn over a page, with its legend and the inspector](docs/screenshots/native-overlays.png)
@@ -177,7 +214,9 @@ Scripts write layers with `PUT /api/manuscripts/{m}/pages/{p}/overlays/{layer}`
 
 ![The native viewer in a split view: the original page left of the divider, the false-colour filter right, with the filter picker and the status bar naming both layers](docs/screenshots/native-filters.png)
 
-Look at a page through another rendering of its image: auto contrast, local contrast (CLAHE),
+Look at a page through another rendering of its image. Two presets come first: **Manuscript
+ink**, the recommended one for reading ink (CLAHE 2.5 on an 8 x 8 grid, then gamma 1.3 and a light
+sharpen), and **CLAHE 2.5**. Then auto contrast, local contrast (CLAHE),
 sharpen, two gamma curves, inverted, grayscale, red-free, the single colour channels, and false
 colour by decorrelation stretch, which turns faint colour differences such as faded ink into
 strong ones. The filters are built in (pure Rust, no external program, no network), rendered at
@@ -187,6 +226,7 @@ them. A filter program of your own can replace the built-in set.
 
 | Built-in filter | Shows |
 |---|---|
+| Manuscript ink (recommended), CLAHE 2.5 | Ink on parchment or paper: darker, crisper strokes on an even ground |
 | Auto contrast, Local contrast (CLAHE), Sharpen | Faint strokes and uneven lighting |
 | Gamma 0.6 (lighter), Gamma 1.8 (darker) | Dark pages, or marks too faint on a light ground |
 | Inverted, Grayscale | The negative, and lightness alone |
@@ -197,8 +237,14 @@ them. A filter program of your own can replace the built-in set.
 
 *Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
 
-**How to use:** in the native app, pick a filter in the picker at the top-left of the viewer
-(`]`/`[` flip through them, `0` goes back to the original; every filter is also a command in the
+![The page shown through the recommended Manuscript ink preset, picked on the view toolbar](docs/screenshots/native-filter-ink.png)
+
+![A split view of the original page and the CLAHE 2.5 preset](docs/screenshots/native-clahe.png)
+
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
+
+**How to use:** in the native app, pick a filter in the view toolbar's filter picker
+(`.`/`,` flip through them, `0` goes back to the original; every filter is also a command in the
 palette and the **Filters** menu) and press C to compare two side by side; drag the divider and
 pick the right-hand filter in the second list. In the browser UI press F on a page for the Filters
 screen: click a thumbnail (or use Left and Right) to flip through the filters, switch on
@@ -218,6 +264,35 @@ the pages (by label, image name or order) when it is imported.
 **How to use:** switch to the Transcribing layout (Ctrl+Alt+2), choose the text
 layer in the transcription panel, and click a line to find it on the page.
 
+### Manuscript fonts
+
+![The transcription drawn over the page in the manuscript's font, each line in its box, through the Manuscript ink filter, with the text pane beside it](docs/screenshots/native-text-font.png)
+
+![The text pane: the transcription line by line in the manuscript's font, beside the page](docs/screenshots/native-text-pane.png)
+
+![The browser UI with the transcription drawn over the page in the manuscript's font, each line fitted to its box](docs/screenshots/web-text-font.png)
+
+*Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).
+Text: the Zandbergen-Landini EVA transliteration, v3b, from the Hugging Face dataset Ched-ai/voynich-eva (CC BY 4.0).
+Font: Voynich Workshop v3, traced from the Beinecke's open-access images of MS 408 (SIL Open Font License 1.1).
+Line positions: the page's machine line detection. All of it is example content for the pictures; the workshop
+itself ships no manuscript, text or font.*
+
+A manuscript can carry its own fonts: any TTF, OTF, WOFF or WOFF2 for its script (the browser UI
+reads all four; the native app reads TTF, OTF and WOFF). A text layer marked for the manuscript
+font is drawn in it, line by line in the text pane and, with **Over image**, on the page in each
+line's box, fitted to the line end to end (**Fit to line**, on by default; off keeps the font's natural
+size). Text is shaped with the font's OpenType rules, so its ligatures and contextual forms show the
+same in both apps. Several fonts per manuscript are allowed (a default and named variants, for example
+one per hand); alternative alphabets are text layers named `alpha_<id>`, each with a font of the
+same name, chosen in the pane's **Alphabet** picker with their source notes. Click a line to
+see it on the page; a line without a position asks you to drag its box on the page, and the box
+is saved with the text.
+
+**How to use:** File › Add a font for this manuscript (or **Add font…** in the text pane), then
+pick the font, the alphabet and **Over image** in the pane. Scripts upload fonts with
+`PUT /api/manuscripts/{m}/font?variant=<name>&label=<text>`.
+
 ### Notes and findings
 
 Notes are pinned to a page or to a region of it, with tags and replies; every
@@ -230,8 +305,9 @@ searched and exported.
 *Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
 
 **How to use:** the Notes and findings panel lists what is attached to the
-page in view. In the browser UI press N, then click the page, to pin a note to
-that spot (on a phone, press and hold); the Findings view lists findings. Export notes per manuscript
+page in view, with a pin on the page for each note. Press N, then click the page, to pin a note
+to that spot (in the browser UI on a phone, press and hold); the Tag palette panel stamps the
+manuscript's preset tags with one click; the browser UI's Findings view lists findings. Export notes per manuscript
 with `GET /api/manuscripts/{m}/notes/export`.
 
 ### Docking workspace and layouts
@@ -347,11 +423,17 @@ Native app. Press F1 for the full list, including add-on commands.
 | `+`, Ctrl+= / `-`, Ctrl+- | Zoom in / out |
 | Ctrl+0 | Actual pixels |
 | M | Mirror page |
+| `[` / `]` | Rotate left / right 90° |
+| I | Invert colours |
+| L | Magnifier under the pointer |
+| R | Measure distance and angle |
+| N | Add a note (then click the spot) |
+| Ctrl+Shift+V | Show or hide the view toolbar |
 | O | Show or hide overlays |
-| `]` / `[` | Next / previous image filter |
+| `.` / `,` | Next / previous image filter |
 | `0` | Show the original (no filter) |
 | C | Compare filters in a split view |
-| Escape | Clear selection |
+| Escape | Leave a tool, or clear the selection |
 | Ctrl+Alt+1 / 2 / 3 | Reading / Transcribing / Comparing layout |
 | Ctrl+Shift+F | Float the focused panel in its own window |
 | Ctrl+W | Close the focused panel |

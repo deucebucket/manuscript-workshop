@@ -29,6 +29,43 @@ impl NativeApp {
                 run.push("view.reduce_motion");
             }
             ui.add_space(t.space.s3);
+            section(ui, "View tools");
+            let tc = &mut self.tools.conf;
+            ui.horizontal_wrapped(|ui| {
+                ui.label("View toolbar");
+                for pl in crate::viewtools::BarPlace::ALL {
+                    if ui.selectable_label(tc.place == pl && tc.visible, pl.label()).clicked() {
+                        tc.place = pl;
+                        tc.visible = true;
+                    }
+                }
+            });
+            ui.checkbox(&mut tc.visible, "Show the view toolbar");
+            ui.checkbox(&mut tc.auto_hide, "Hide it automatically while the pointer rests");
+            ui.horizontal(|ui| {
+                ui.label("Loupe");
+                for z in [2.0, 3.0, 4.0, 6.0] {
+                    if ui.selectable_label(tc.loupe_zoom == z, format!("{z}×")).clicked() {
+                        tc.loupe_zoom = z;
+                    }
+                }
+            });
+            if self.filters.enabled() {
+                let choices = self.filters.choices();
+                let cur = self.filters.label(&self.tools.conf.open_filter);
+                ui.horizontal(|ui| {
+                    ui.label("Open pages with");
+                    egui::ComboBox::from_id_salt("open-filter").selected_text(cur).show_ui(ui, |ui| {
+                        for c in &choices {
+                            let label = if c.id == ws_filters::RECOMMENDED { format!("{} (recommended)", c.label) } else { c.label.clone() };
+                            if ui.selectable_label(self.tools.conf.open_filter == c.id, label).clicked() {
+                                self.tools.conf.open_filter = c.id.clone();
+                            }
+                        }
+                    });
+                });
+            }
+            ui.add_space(t.space.s3);
             section(ui, "Workspace");
             ui.horizontal_wrapped(|ui| {
                 for (id, label, icon) in crate::commands::core::PRESETS {

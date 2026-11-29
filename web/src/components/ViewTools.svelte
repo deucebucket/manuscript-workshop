@@ -3,6 +3,7 @@
   import Icon from './ui/Icon.svelte';
   import { captionFor } from '../lib/fontchoice';
   import { extras } from '../lib/extras';
+  import { vt } from '../lib/viewtools.svelte';
   import { feat } from '../lib/featurestore.svelte';
   import { viewEnabled } from '../lib/features';
   import { alphabetName } from '../lib/alphabet';
@@ -67,6 +68,7 @@
       {#if showPages}
         <div class="pagelist">{#each overlayPages as pg (pg.page)}<button type="button" onclick={() => onPick(pg.page)}>{pg.label}</button>{/each}</div>
       {/if}
+      {#if mode === 'overlay'}<label class="check"><input type="checkbox" data-test="text-fit" checked={vt.textFit === 'line'} onchange={(e) => (vt.textFit = e.currentTarget.checked ? 'line' : 'natural')} /> Fit to line (each line runs the width of its box)</label>{/if}
       {#if mode === 'overlay'}<label>Opacity {Math.round(opacity * 100)}%<input type="range" min="0.1" max="1" step="0.05" bind:value={opacity} /></label>{/if}
     {/if}
   </fieldset>

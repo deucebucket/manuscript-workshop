@@ -2,7 +2,7 @@
 pub mod inspector;
 mod library;
 pub mod page_data;
-mod records;
+pub(crate) mod records;
 mod settings;
 pub mod thumbs;
 

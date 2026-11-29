@@ -14,6 +14,8 @@ pub struct FindingRow {
 pub struct PageData {
     /// (layer name, layer), by name.
     pub texts: Vec<(String, TextLayer)>,
+    /// The record key of each text layer, by layer name (for writing a layer back).
+    pub text_keys: std::collections::HashMap<String, String>,
     pub annotations: Vec<Annotation>,
     pub findings: Vec<FindingRow>,
     /// Records that could not be read (shown, never fatal).
@@ -38,7 +40,10 @@ pub fn read(store: &Store, ms: &str, page: &str) -> Result<PageData, String> {
     for r in store.list_records(COLLECTION_TEXT, ms, Some(page)).map_err(|e| e.to_string())? {
         let name = r.key.split_once('@').map_or(r.key.as_str(), |(l, _)| l).to_string();
         match serde_json::from_value::<TextLayer>(r.body) {
-            Ok(t) => d.texts.push((name, t)),
+            Ok(t) => {
+                d.text_keys.insert(name.clone(), r.key.clone());
+                d.texts.push((name, t));
+            }
             Err(e) => d.problems.push(format!("text {}: {e}", r.key)),
         }
     }

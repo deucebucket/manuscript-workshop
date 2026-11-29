@@ -21,7 +21,7 @@ pub use tone::{auto_contrast, channel, gamma, grayscale, invert, red_free, Chann
 
 /// Version of the filter set (a plain name: letters, digits, `-`). Bump it whenever an
 /// algorithm, a parameter or the list changes.
-pub const VERSION: &str = "builtin-1";
+pub const VERSION: &str = "builtin-2";
 
 /// One filter of the set as a viewer lists it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,8 +40,23 @@ pub const GAMMA_BRIGHT: f32 = 0.6;
 /// Gamma of the `gamma-dark` filter (above 1 darkens the midtones, so faint marks get darker).
 pub const GAMMA_DARK: f32 = 1.8;
 
-/// The filters, in the order viewers list them.
+/// Clip limit of the `clahe-2-5` preset and of the first step of `manuscript-ink`.
+pub const CLAHE_PRESET_CLIP: f32 = 2.5;
+/// Tiles along the longer side for the presets (the usual 8 x 8 grid on a square image).
+pub const CLAHE_PRESET_TILES: u32 = 8;
+/// Gamma of the `manuscript-ink` preset's second step (above 1 darkens the midtones).
+pub const INK_GAMMA: f32 = 1.3;
+/// Unsharp mask of the `manuscript-ink` preset's last step: Gaussian radius and amount.
+pub const INK_SHARPEN: (f32, f32) = (1.5, 0.6);
+
+/// The id of the recommended default preset (listed first).
+pub const RECOMMENDED: &str = "manuscript-ink";
+
+/// The filters, in the order viewers list them. The two presets come first: `manuscript-ink`
+/// (the recommended one) and `clahe-2-5`.
 pub const FILTERS: &[FilterInfo] = &[
+    FilterInfo { id: "manuscript-ink", label: "Manuscript ink", group: "contrast", info: "The recommended preset for reading ink on parchment or paper: CLAHE with clip limit 2.5 on an 8 x 8 grid, then gamma 1.3 to darken faint strokes, then a light unsharp mask (radius 1.5 px, amount 0.6). Strokes get darker and crisper while the ground stays even." },
+    FilterInfo { id: "clahe-2-5", label: "CLAHE 2.5", group: "contrast", info: "Contrast-limited adaptive histogram equalisation of the lightness with clip limit 2.5 on an 8 x 8 grid (the common default of image tools). Each region gets its own contrast stretch; brings out faint marks in dark and light areas alike." },
     FilterInfo { id: "contrast", label: "Auto contrast", group: "contrast", info: "Auto levels: the darkest 0.5% of values become black and the brightest 0.5% white, the rest stretched linearly in between. Colours keep their balance." },
     FilterInfo { id: "local-contrast", label: "Local contrast", group: "contrast", info: "Contrast-limited adaptive histogram equalisation (CLAHE) of the lightness: each region of the image gets its own contrast stretch, limited so flat areas are not turned into noise, blended smoothly between regions. Brings out faint marks in dark and light areas alike." },
     FilterInfo { id: "sharpen", label: "Sharpen", group: "contrast", info: "Unsharp mask of the lightness (Gaussian radius 2 px, amount 1): edges and fine strokes get crisper." },
@@ -87,6 +102,8 @@ pub fn apply(id: &str, src: &RgbImage, out: &mut RgbImage) -> Result<(), FilterE
         return Err(FilterError::Size { src: src.dimensions(), out: out.dimensions() });
     }
     match id {
+        "manuscript-ink" => manuscript_ink(src, out),
+        "clahe-2-5" => local_contrast(src, out, preset_clahe()),
         "contrast" => auto_contrast(src, out),
         "local-contrast" => local_contrast(src, out, ClaheParams::default()),
         "sharpen" => unsharp_mask(src, out, 2.0, 1.0),
@@ -102,6 +119,21 @@ pub fn apply(id: &str, src: &RgbImage, out: &mut RgbImage) -> Result<(), FilterE
         other => return Err(FilterError::Unknown(other.to_string())),
     }
     Ok(())
+}
+
+/// The CLAHE parameters of the presets.
+pub fn preset_clahe() -> ClaheParams {
+    ClaheParams { clip_limit: CLAHE_PRESET_CLIP, tiles_long: CLAHE_PRESET_TILES, ..ClaheParams::default() }
+}
+
+/// The `manuscript-ink` preset: CLAHE 2.5 (8 x 8), gamma [`INK_GAMMA`], unsharp mask
+/// [`INK_SHARPEN`]. Needs one extra image (3 bytes per pixel) besides the sharpen buffers.
+pub fn manuscript_ink(src: &RgbImage, out: &mut RgbImage) {
+    let mut tmp = RgbImage::new(src.width(), src.height());
+    local_contrast(src, &mut tmp, preset_clahe());
+    gamma(&tmp, out, INK_GAMMA);
+    std::mem::swap(&mut tmp, out);
+    unsharp_mask(&tmp, out, INK_SHARPEN.0, INK_SHARPEN.1);
 }
 
 /// [`apply`] into a new image.
@@ -199,6 +231,20 @@ mod tests {
         for f in FILTERS {
             assert_eq!(apply_new(f.id, &src).unwrap(), apply_new(f.id, &src).unwrap(), "{}", f.id);
         }
+    }
+
+    #[test]
+    fn presets_come_first_and_differ_from_the_plain_filters() {
+        assert_eq!(FILTERS[0].id, RECOMMENDED);
+        assert_eq!((FILTERS[1].id, FILTERS[1].label), ("clahe-2-5", "CLAHE 2.5"));
+        let src = testimg::noise(400, 300, 60, 200, 5);
+        let ink = apply_new("manuscript-ink", &src).unwrap();
+        let clahe = apply_new("clahe-2-5", &src).unwrap();
+        assert_ne!(ink, clahe, "the ink preset is more than CLAHE");
+        assert_ne!(clahe, apply_new("local-contrast", &src).unwrap(), "a different grid than local contrast");
+        // gamma above 1 darkens: the ink preset's mean is below CLAHE's
+        let mean = |i: &RgbImage| i.as_raw().iter().map(|&v| v as u64).sum::<u64>() as f64 / i.as_raw().len() as f64;
+        assert!(mean(&ink) < mean(&clahe), "{} vs {}", mean(&ink), mean(&clahe));
     }
 
     #[test]

@@ -262,17 +262,11 @@ pub(crate) async fn delete_page_overlay(
 
 /// Font format from its first bytes, as (extension, media type).
 pub(crate) fn sniff_font(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
-    match bytes.get(..4)? {
-        [0, 1, 0, 0] | b"true" => Some(("ttf", "font/ttf")),
-        b"OTTO" => Some(("otf", "font/otf")),
-        b"wOFF" => Some(("woff", "font/woff")),
-        b"wOF2" => Some(("woff2", "font/woff2")),
-        _ => None,
-    }
+    crate::fontpack::sniff(bytes)
 }
 
 fn font_dir(state: &AppState, m: &str) -> std::path::PathBuf {
-    state.cfg.library_dir.join("manuscripts").join(m).join("font")
+    crate::fontpack::font_dir(&state.cfg.library_dir, m)
 }
 
 /// Which font of a manuscript: the default (record key `font`) or a named variant (`font.<variant>`),

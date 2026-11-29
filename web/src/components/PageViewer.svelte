@@ -10,6 +10,8 @@
   import { viewEnabled } from '../lib/features';
   import { autogrow } from '../lib/autogrow';
   import { vt } from '../lib/viewtools.svelte';
+  import { fitLine } from '../lib/fitline';
+  import { measure } from '../lib/viewerbar';
   import { feat } from '../lib/featurestore.svelte';
   import { allowedLayers, chatLabel } from '../lib/features';
   import { fieldRows, templateFor } from '../lib/palette';
@@ -91,6 +93,49 @@
     return toNormalized(px.x, px.y, imgW, imgH);
   }
 
+  // Measure tool: a drag draws a line between two image points; length and angle are read off it.
+  // The points are kept in image pixels, so the line stays on the page through zoom, pan and rotation.
+  let mA = $state<Pt | null>(null), mB = $state<Pt | null>(null);
+  let mTick = $state(0);
+  const imgPt = (clientX: number, clientY: number): Pt => {
+    const r = host.getBoundingClientRect();
+    const y = vt.flipV ? r.height - (clientY - r.top) : clientY - r.top;
+    const vp = viewer.viewport.pointFromPixel(new OpenSeadragon.Point(clientX - r.left, y));
+    const px = viewer.world.getItemAt(0).viewportToImageCoordinates(vp);
+    return { x: px.x, y: px.y };
+  };
+  function wireMeasure(v: any) {
+    const el: HTMLElement = v.canvas;
+    let id: number | null = null;
+    v.addHandler('canvas-drag', (e: any) => { if (vt.measureOn) e.preventDefaultAction = true; });
+    v.addHandler('viewport-change', () => { if (mA) mTick++; });
+    v.addHandler('resize', () => { if (mA) mTick++; });
+    el.addEventListener('pointerdown', (e) => {
+      if (!vt.measureOn || id !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      id = e.pointerId;
+      try { el.setPointerCapture(id); } catch { /* ok */ }
+      mA = mB = imgPt(e.clientX, e.clientY);
+    });
+    el.addEventListener('pointermove', (e) => { if (e.pointerId === id) mB = imgPt(e.clientX, e.clientY); });
+    const end = (e: PointerEvent) => { if (e.pointerId === id) id = null; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+  $effect(() => { if (!vt.measureOn) { mA = null; mB = null; } });
+  const measured = $derived(mA && mB ? measure(mA, mB, imgW) : null);
+  const measureScreen = $derived.by(() => {
+    void mTick;
+    if (!viewer || !mA || !mB || !host) return null;
+    try {
+      const it = viewer.world.getItemAt(0);
+      const to = (p: Pt) => {
+        const q = viewer.viewport.viewportToViewerElementCoordinates(it.imageToViewportCoordinates(p.x, p.y));
+        return { x: q.x, y: vt.flipV ? host.clientHeight - q.y : q.y };
+      };
+      return { a: to(mA), b: to(mB) };
+    } catch { return null; }
+  });
+
   /** A long-press on the page, away from markers, adds a note there. */
   function wireLongPress() {
     const el: HTMLElement = viewer.canvas;
@@ -100,7 +145,7 @@
     const cancel = () => { clearTimeout(timer); down = null; };
     el.addEventListener('pointerdown', (e) => {
       touches.add(e.pointerId);
-      if (touches.size > 1 || (e.target as HTMLElement).closest('.marker') || (e.pointerType === 'mouse' && e.button !== 0)) return cancel();
+      if (vt.measureOn || touches.size > 1 || (e.target as HTMLElement).closest('.marker') || (e.pointerType === 'mouse' && e.button !== 0)) return cancel();
       const d = { x: e.clientX, y: e.clientY, t: performance.now() };
       down = d;
       timer = setTimeout(() => {
@@ -186,6 +231,7 @@
       ready = true;
       viewer = v;
       wireLongPress();
+      wireMeasure(v);
       if (pendingFocus) { flyTo(pendingFocus.region); pendingFocus = null; }
     });
     v.addHandler('open-failed', () => { hint = false; });
@@ -197,6 +243,8 @@
     const v = viewer;
     if (!v || !overlay || !textLayer) return;
     const made: { el: HTMLElement; tracker: any }[] = [];
+    const fitters: ResizeObserver[] = [];
+    void vt.textFit;
     const useFont = textLayer.font && fontFamily;
     for (const l of textLayer.lines) {
       if (!l.box) continue;
@@ -222,10 +270,30 @@
       const p0 = item.imageToViewportCoordinates(l.box.x * imgW, l.box.y * imgH);
       const p1 = item.imageToViewportCoordinates((l.box.x + l.box.w) * imgW, (l.box.y + l.box.h) * imgH);
       v.addOverlay({ element: el, location: new OpenSeadragon.Rect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y) });
+      // Fit the line to its box (or keep the font's natural size), again whenever the box is resized.
+      const fit = vt.textFit;
+      const fitNow = () => {
+        const bw = el.clientWidth, bh = el.clientHeight;
+        if (!bw || !bh) return;
+        // OpenSeadragon makes the overlay a block, so the line is an inline-block measured on its own.
+        span.style.transform = '';
+        span.style.fontSize = '20px';
+        const per = span.offsetWidth / 20;
+        const r = fitLine(per, bw - 4, bh, fit);
+        span.style.fontSize = `${r.size}px`;
+        el.style.lineHeight = `${bh}px`;
+        span.style.transform = r.scaleX === 1 ? '' : `scaleX(${r.scaleX})`;
+      };
+      const ro = new ResizeObserver(fitNow);
+      ro.observe(el);
+      // the manuscript font may arrive after the first measure
+      void document.fonts?.ready.then(fitNow);
+      fitters.push(ro);
       const tracker = new OpenSeadragon.MouseTracker({ element: el, clickHandler: (e: any) => { if (e.quick) onLine(l.n); } });
       made.push({ el, tracker });
     }
     return () => {
+      for (const f of fitters) f.disconnect();
       for (const m of made) { m.tracker.destroy(); try { v.removeOverlay(m.el); } catch { /* gone */ } }
     };
   });
@@ -817,7 +885,7 @@
        e.preventDefault();
        onDropTag(text.tag.trim(), text.template, pointerToNormalized(e.clientX, e.clientY));
      }}>
-  <div class="osd" style:left={symInset.left ? `${symInset.left}px` : null} style:right={symInset.right ? `${symInset.right}px` : null} style:filter={computedCssFilter} style:transform={vt.flipV ? 'scaleY(-1)' : null} bind:this={host} role="application" aria-label="Page image. Pinch or scroll to zoom, drag to pan. Press and hold to add a note."></div>
+  <div class="osd" style:left={symInset.left ? `${symInset.left}px` : null} style:right={symInset.right ? `${symInset.right}px` : null} style:filter={computedCssFilter} style:transform={vt.flipV ? 'scaleY(-1)' : null} class:measuring={vt.measureOn} bind:this={host} role="application" aria-label="Page image. Pinch or scroll to zoom, drag to pan. Press and hold to add a note."></div>
   {#if viewer}
     <NoteMarkers {viewer} imageW={imgW} imageH={imgH} {annotations} {selectedId} {onSelect} />
     <ItemMarkers {viewer} imageW={imgW} imageH={imgH} items={pageItems} links={allLinks} {selectedItemKey} onSelectItem={(k) => onSelectItem(selectedItemKey === k ? null : k)} />
@@ -842,6 +910,23 @@
          style:top={`${Math.max(115, Math.min((host?.clientHeight ?? 400) - 115, loupePos.y))}px`}>
       <canvas bind:this={loupeCanvas} width="220" height="220"></canvas>
       <span class="loupe-badge">{vt.loupeZoom}× · {Math.round(loupePos.nx * 100)}%,{Math.round(loupePos.ny * 100)}%{loupePos.glyph ? ` · ${loupePos.glyph}` : ''}</span>
+    </div>
+  {/if}
+  {#if vt.measureOn}
+    <svg class="measure-svg" data-test="measure-overlay" aria-hidden="true" style:left={symInset.left ? `${symInset.left}px` : null} style:right={symInset.right ? `${symInset.right}px` : null}>
+      {#if measureScreen}
+        <line x1={measureScreen.a.x} y1={measureScreen.a.y} x2={measureScreen.b.x} y2={measureScreen.b.y} stroke="#101010" stroke-width="4.5" stroke-linecap="round" opacity="0.55" />
+        <line x1={measureScreen.a.x} y1={measureScreen.a.y} x2={measureScreen.b.x} y2={measureScreen.b.y} stroke="#46d6c8" stroke-width="2" stroke-linecap="round" />
+        {#each [measureScreen.a, measureScreen.b] as pt}<circle cx={pt.x} cy={pt.y} r="4.5" fill="#46d6c8" stroke="#101010" stroke-width="1.5" />{/each}
+      {/if}
+    </svg>
+    <div class="spatial-card measure-card" data-test="measure-card" role="status">
+      {#if measured}
+        <strong>{Math.round(measured.px)} px · {measured.pctWidth.toFixed(1)}% of page width · {measured.deg.toFixed(1)}°</strong>
+        <small>Angle from horizontal, counter-clockwise positive. Esc clears.</small>
+      {:else}
+        <strong>Measure</strong><small>Drag from one point to another. Esc clears.</small>
+      {/if}
     </div>
   {/if}
   {#if vt.coneOn && spatialTarget}
@@ -1239,6 +1324,9 @@
     background: rgba(18, 14, 10, 0.92); color: var(--accent); border: 1px solid var(--line);
     border-radius: 999px; padding: 2px 8px; font: 700 0.68rem ui-monospace, monospace; white-space: nowrap;
   }
+  .measure-svg { position: absolute; top: 0; bottom: 0; left: 0; right: 0; width: auto; height: 100%; z-index: 5; pointer-events: none; overflow: visible; }
+  .measure-svg { width: 100%; }
+  .osd.measuring :global(.openseadragon-canvas) { cursor: crosshair; }
   .spatial-cone-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
   .spatial-card {
     position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 8;
@@ -1270,7 +1358,7 @@
     box-shadow: 0 0 0 2px #000, 0 0 18px 4px var(--focus); animation: pulse 1.1s ease-in-out 3;
   }
   :global(.text-line) { container-type: size; display: flex; align-items: center; background: rgba(250, 243, 225, 0.92); color: #1d150b; border: 1px solid rgba(120, 90, 30, 0.6); border-radius: 3px; overflow: hidden; cursor: pointer; }
-  :global(.text-line span) { font-size: 78cqh; line-height: 1; white-space: nowrap; padding: 0 0.2em; }
+  :global(.text-line span) { display: inline-block; vertical-align: middle; font-size: 78cqh; line-height: 1; white-space: nowrap; padding: 0 2px; transform-origin: left center; }
   :global(.text-line.flagged) { border-style: dashed; border-color: #b07a00; }
   :global(.text-line .g-miss) { font: 700 0.7em/1.3 system-ui, sans-serif; font-style: normal; color: #7a1f1f; background: #fbe4e0; border: 1px solid #a33; border-radius: 2px; padding: 0 0.15em; }
   :global(.text-line .g-bor) { font-style: normal; color: #b0620a; background: rgba(214, 140, 30, 0.3); border-radius: 2px; }

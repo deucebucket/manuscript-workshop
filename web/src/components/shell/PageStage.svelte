@@ -121,7 +121,7 @@
 
 <style>
   .pstage { position: absolute; inset: 0; display: flex; flex-direction: column; }
-  .area { position: relative; flex: 1; min-height: 0; display: flex; }
+  .area { position: relative; order: 1; flex: 1; min-height: 0; display: flex; }
   .viewer-slot { position: relative; flex: 1; min-width: 0; min-height: 0; background: var(--ws-color-sunken); }
   .text-slot { min-height: 0; min-width: 0; border-left: 1px solid var(--ws-color-border); background: var(--ws-color-surface); }
   .area.split .viewer-slot { flex: 0 0 calc((1 - var(--text-share)) * 100%); }
@@ -136,7 +136,7 @@
   .palette-slot :global(.pal) { flex: 1; border-radius: var(--ws-radius-xl) var(--ws-radius-xl) 0 0; }
   .tools-slot { position: absolute; z-index: 14; right: var(--ws-space-2); top: var(--ws-space-2); max-width: calc(100vw - 16px); max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; border-radius: var(--ws-radius-xl); }
   @media (max-width: 899px) {
-    .pstage { flex-direction: column-reverse; }
+    .pstage { flex-direction: column; }
     .area.split { flex-direction: column; }
     .area.split .viewer-slot { flex: 1 1 50%; }
     .area.split .text-slot { flex: 1 1 50%; border-left: 0; border-top: 1px solid var(--ws-color-border); }

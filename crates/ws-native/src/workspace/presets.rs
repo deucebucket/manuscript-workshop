@@ -20,7 +20,7 @@ pub fn build(name: &str, addons: &[String]) -> DockState<Panel> {
             // Page on the left, the text beside it, notes under the text, a narrow page list.
             let [viewer, _] = s.split_left(NodeIndex::root(), 0.16, vec![Panel::Library, Panel::Search]);
             let [_, text] = s.split_right(viewer, 0.55, vec![Panel::Transcription]);
-            let mut lower = vec![Panel::Notes, Panel::Layers, Panel::Inspector];
+            let mut lower = vec![Panel::Notes, Panel::Tags, Panel::Layers, Panel::Inspector];
             lower.extend(addon_tabs());
             s.split_below(text, 0.6, lower);
         }
@@ -39,7 +39,7 @@ pub fn build(name: &str, addons: &[String]) -> DockState<Panel> {
             let mut side = vec![Panel::Layers];
             side.extend(addon_tabs());
             let [_, right] = s.split_right(viewer, 0.78, side);
-            s.split_below(right, 0.55, vec![Panel::Inspector, Panel::Notes]);
+            s.split_below(right, 0.55, vec![Panel::Inspector, Panel::Notes, Panel::Tags, Panel::Items]);
         }
     }
     // The page has focus at start.

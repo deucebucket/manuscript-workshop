@@ -14,6 +14,8 @@ plugged in instead (see [An external renderer](#an-external-renderer)).
 
 | Id | Name | What it does |
 |---|---|---|
+| `manuscript-ink` | Manuscript ink (recommended) | The preset for reading ink on parchment or paper, listed first: CLAHE with clip limit 2.5 on an 8 x 8 grid, then gamma 1.3 (faint strokes darker), then a light unsharp mask (radius 1.5 px, amount 0.6). Strokes get darker and crisper while the ground stays even. |
+| `clahe-2-5` | CLAHE 2.5 | CLAHE of the lightness with clip limit 2.5 on an 8 x 8 grid, the common default of image tools. |
 | `contrast` | Auto contrast | Auto levels: the darkest 0.5% of values become black and the brightest 0.5% white, linear in between; one curve for all channels, so colours keep their balance. |
 | `local-contrast` | Local contrast | CLAHE (contrast-limited adaptive histogram equalisation) of the lightness: a grid of tiles (about 12 along the longer side), each with its own equalisation curve, bins clipped at 2.5 times the mean so flat areas are not turned into noise, curves blended bilinearly between tile centres. The colour channels move with the lightness. |
 | `sharpen` | Sharpen | Unsharp mask of the lightness: Gaussian blur of radius 2 px, the difference added once. |
@@ -25,7 +27,12 @@ plugged in instead (see [An external renderer](#an-external-renderer)).
 | `red-free` | Red-free | The green channel alone with a 0.5% contrast stretch: red and brown tones turn dark against a light ground. |
 | `channel-red`, `channel-green`, `channel-blue` | Red, Green, Blue channel | One channel alone, as gray. |
 
-The set has a version (`builtin-1`), part of every cache key: when an algorithm or a parameter
+The two presets come first in every filter picker, under "Presets", with Manuscript ink marked as
+the recommended one. Their names and order come from `design/viewer-toolbar.json`, which both apps
+read. A reader who wants every page to open through Manuscript ink sets it in the native app's
+Settings ("Open pages with"); the default stays the original image.
+
+The set has a version (`builtin-2`), part of every cache key: when an algorithm or a parameter
 changes, the version changes and pages are rendered again on their next view.
 
 ### Rendering, caching and cost
@@ -41,7 +48,7 @@ the decoded page and one filter output (3 bytes per pixel each) plus the tile bu
 levels. Measured on a synthetic 6000 x 8000 page (48 megapixels) on a busy 16-core machine
 (`cargo run --release -p ws-api --example filters_bench -- 6000 8000`): the filters themselves
 take 0.03 to 1.5 s each (sharpen and false colour are the slowest), the whole render with the
-tiles of all 12 layers about two minutes, almost all of it building tile pyramids, at a peak of
+tiles of all 14 layers about two minutes, almost all of it building tile pyramids, at a peak of
 750 MB resident. Memory grows with the page size, roughly 16 bytes per pixel.
 
 `ws layers prerender` renders the filters named in `[layers] prerender` for every page ahead of
@@ -68,14 +75,14 @@ meanwhile; the strip fills in when it is done.
 
 *Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).*
 
-The picker at the top-left of the viewer chooses the layer the page is shown through
+The filter picker on the view toolbar (floating over the page) chooses the layer the page is shown through
 (**Original** is the page itself). **Compare** splits the view into two layers; drag the
 divider to wipe between them and pick the right-hand layer in the second list. The status bar
 says which layer is shown, and while a page is being rendered.
 
 | Keys | Command |
 |---|---|
-| `]` / `[` | Next / previous filter |
+| `.` / `,` | Next / previous filter (the brackets rotate the page, as in the browser UI) |
 | `0` | Show original |
 | C | Compare filters (split view) |
 | | Swap compared filters (palette) |
