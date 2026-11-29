@@ -5,11 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
-# The optional tools (`src/extras.rs`) are not in every source tree; a tree without them does not
-# declare the feature, and this keeps its `cfg`s known to the lint.
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("extras"))'] }
-
 [features]
 default = []
 

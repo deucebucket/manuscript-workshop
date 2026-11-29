@@ -6,7 +6,7 @@
 //! ```
 //!
 //! Each part is the body of the route it stands for (`/pages/{p}`, `/annotations`, `/overlays`,
-//! `/text`, `/counts`); a build with extras adds theirs (see `extras`). A part is `null` when
+//! `/text`, `/counts`); a build with optional modules adds theirs. A part is `null` when
 //! `GET /api/features` turns its view off; `?parts=annotations,overlays` asks for only the listed parts (the page detail
 //! always comes) and the others are `null`. The response carries an `ETag` of its body and
 //! `Cache-Control: private, no-cache`, so a revisit with `If-None-Match` costs a 304.
@@ -27,8 +27,6 @@ const CORE_PARTS: [&str; 4] = ["annotations", "overlays", "texts", "counts"];
 pub(crate) fn parts() -> Vec<&'static str> {
     #[allow(unused_mut)]
     let mut out = CORE_PARTS.to_vec();
-    #[cfg(feature = "extras")]
-    out.extend_from_slice(crate::extras::BUNDLE_PARTS);
     out
 }
 
@@ -78,11 +76,6 @@ pub(crate) async fn bundle(
         "texts": texts?,
         "counts": counts?,
     });
-    #[cfg(feature = "extras")]
-    for part in crate::extras::BUNDLE_PARTS {
-        let v = if on(part) { Some(to_value(crate::extras::bundle_part(state.clone(), m.clone(), p.clone(), part).await)?) } else { None };
-        body[*part] = json!(v);
-    }
     let bytes = serde_json::to_vec(&body).map_err(|e| ApiError::internal("bundle", e))?;
     let digest = Sha256::digest(&bytes);
     let etag = format!("\"b-{}\"", digest[..12].iter().map(|b| format!("{b:02x}")).collect::<String>());

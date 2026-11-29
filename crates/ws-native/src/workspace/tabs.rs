@@ -42,7 +42,14 @@ impl Tabs<'_> {
         let ctx = ui.ctx().clone();
         // the view toolbar as a row above the page
         use crate::viewtools::BarPlace;
-        let place = app.tools.conf.place;
+        /// Viewer height (points) under which the unmoved floating bar docks above the page.
+        const SHORT_VIEWER: f32 = 720.0;
+        // A floating bar never moved by hand docks above the page in a short viewer, so it does
+        // not cover the page's top lines (it floats again when there is room, or once dragged).
+        let place = match app.tools.conf.place {
+            BarPlace::Float if app.tools.conf.pos.is_none() && ui.available_height() < SHORT_VIEWER => BarPlace::Top,
+            p => p,
+        };
         if app.tools.conf.visible && place == BarPlace::Top {
             app.view_bar_row(ui);
         }

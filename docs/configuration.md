@@ -76,7 +76,8 @@ set renders them in-process, with no program and no network. The table changes t
 | `cache_dir` | `<data_dir>/layers` | Where renderings and their tiles are cached (shared with the native app) |
 | `max_concurrent` | `1` | Pages rendered at once (1-8) |
 | `timeout_s` | `900` | An external render running longer is killed; a built-in one is given up between two filters |
-| `prerender` | `[]` | Layer ids rendered first (a quick partial rendering) and by `ws layers prerender`; also the browser's filter list. Re-read on SIGHUP |
+| `prerender` | `[]` | Layer ids rendered first (a quick partial rendering) and by `ws layers prerender`; also the browser's filter list. Empty: the two presets are rendered first with the built-in set. Re-read on SIGHUP |
+| `max_cache_mb` | `20480` | Size limit of the layers cache in MB (0: no limit). After each render the renderings of the pages looked at longest ago are removed until the cache fits; `ws layers usage` and `ws layers clear` show and empty it |
 
 `[views] filters = false` hides the browser's Filters screen without turning the layers off.
 

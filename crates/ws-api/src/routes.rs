@@ -8,7 +8,7 @@ use tower_http::trace::TraceLayer;
 
 /// Routes that are identical on both listeners.
 fn api_routes() -> Router<AppState> {
-    let router = Router::new()
+    Router::new()
         .route("/api/manuscripts", get(routes_library::list_manuscripts))
         .route("/api/manuscripts/{m}/pages", get(routes_library::list_pages))
         .route("/api/manuscripts/{m}/pages/{p}", get(routes_library::get_page))
@@ -74,6 +74,7 @@ fn api_routes() -> Router<AppState> {
             "/api/manuscripts/{m}/font",
             get(routes_records::get_font)
                 .put(routes_records::put_font)
+                .delete(routes_records::delete_font)
                 .layer(DefaultBodyLimit::max(routes_records::MAX_FONT_BYTES)),
         )
         .route("/api/manuscripts/{m}/font/info", get(routes_records::font_info))
@@ -101,10 +102,7 @@ fn api_routes() -> Router<AppState> {
         .route("/api/{*rest}", any(error::unknown_route))
         .route("/iiif/{m}/{p}/{*path}", get(static_files::tile))
         .route("/iiif-layers/{m}/{p}/{key}/{layer}/{*path}", get(layers::tile))
-        .route("/tiles/{m}/{p}/{version}/{*path}", get(routes_tiles::tile));
-    #[cfg(feature = "extras")]
-    let router = router.merge(extras::api_routes());
-    router
+        .route("/tiles/{m}/{p}/{version}/{*path}", get(routes_tiles::tile))
 }
 
 /// `GET /api/me`: who the caller is, as written on their notes.
@@ -147,12 +145,11 @@ pub fn browser_router(state: AppState) -> Router {
         .route("/api/chat/{id}/messages", post(routes_chat::send))
         .route("/", get(static_files::web_index))
         .route("/{*path}", get(static_files::web_file));
-    #[cfg(feature = "extras")]
-    let web_app = web_app.merge(extras::browser_routes());
     guarded(web_app, state, Listener::Browser)
 }
 
 /// For the loopback agent listener: identity from a bearer token.
 pub fn agent_router(state: AppState) -> Router {
-    guarded(api_routes(), state, Listener::Agent)
+    let router = api_routes();
+    guarded(router, state, Listener::Agent)
 }

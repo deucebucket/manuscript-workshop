@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildCommands, type Actions, type AppCtx } from './appcommands';
 import { Registry } from './commands';
 import { FALLBACK, parseFeatures } from './features';
-import { BAR_ITEMS, barItems, clampBar, defaultBarPos, FILTER_PRESETS, measure, parsePrefs } from './viewerbar';
+import { BAR_ITEMS, barItems, clampBar, defaultBarPos, FILTER_PRESETS, measure, otherLayers, presetEntries, parsePrefs } from './viewerbar';
 
 const actions = () => new Proxy({}, { get: () => vi.fn() }) as unknown as Actions;
 const ctx = (over: Partial<AppCtx> = {}): AppCtx => ({
@@ -82,5 +82,19 @@ describe('bar position', () => {
     expect(parsePrefs(() => 'nonsense')).toEqual({ place: 'float', pos: null, autoHide: false });
     expect(parsePrefs((k) => (k === 'ws-vbar-autohide' ? '1' : null)).autoHide).toBe(true);
     expect(parsePrefs((k) => (k === 'ws-vbar-pos' ? '{bad' : null)).pos).toBeNull();
+  });
+});
+
+describe('filter picker presets', () => {
+  it('always lists every preset, even before any layer is rendered', () => {
+    const e = presetEntries([]);
+    expect(e.map((p) => p.id)).toEqual(FILTER_PRESETS.map((p) => p.id));
+    expect(e.every((p) => !p.rendered)).toBe(true);
+    expect(e.find((p) => p.recommended)?.label).toMatch(/Manuscript ink/);
+  });
+  it('marks a preset rendered once its layer exists and keeps the others out of the preset list', () => {
+    const layers = [{ id: 'clahe-2-5' }, { id: 'erasure' }, { id: 'original' }];
+    expect(presetEntries(layers).filter((p) => p.rendered).map((p) => p.id)).toEqual(['clahe-2-5']);
+    expect(otherLayers(layers).map((l) => l.id)).toEqual(['erasure']);
   });
 });

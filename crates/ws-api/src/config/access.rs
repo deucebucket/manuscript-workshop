@@ -7,23 +7,18 @@ use ws_core::Author;
 
 /// The identity header proxy mode reads when `proxy_login_header` is not set. A local-first build
 /// has none: proxy mode then needs `proxy_login_header`.
-#[cfg(feature = "legacy-defaults")]
-pub const DEFAULT_LOGIN_HEADER: Option<&str> = Some(super::legacy::LOGIN_HEADER);
 /// The identity header proxy mode reads when `proxy_login_header` is not set. A local-first build
 /// has none: proxy mode then needs `proxy_login_header`.
-#[cfg(not(feature = "legacy-defaults"))]
 pub const DEFAULT_LOGIN_HEADER: Option<&str> = None;
 
 /// The views `GET /api/features` reports in every build, in order. `import` is always on and not
-/// listed here; a build with extras adds its own (see [`view_names`]).
+/// listed here; a build with optional modules adds its own (see [`view_names`]).
 pub const VIEW_NAMES: &[&str] = &["lab", "findings", "chat", "filters", "counts", "addons"];
 
-/// Every view this build knows: [`VIEW_NAMES`] and the views of the extras, if compiled in.
+/// Every view this build knows: [`VIEW_NAMES`] and the views of optional modules, if compiled in.
 pub fn view_names() -> Vec<&'static str> {
     #[allow(unused_mut)]
     let mut out = VIEW_NAMES.to_vec();
-    #[cfg(feature = "extras")]
-    out.extend_from_slice(crate::extras::VIEWS);
     out
 }
 
@@ -39,12 +34,6 @@ impl<'de> Deserialize<'de> for ViewsConfig {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         #[allow(unused_mut)]
         let mut map = BTreeMap::<String, bool>::deserialize(d)?;
-        #[cfg(feature = "legacy-defaults")]
-        for (old, new) in super::legacy::VIEW_ALIASES {
-            if let Some(v) = map.remove(*old) {
-                map.entry((*new).to_string()).or_insert(v);
-            }
-        }
         Ok(ViewsConfig(map))
     }
 }
@@ -65,8 +54,6 @@ impl ViewsConfig {
 pub(super) fn known_view_keys() -> Vec<&'static str> {
     #[allow(unused_mut)]
     let mut out = view_names();
-    #[cfg(feature = "legacy-defaults")]
-    out.extend(super::legacy::VIEW_ALIASES.iter().map(|(old, _)| *old));
     out
 }
 
@@ -74,23 +61,19 @@ pub(super) fn default_local_user() -> String {
     "me".to_string()
 }
 
-/// `local_mode` when the key is left out: off in a build with `legacy-defaults` (configs written
-/// before the key existed), on in a local-first build.
+/// `local_mode` when the key is left out (local-first: on).
 pub(super) fn default_local_mode() -> bool {
-    !cfg!(feature = "legacy-defaults")
+    true
 }
 
 /// `date_cutoff` when the key is left out: none in a generic build.
 pub(super) fn default_date_cutoff() -> Option<i32> {
-    #[cfg(feature = "legacy-defaults")]
-    return Some(super::legacy::DATE_CUTOFF);
-    #[cfg(not(feature = "legacy-defaults"))]
     None
 }
 
-/// `agent_api` when the key is left out: on with `legacy-defaults`, off in a local-first build.
+/// `agent_api` when the key is left out (local-first: off).
 pub(super) fn default_agent_api() -> bool {
-    cfg!(feature = "legacy-defaults")
+    false
 }
 
 /// Headers that must never carry an identity: the proxy cannot be trusted to strip them.

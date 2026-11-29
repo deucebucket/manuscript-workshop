@@ -30,6 +30,7 @@ origin, `404`, `409` with `"error": "stale_image"` and the current image hash,
 | `/api/manuscripts/{m}/pages/{p}/text/{layer}` | PUT | write one text layer of a page |
 | `/api/manuscripts/{m}/findings`, `.../findings/{key}` | GET, PUT, DELETE | findings (versioned) |
 | `/api/manuscripts/{m}/pages/{p}/overlays`, `.../overlays/{layer}` | GET, PUT, DELETE | vector overlay layers |
+| `/api/manuscripts/{m}/font`, `.../font/info`, `.../font/variants` | GET, PUT, DELETE | the manuscript's fonts, see [below](#manuscript-fonts) |
 | `/api/manuscripts/{m}/items`, `/links` | GET, PUT, DELETE | saved crops and links between them |
 | `/api/manuscripts/{m}/symbols`, `/compositions`, `/equations` | GET, PUT | symbol sets and compositions |
 | `/api/manuscripts/{m}/notes/export` | GET | all notes of a manuscript |
@@ -43,3 +44,31 @@ drawn on. Every write is recorded in the append-only event log with its author.
 
 The authoritative list is the router in `crates/ws-api/src/lib.rs`; the MCP
 tools in [mcp.md](mcp.md) wrap the most useful ones.
+
+## Manuscript fonts
+
+A manuscript's fonts (the default and named variants) are files under the library, one record each.
+
+| Request | What |
+|---|---|
+| `PUT /api/manuscripts/{m}/font?variant=&label=&family=&hand=&borrowed=` | upload a font (the request body is the file, at most 4 MB) |
+| `GET /api/manuscripts/{m}/font?variant=` | the font file (`?v=<sha256 prefix>` makes it cacheable for good) |
+| `GET /api/manuscripts/{m}/font/info?variant=` | its record, or 404 |
+| `GET /api/manuscripts/{m}/font/variants` | every font, without the files, the default first |
+| `DELETE /api/manuscripts/{m}/font?variant=` | remove a font (204; 404 when there is none) |
+
+Query values: `variant` is 1-40 of `A-Z a-z 0-9 _ -` (left out or `default`: the default font; a
+variant named `alpha_<id>` belongs to the alternative alphabet `alpha_<id>`); `label` (up to 120
+bytes) is the name people see; `family` (up to 80) the font's family name; `hand` (up to 20) the
+scribe the font was made for, which lets the browser's text pane offer **Read as one scribe**;
+`borrowed` (up to 2,000) the characters that font has only as shapes taken from another hand,
+which the text pane tints, with a note, so they are not mistaken for that scribe's own.
+
+Every upload is checked before it is stored (`ws font check FILE` runs the same check): the
+format by its first bytes (TTF, OTF, WOFF or WOFF2), a table directory inside the file with no
+overlapping or repeated tables (at most 128), every table at most 16 MB and the unpacked font at
+most 20 MB (a WOFF is unpacked to check it), then a parse with a character map, sane metrics and
+glyph outlines that draw. A file that fails is refused with `400` and the reason. WOFF2 is
+checked at its header only; the browser's own font check does the rest, and the native app does
+not load WOFF2. Fonts stored before these checks existed are checked again when they are loaded,
+and one that fails is skipped with a message, never installed.

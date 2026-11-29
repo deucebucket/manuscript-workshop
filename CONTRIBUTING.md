@@ -70,6 +70,18 @@ To contribute an add-on to this repository (under `addons/`):
   sure it builds for `wasm32-unknown-unknown`.
 - Handle every event without panicking: a trap disables the add-on.
 
+## Extension points
+
+The tree has two optional hooks for modules that are not part of this
+repository; a build without them needs no change:
+
+- `web/src/lib/extras.ts` looks for extra views and page tools in
+  `web/src/extras/<name>/index.ts` with `import.meta.glob`. There is no such
+  folder here, so it finds nothing and the app offers only the generic tools.
+- The Rust crates declare no optional features. Keep it that way in pull
+  requests: a feature that only part of the code knows about cannot be tested
+  here.
+
 ## Reporting bugs and security issues
 
 Use the issue templates for bugs and feature ideas. Report security problems

@@ -4,6 +4,7 @@ mod cmd_agent;
 mod cmd_add;
 mod cmd_pick;
 mod cmd_backup;
+mod cmd_font;
 mod cmd_import;
 mod cmd_layers;
 mod cmd_search;
@@ -63,9 +64,12 @@ enum Command {
     Remove(cmd_add::RemoveArgs),
     /// Build the tile pyramids of a manuscript's pages.
     Tiles(cmd_tiles::Args),
-    /// Image layers (filters): pre-render the configured layers for every page.
+    /// Image layers (filters): pre-render the configured layers, show or clear the cache.
     #[command(subcommand)]
     Layers(cmd_layers::Command),
+    /// Manuscript fonts: list, check, add or remove a manuscript's fonts.
+    #[command(subcommand)]
+    Font(cmd_font::Command),
     /// Sandboxed add-ons: list them and approve or revoke what they may do.
     #[command(subcommand)]
     Addon(cmd_addon::Command),
@@ -185,6 +189,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         Command::Remove(a) => cmd_add::remove(&ctx, a),
         Command::Tiles(a) => cmd_tiles::run(&ctx, a),
         Command::Layers(c) => cmd_layers::run(ctx, c),
+        Command::Font(c) => cmd_font::run(&ctx, c),
         Command::Addon(c) => cmd_addon::run(&ctx, c),
         Command::Agent(c) => cmd_agent::run(&ctx, c),
         Command::Backup(a) => cmd_backup::backup(&ctx, a),

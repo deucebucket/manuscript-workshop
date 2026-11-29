@@ -8,7 +8,7 @@
   `--- page <label> ---` markers, also CC0.
 
 ```sh
-ws import-folder --slug sample --title "Sample codex" --dir samples/sample-codex
+ws import samples/sample-codex --slug sample --title "Sample codex"
 ws tiles --slug sample
 ws import-text sample samples/sample-codex.txt --layer transcription
 ```

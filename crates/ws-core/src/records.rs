@@ -77,8 +77,9 @@ pub struct Finding {
     #[serde(default)]
     pub tags: Vec<String>,
     pub status: FindingStatus,
-    /// Batch label (free text, up to 64 bytes).
-    #[serde(default)]
+    /// Batch label: free text (up to 64 bytes) that groups findings written together. Both
+    /// clients show it as "batch …". Stored as `round` for compatibility; `batch` is accepted too.
+    #[serde(default, alias = "batch")]
     pub round: Option<String>,
     /// Optional area on the page image; needs a page.
     #[serde(default)]
@@ -190,6 +191,10 @@ impl TextLayer {
                 if !box_ok(b) {
                     return Err(format!("line {} box is outside the page", l.n));
                 }
+                // a line box has an area (a zero box cannot be drawn over the image or clicked)
+                if b.w <= 0.0 || b.h <= 0.0 {
+                    return Err(format!("line {} box has no width or height", l.n));
+                }
             }
             if l.conf.is_some_and(|c| !conf_ok(c)) {
                 return Err(format!("line {} conf must be between 0 and 1", l.n));
@@ -268,6 +273,10 @@ mod tests {
             {"n": "1", "text": "x", "box": {"x": 0.5, "y": 0.1, "w": 0.8, "h": 0.05}}
         ]})).unwrap();
         assert!(off.validate().is_err());
+        for (w, h) in [(0.0, 0.05), (0.5, 0.0), (0.0, 0.0)] {
+            let zero: TextLayer = serde_json::from_value(json!({"label": "D", "lines": [{"n": "1", "text": "x", "box": {"x": 0.1, "y": 0.1, "w": w, "h": h}}]})).unwrap();
+            assert!(zero.validate().is_err(), "a box of {w} x {h} has no area");
+        }
     }
 
     #[test]

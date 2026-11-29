@@ -19,6 +19,15 @@ export const FILTER_PRESETS = spec.filter_presets as FilterPreset[];
 export const DEFAULT_PLACE = spec.default_place as BarPlace;
 export const AUTO_HIDE_MS = spec.auto_hide_ms as number;
 
+/** The picker's presets: always all of them, first (docs/filters.md), each saying whether its layer is already rendered. */
+export function presetEntries(layers: { id: string }[], presets: FilterPreset[] = FILTER_PRESETS): (FilterPreset & { rendered: boolean })[] {
+  return presets.map((p) => ({ ...p, rendered: layers.some((l) => l.id === p.id) }));
+}
+/** Rendered layers that are not presets (listed after the live filters). */
+export function otherLayers<T extends { id: string }>(layers: T[], presets: FilterPreset[] = FILTER_PRESETS): T[] {
+  return layers.filter((l) => l.id !== 'original' && !presets.some((p) => p.id === l.id));
+}
+
 interface CtxLike { pageOpen: boolean; hasLines: boolean; features: { views: Record<string, boolean | undefined> } }
 interface CmdLike<C> { when?: (c: C) => boolean }
 

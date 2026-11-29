@@ -250,6 +250,13 @@ impl NativeApp {
                     }
                     r.next();
                 }
+                Step::RemoveFont(variant) => {
+                    let Some(m) = self.manuscripts.get(self.ms).map(|m| m.slug.clone()) else { return bad("no manuscript".into()) };
+                    if let Err(e) = self.fonts.remove(&m, &variant) {
+                        return bad(format!("remove font {variant}: {e}"));
+                    }
+                    r.next();
+                }
                 Step::AssertChecked(id) => {
                     if self.registry.get(&id).and_then(|c| c.is_checked(&self.cmd_ctx)) != Some(true) {
                         return bad(format!("{id} is not on"));

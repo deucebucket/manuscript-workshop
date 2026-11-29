@@ -40,6 +40,8 @@ export const vt = $state({
   aiCropping: false,
   /** Filter layers the server renders for the open page (filled by the viewer). */
   serverLayers: [] as { id: string; label: string }[],
+  /** Progress of a server render started by picking a filter: a short note, and whether it failed. */
+  layerNote: null as null | { text: string; error: boolean },
   /** Commands the viewer runs itself (zoom, fit, send view): bumped nonce + name. */
   request: null as null | { name: 'zoom-in' | 'zoom-out' | 'fit' | 'send-view'; nonce: number },
 });

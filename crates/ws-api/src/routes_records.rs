@@ -260,11 +260,6 @@ pub(crate) async fn delete_page_overlay(
 
 // --------------------------------------------------------------------- font
 
-/// Font format from its first bytes, as (extension, media type).
-pub(crate) fn sniff_font(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
-    crate::fontpack::sniff(bytes)
-}
-
 fn font_dir(state: &AppState, m: &str) -> std::path::PathBuf {
     crate::fontpack::font_dir(&state.cfg.library_dir, m)
 }
@@ -313,7 +308,14 @@ pub(crate) async fn put_font(
     let key = font_key(&q.variant)?;
     let (label, family, hand) = (meta_text("label", &q.label, 120)?, meta_text("family", &q.family, 80)?, meta_text("hand", &q.hand, 20)?);
     let borrowed = meta_text("borrowed", &q.borrowed, 2000)?;
-    let (ext, media) = sniff_font(&bytes).ok_or_else(|| ApiError::BadRequest("not a TTF, OTF, WOFF or WOFF2 font".into()))?;
+    // Check the font before it is stored: a damaged or hostile file (truncated, tables outside the
+    // file or overlapping, a WOFF that would unpack past the caps) is refused with the reason.
+    let check_bytes = bytes.clone();
+    let checked = tokio::task::spawn_blocking(move || crate::fontcheck::check(&check_bytes))
+        .await
+        .map_err(|e| ApiError::internal("font check", e))?
+        .map_err(|e| ApiError::BadRequest(format!("not a usable font: {e}")))?;
+    let (ext, media) = (checked.kind.ext(), checked.kind.media_type());
     let sha = {
         use sha2::{Digest, Sha256};
         let d = Sha256::digest(&bytes);
@@ -339,6 +341,23 @@ pub(crate) async fn put_font(
     let body = json!({"file": format!("{sha}.{ext}"), "media_type": media, "sha256": sha, "bytes": bytes.len(),
                       "variant": variant, "label": label, "family": family, "hand": hand, "borrowed": borrowed});
     Ok(Json(put(&state, author, COLLECTION_FONT, m, key, None, body).await?))
+}
+
+/// `DELETE /api/manuscripts/{m}/font?variant=`: remove a font (the default, or a named variant).
+pub(crate) async fn delete_font(
+    State(state): State<AppState>,
+    Identity(author): Identity,
+    Path(m): Path<String>,
+    query: Result<Query<FontQuery>, axum::extract::rejection::QueryRejection>,
+) -> ApiResult<StatusCode> {
+    let Query(q) = query.map_err(|e| ApiError::BadRequest(e.body_text()))?;
+    let key = font_key(&q.variant)?;
+    require_manuscript(&state.store, &m).await?;
+    let (store, mm, kk) = (state.store.clone(), m.clone(), key.clone());
+    if blocking(move || store.get_record(COLLECTION_FONT, &mm, &kk)).await?.is_none() {
+        return Err(ApiError::not_found("no such font for this manuscript"));
+    }
+    delete_in(&state, author, COLLECTION_FONT, m, key).await
 }
 
 pub(crate) async fn get_font(

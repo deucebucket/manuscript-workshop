@@ -51,8 +51,22 @@ take 0.03 to 1.5 s each (sharpen and false colour are the slowest), the whole re
 tiles of all 14 layers about two minutes, almost all of it building tile pyramids, at a peak of
 750 MB resident. Memory grows with the page size, roughly 16 bytes per pixel.
 
-`ws layers prerender` renders the filters named in `[layers] prerender` for every page ahead of
-time; the rest are rendered on request.
+The two presets are rendered first and on their own: picking Manuscript ink or CLAHE 2.5 on a page
+not yet rendered makes just those two (a quick partial rendering); the other twelve are rendered
+when one of them is asked for (in the Filters screen, **More filters**, or by picking
+one). `[layers] prerender` names a different first set.
+
+**Disk.** The cache holds the tile pyramid of every filter: roughly as many bytes as the page has
+pixels per filter, about 600 MB for a 50-megapixel page through all 14 filters (measured: 578 MB
+for 6160 x 8272 pixels), and about 85 MB for the two presets alone. A 300-page manuscript of that
+size looked at through every filter would need about 170 GB, so the cache has a limit:
+`[layers] max_cache_mb` (default 20480, that is 20 GB; 0 turns the limit off). After each render
+the renderings of the pages looked at longest ago are removed until the cache fits; they are
+made again when next looked at. `ws layers usage` shows the cache per manuscript and its limit,
+`ws layers clear --manuscript <m> [--page <p>]` (or `--all`) empties it.
+
+`ws layers prerender` renders the first set (the presets, or `[layers] prerender`) for every page
+ahead of time; the rest are rendered on request.
 
 ## In the browser UI
 
@@ -117,6 +131,7 @@ Without a `[layers]` table the built-in set is on. All keys are optional:
 # max_concurrent = 1       # pages rendered at once (1-8)
 # timeout_s = 900          # a render running longer is given up
 # prerender = ["local-contrast", "invert"]   # rendered first and by `ws layers prerender`; the browser's filter list
+# max_cache_mb = 20480     # cache size limit (0: none); least recently viewed pages go first
 ```
 
 `[views] filters = false` hides the Filters screen of the browser UI while leaving the layers

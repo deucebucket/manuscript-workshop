@@ -32,9 +32,9 @@ updates. Svelte 5, Vite, TypeScript, vitest. No UI framework.
   route (an older server) only the generic tools are shown.
 - **Optional extras.** Views and page tools that are not part of the generic app live in
   `src/extras/<name>/index.ts`; `src/lib/extras.ts` finds them with `import.meta.glob` and the
-  rest of the app only asks it (views, page tools, an in-place repair dialog, extra search
-  results, extra Explore task kinds, symbol-set grouping). A build without `src/extras/` offers
-  none of them and needs no other change.
+  rest of the app only asks it (extra views, page tools, panel sections, search results). This
+  is an extension point: the generic build has no `src/extras/` folder, offers none of them and
+  needs no other change.
 - **Offline.** The image on screen always belongs to the page in the title; a page never opened
   on this device shows an offline card and opens by itself when the connection returns. The
   service worker keeps the library lists from the first visit.

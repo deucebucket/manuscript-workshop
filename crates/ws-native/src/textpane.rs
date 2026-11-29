@@ -224,6 +224,13 @@ impl NativeApp {
             if ui.button(format!("{}  Add font…", ic::PLUS)).on_hover_text("Load a TTF, OTF or WOFF font for this manuscript's script").clicked() {
                 self.fonts.pick(&m);
             }
+            if let Some(f) = font.as_ref().filter(|_| want_font) {
+                let broken = self.fonts.problem(&m, f).is_some();
+                let label = if broken { format!("{}  Remove this font", ic::TRASH) } else { format!("{}  Remove", ic::TRASH) };
+                if ui.button(label).on_hover_text(format!("Remove the font \"{}\" from this manuscript (the text shows in the app's font again)", f.name())).clicked() {
+                    self.fonts.message = Some(self.fonts.remove(&m, &f.variant));
+                }
+            }
         });
         // the display controls on their own row, the sliders sized to the panel so nothing overflows it
         let has_boxes = layer.lines.iter().any(|l| l.r#box.is_some());

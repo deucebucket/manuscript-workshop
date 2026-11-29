@@ -124,6 +124,8 @@
   .area { position: relative; order: 1; flex: 1; min-height: 0; display: flex; }
   .viewer-slot { position: relative; flex: 1; min-width: 0; min-height: 0; background: var(--ws-color-sunken); }
   .text-slot { min-height: 0; min-width: 0; border-left: 1px solid var(--ws-color-border); background: var(--ws-color-surface); }
+  /* Side by side the panel docks over the image, beside the text, so both stay usable. */
+  .area.split .tools-slot { right: calc(var(--text-share) * 100% + var(--ws-space-2)); max-width: calc((1 - var(--text-share)) * 100% - 16px); }
   .area.split .viewer-slot { flex: 0 0 calc((1 - var(--text-share)) * 100%); }
   .area.split .text-slot { flex: 1; }
   .stampbar { position: absolute; z-index: 6; left: var(--ws-space-2); right: var(--ws-space-2); top: var(--ws-space-2); display: flex; gap: var(--ws-space-2); align-items: center; flex-wrap: wrap;
@@ -141,6 +143,7 @@
     .area.split .viewer-slot { flex: 1 1 50%; }
     .area.split .text-slot { flex: 1 1 50%; border-left: 0; border-top: 1px solid var(--ws-color-border); }
     .area.split :global(.split) { display: none; }
+    .area.split .tools-slot { right: var(--ws-space-2); max-width: calc(100vw - 16px); max-height: calc(50% - 16px); }
   }
   @media (min-width: 900px) {
     .palette-slot { position: absolute; z-index: 5; left: var(--ws-space-2); right: auto; top: var(--ws-space-2); bottom: var(--ws-space-2); height: auto; width: clamp(240px, 24vw, 340px); }

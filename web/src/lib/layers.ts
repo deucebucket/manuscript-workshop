@@ -192,3 +192,13 @@ export function withPins(blocks: GroupBlock[], layers: FilterLayer[], pins: stri
   const at = blocks.length && blocks[0].group === 'quick' ? 1 : 0;
   return [...blocks.slice(0, at), { group: 'pinned', label: 'Pinned', layers: got }, ...blocks.slice(at)];
 }
+
+/** What a picker waits for after asking the server to render one layer. */
+export type LayerWait = { s: 'found' } | { s: 'wait'; note: string } | { s: 'error'; note: string };
+export function layerWait(st: LayersState, found: boolean): LayerWait {
+  if (found) return { s: 'found' };
+  if (st.status === 'disabled') return { s: 'error', note: 'Filter rendering is turned off on this server.' };
+  if (st.status === 'failed') return { s: 'error', note: st.error ? `This filter could not be rendered: ${st.error}` : 'The server could not render this filter.' };
+  if (st.status === 'pending' || st.running || st.partial) return { s: 'wait', note: 'Rendering this filter on the server...' };
+  return { s: 'error', note: 'This filter is not available for this page.' };
+}

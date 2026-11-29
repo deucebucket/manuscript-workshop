@@ -296,8 +296,6 @@ fn router_exposes_all_tools() {
     ] {
         assert!(server.get_tool(name).is_some(), "missing tool {name}");
     }
-    let extras = ["list_tests", "get_test", "get_page_tests", "kb_search", "kb_get"];
-    assert!(extras.iter().all(|n| server.get_tool(n).is_some() == cfg!(feature = "extras")), "extra tools follow the build");
 }
 
 #[tokio::test]
@@ -343,8 +341,6 @@ async fn finding_tools_write_and_read_findings() {
     let mut bad = params();
     bad.status = "certain".into();
     assert_eq!(server.put_finding(Parameters(bad)).await.is_error, Some(true));
-    #[cfg(feature = "extras")]
-    assert_eq!(output(server.list_tests(Parameters(ManuscriptParams { manuscript: MS.into() })).await), json!([]));
 }
 
 fn png(seed: u8) -> Vec<u8> {

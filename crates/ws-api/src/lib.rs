@@ -32,6 +32,7 @@ mod importer;
 mod importer_ops;
 mod inbox;
 pub mod addon_import;
+pub mod fontcheck;
 pub mod fontpack;
 mod routes_library;
 mod routes_records;
@@ -41,17 +42,12 @@ mod routes_overlays;
 mod routes_tiles;
 mod static_files;
 mod stream;
-// Optional extra views and routes (cargo feature `extras`); see `extras`.
-#[cfg(feature = "extras")]
-mod extras;
 
 pub use auth::Identity;
 pub use config::{
     unknown_keys, view_names, AssistantConfig, Config, ConfigError, CountsConfig, FileTrust, ImportConfig, LayersConfig, LoadOptions,
     ViewsConfig, DEFAULT_LOGIN_HEADER, VIEW_NAMES,
 };
-#[cfg(feature = "extras")]
-pub use config::KbConfig;
 pub use reload::Live;
 pub use routes::{agent_router, browser_router, MAX_BODY_BYTES};
 pub use error::ApiError;
@@ -61,6 +57,7 @@ pub use inbox::FileKind;
 pub use layers::{prerender_page, Prerendered};
 /// Built-in filter renderings shared with the native app (same cache layout as the server).
 pub mod image_layers {
+    pub use crate::layers::{cache_usage, clear_cache, enforce_cache_limit, touch_rendering, CachedRendering};
     pub use crate::layers_builtin::{builtin_key, cached, render_builtin, LayerMeta, Rendering, BUILTIN_VERSION};
 }
 pub use routes_events::{DEFAULT_EVENTS_LIMIT, EVENT_FOCUS, MAX_EVENTS_LIMIT};
@@ -86,9 +83,6 @@ pub struct AppState {
     pub chat: Arc<ChatHub>,
     /// Image-layer render jobs.
     pub(crate) layers: Arc<layers::LayersHub>,
-    /// Limits concurrent processes of the extras (see `extras`).
-    #[cfg(feature = "extras")]
-    pub kb_slots: Arc<tokio::sync::Semaphore>,
     /// Built symbol lists per manuscript (see `routes_symbols::list`).
     pub(crate) symbols_cache: Arc<routes_symbols::ListCache>,
     /// Tile pyramids (shared with the native app through the same directories).
@@ -114,8 +108,6 @@ impl AppState {
             bus,
             chat: Arc::new(ChatHub::default()),
             layers,
-            #[cfg(feature = "extras")]
-            kb_slots: Arc::new(tokio::sync::Semaphore::new(extras::KB_PARALLEL)),
             symbols_cache: Arc::default(),
             tiles,
             overlays: ws_overlay::OverlayCache::new(cfg_overlays),

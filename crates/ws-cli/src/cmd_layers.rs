@@ -14,6 +14,24 @@ use ws_api::{prerender_page, AppState, Prerendered};
 pub enum Command {
     /// Pre-render the configured layers for every page of the manuscripts (resumable).
     Prerender(PrerenderArgs),
+    /// Show how much disk the layers cache uses, per manuscript, and its limit.
+    Usage,
+    /// Remove cached renderings (all, one manuscript's, or one page's); they are made again when
+    /// a filter is next looked at.
+    Clear(ClearArgs),
+}
+
+#[derive(ClapArgs)]
+pub struct ClearArgs {
+    /// Only this manuscript's renderings.
+    #[arg(long)]
+    manuscript: Option<String>,
+    /// Only this page's (needs --manuscript).
+    #[arg(long, requires = "manuscript")]
+    page: Option<String>,
+    /// Clear everything (needed when no manuscript is given).
+    #[arg(long)]
+    all: bool,
 }
 
 #[derive(ClapArgs)]
@@ -29,7 +47,42 @@ pub struct PrerenderArgs {
 pub fn run(ctx: Ctx, c: Command) -> Result<(), Box<dyn std::error::Error>> {
     match c {
         Command::Prerender(a) => prerender(ctx, a),
+        Command::Usage => usage(&ctx),
+        Command::Clear(a) => clear(&ctx, a),
     }
+}
+
+fn mb(b: u64) -> String {
+    format!("{:.1} MB", b as f64 / (1u64 << 20) as f64)
+}
+
+fn usage(ctx: &Ctx) -> Result<(), Box<dyn std::error::Error>> {
+    let root = ctx.cfg.layers_cache_dir();
+    let all = ws_api::image_layers::cache_usage(&root);
+    let mut per: std::collections::BTreeMap<&str, (usize, u64)> = Default::default();
+    for r in &all {
+        let e = per.entry(r.manuscript.as_str()).or_default();
+        e.0 += 1;
+        e.1 += r.bytes;
+    }
+    let mut out = std::io::stdout();
+    writeln!(out, "layers cache: {}", root.display())?;
+    for (m, (n, b)) in &per {
+        writeln!(out, "  {m}: {n} pages, {}", mb(*b))?;
+    }
+    let total: u64 = all.iter().map(|r| r.bytes).sum();
+    let limit = ctx.cfg.layers_effective().and_then(|l| l.max_cache_bytes()).map_or("no limit".to_string(), mb);
+    writeln!(out, "total: {} in {} renderings (limit: {limit}, [layers] max_cache_mb)", mb(total), all.len())?;
+    Ok(())
+}
+
+fn clear(ctx: &Ctx, a: ClearArgs) -> Result<(), Box<dyn std::error::Error>> {
+    if a.manuscript.is_none() && !a.all {
+        return Err("name a --manuscript (and --page), or pass --all to clear the whole cache".into());
+    }
+    let freed = ws_api::image_layers::clear_cache(&ctx.cfg.layers_cache_dir(), a.manuscript.as_deref(), a.page.as_deref())?;
+    println!("cleared {}", mb(freed));
+    Ok(())
 }
 
 fn prerender(ctx: Ctx, a: PrerenderArgs) -> Result<(), Box<dyn std::error::Error>> {

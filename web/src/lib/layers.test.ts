@@ -227,3 +227,16 @@ describe('the built-in filter set', () => {
     expect(splitClip(0.5, { left: 0, width: 1 }, { left: 0, width: 1 }, 600, 400)).toEqual({ x: 300, y: 0, w: 300, h: 400 });
   });
 });
+
+describe('layerWait (a picker waiting on a server render)', () => {
+  it('maps the server state to found, wait or a clear error', async () => {
+    const { layerWait } = await import('./layers');
+    const st = (o: object) => ({ status: 'ready' as const, version: '', layers: [], error: null, ...o });
+    expect(layerWait(st({}), true).s).toBe('found');
+    expect(layerWait(st({ status: 'pending' }), false).s).toBe('wait');
+    expect(layerWait(st({ partial: true, running: true }), false).s).toBe('wait');
+    expect(layerWait(st({ status: 'disabled' }), false)).toMatchObject({ s: 'error' });
+    expect(layerWait(st({ status: 'failed', error: 'no memory' }), false)).toMatchObject({ s: 'error', note: expect.stringContaining('no memory') });
+    expect(layerWait(st({}), false)).toMatchObject({ s: 'error' });
+  });
+});

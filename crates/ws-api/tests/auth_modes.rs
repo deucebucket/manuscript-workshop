@@ -118,7 +118,6 @@ browser_hosts = ["127.0.0.1:8460", "localhost:8460", "workshop.example.org:8460"
 fields = ["figures"]
 "#;
 
-#[cfg(not(feature = "legacy-defaults"))]
 #[test]
 fn a_config_without_the_mode_keys_is_local_first() {
     let (_dir, cfg) = load(TODAYS_CONFIG);
@@ -131,35 +130,6 @@ fn a_config_without_the_mode_keys_is_local_first() {
     assert!(err.contains("proxy_login_header"), "{err}");
 }
 
-#[cfg(feature = "legacy-defaults")]
-#[tokio::test]
-async fn a_config_in_the_old_format_keeps_the_old_auth_behaviour() {
-    let (dir, mut cfg) = load(TODAYS_CONFIG);
-    assert!(!cfg.local_mode, "proxy mode");
-    assert!(cfg.agent_api, "the agent listener still runs");
-    let header = ws_api::DEFAULT_LOGIN_HEADER.expect("a default header");
-    assert_eq!(cfg.login_header(), header);
-    assert_eq!(cfg.web_dist, dir.path().join("dist"), "an explicit web_dist is kept");
-    // Serve the fixture's store with this config.
-    let fx = Fixture::new();
-    cfg.library_dir = fx.state.cfg.library_dir.clone();
-    cfg.web_dist = fx.state.cfg.web_dist.clone();
-    cfg.data_dir = fx.state.cfg.data_dir.clone();
-    let state = ws_api::AppState::new(fx.state.store.clone(), cfg, fx.state.bus.clone());
-    let browser = ws_api::browser_router(state.clone());
-    let me = get(browser.clone(), "/api/me", &[("Host", PROXY_HOST), (header, LOGIN)]).await;
-    assert_eq!((me.status, me.json()), (StatusCode::OK, json!({"author": "alice"})));
-    // No header: refused, even from loopback; an unknown login: refused.
-    assert_unauthorized(&get(browser.clone(), "/api/me", &[]).await);
-    assert_unauthorized(&get(browser.clone(), "/api/me", &[(header, "stranger@example.com")]).await);
-    // Another header name means nothing; tokens mean nothing on the browser listener.
-    assert_unauthorized(&get(browser.clone(), "/api/me", &[("X-Test-Login", LOGIN)]).await);
-    assert_unauthorized(&get(browser.clone(), "/api/me", &[("Authorization", &fx.bearer())]).await);
-    // The agent listener takes bearer tokens and ignores the header.
-    let agent = ws_api::agent_router(state);
-    assert_eq!(get(agent.clone(), "/api/me", &[("Authorization", &fx.bearer())]).await.json(), json!({"author": "agent:scribe"}));
-    assert_unauthorized(&get(agent, "/api/me", &[(header, LOGIN)]).await);
-}
 
 #[tokio::test]
 async fn proxy_login_header_renames_the_identity_header() {

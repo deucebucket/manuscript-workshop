@@ -167,7 +167,7 @@
 
   function onKey(e: KeyboardEvent) {
     if (e.defaultPrevented || ui.paletteOpen) return;
-    if (e.key === 'Escape') { ui.navOpen = false; notes.placing = false; notes.popupId = null; shelf.selectedKey = null; notes.stamp = null; notes.prefill = null; ui.cropping = false; ui.itemCropping = false; vt.aiCropping = false; vt.measureOn = false; return; }
+    if (e.key === 'Escape') { ui.navOpen = false; notes.placing = false; notes.popupId = null; shelf.selectedKey = null; notes.stamp = null; notes.prefill = null; ui.cropping = false; ui.itemCropping = false; vt.aiCropping = false; vt.measureOn = false; vt.coneOn = false; return; }
     const t = e.target as HTMLElement | null;
     // Arrow keys belong to whatever widget has them (sliders, splitters, menus, dialogs, tabs).
     if (e.key.startsWith('Arrow') && t?.closest?.('[role="slider"],[role="separator"],[role="menu"],[role="listbox"],[role="tablist"],[role="radiogroup"],[role="dialog"],[aria-modal="true"],input,select,textarea')) return;

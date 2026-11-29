@@ -27,6 +27,7 @@ fn fixture_with(mode: &str, timeout_s: u64, prerender: Vec<String>) -> Fixture {
         nice: 0,
         env: [("STUB_W", "1000"), ("STUB_H", "777"), ("STUB_MODE", mode)].map(|(k, v)| (k.to_string(), v.to_string())).into(),
         prerender,
+        ..Default::default()
     });
     let (bus, rx) = tokio::sync::broadcast::channel(16);
     fx.state = ws_api::AppState::new(fx.state.store.clone(), cfg, bus);
@@ -291,7 +292,22 @@ async fn builtin_filters_render_without_any_config() {
     let first = browser_get(&fx, &uri()).await.json();
     assert_eq!(first["status"], "pending", "{first}");
     assert_eq!(first["version"], ws_api::image_layers::BUILTIN_VERSION);
-    let j = wait_for(&fx, "ready").await;
+    // the two presets come first, on their own (a quick partial rendering) ...
+    let quick = wait_for(&fx, "ready").await;
+    assert_eq!(quick["partial"], true, "{quick}");
+    let ids: Vec<_> = quick["layers"].as_array().unwrap().iter().map(|l| l["id"].as_str().unwrap().to_string()).collect();
+    assert_eq!(ids, ws_filters::PRESETS, "presets first");
+    // ... and the other filters when one is asked for
+    browser_get(&fx, &format!("{}?full=1", uri())).await;
+    let mut j = quick;
+    for _ in 0..900 {
+        j = browser_get(&fx, &uri()).await.json();
+        if j.get("partial").is_none() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(j.get("partial").is_none(), "the full set never replaced the presets: {j}");
     let layers = j["layers"].as_array().unwrap();
     let ids: Vec<&str> = layers.iter().map(|l| l["id"].as_str().unwrap()).collect();
     for want in ["contrast", "local-contrast", "sharpen", "gamma", "invert", "grayscale", "false-colour", "red-free", "channel-red", "channel-green", "channel-blue"] {
@@ -374,4 +390,29 @@ async fn native_and_server_share_the_builtin_cache() {
     let j = browser_get(&fx, &uri()).await.json();
     assert_eq!((j["status"].clone(), j["partial"].clone()), (serde_json::json!("ready"), serde_json::json!(true)));
     assert_eq!(ws_api::image_layers::cached(&cache, MS, PAGE, None).unwrap(), r);
+}
+
+#[tokio::test]
+async fn the_layers_cache_has_a_size_limit_and_can_be_cleared() {
+    use ws_api::image_layers::{cache_usage, clear_cache, enforce_cache_limit, render_builtin};
+    let fx = builtin_fixture(&[]);
+    let page = fx.state.store.get_page(MS, PAGE).unwrap().unwrap();
+    let cache = fx.state.cfg.layers_cache_dir();
+    render_builtin(&cache, &fx.state.cfg.library_dir, &page, Some(&["invert".to_string()]), None).unwrap();
+    let all = cache_usage(&cache);
+    assert_eq!(all.len(), 1);
+    assert!(all[0].bytes > 1000, "the size is recorded: {:?}", all[0]);
+    // within the limit, or the page just rendered: kept
+    assert_eq!(enforce_cache_limit(&cache, u64::MAX, None), (0, 0));
+    assert_eq!(enforce_cache_limit(&cache, 1, Some((MS, PAGE))).0, 0);
+    // over the limit: the least recently viewed goes
+    let (n, freed) = enforce_cache_limit(&cache, 1, None);
+    assert_eq!((n, freed), (1, all[0].bytes));
+    assert!(cache_usage(&cache).is_empty());
+    render_builtin(&cache, &fx.state.cfg.library_dir, &page, Some(&["invert".to_string()]), None).unwrap();
+    assert_eq!(clear_cache(&cache, Some("other"), None).unwrap(), 0);
+    assert!(clear_cache(&cache, Some(MS), Some(PAGE)).unwrap() > 0);
+    assert!(cache_usage(&cache).is_empty());
+    // the default limit is 20 GB
+    assert_eq!(ws_api::LayersConfig::default().max_cache_bytes(), Some(20 << 30));
 }

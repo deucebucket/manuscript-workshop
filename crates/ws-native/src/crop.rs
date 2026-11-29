@@ -99,7 +99,8 @@ pub enum Done {
 
 fn load(library_dir: &std::path::Path, page: &Page) -> Result<RgbImage, String> {
     let path = library_dir.join(&page.image.rel_path);
-    Ok(image::open(&path).map_err(|e| format!("{}: {e}", page.label))?.to_rgb8())
+    // the bounded decode the tiles and filters use: an oversize image is refused from its header
+    ws_library::tiles::decode_source(&path).map_err(|e| format!("{}: {e}", page.label))
 }
 
 /// Save a crop to the shelf, off the UI thread.

@@ -94,7 +94,7 @@ impl NativeApp {
     pub(crate) fn notes_panel(&mut self, ui: &mut egui::Ui) {
         let Some(d) = state(self, ui, "the notes and findings") else { return };
         if d.annotations.is_empty() && d.findings.is_empty() {
-            empty_state(ui, ic::CHAT_TEXT, "Nothing noted on this page", "Notes and findings written in the web app or by agents show up here.");
+            empty_state(ui, ic::CHAT_TEXT, "Nothing noted on this page", "Press N (Tools › Add a note) to add one. Notes and findings written in the web app or by agents show up here too.");
             return;
         }
         let t = tokens();
@@ -109,7 +109,7 @@ impl NativeApp {
                             ui.add(egui::Label::new(RichText::new(&f.finding.title).strong()).wrap());
                         });
                         let mut meta = vec![status_text(f.finding.status).to_string()];
-                        meta.extend(f.finding.round.as_ref().map(|r| format!("round {r}")));
+                        meta.extend(f.finding.round.as_ref().map(|r| format!("batch {r}")));
                         meta.extend(f.finding.tags.iter().map(|x| format!("#{x}")));
                         ui.label(RichText::new(meta.join(" · ")).size(t.typ.caption.size).color(p.text_muted.color()));
                         if !f.finding.body.trim().is_empty() {

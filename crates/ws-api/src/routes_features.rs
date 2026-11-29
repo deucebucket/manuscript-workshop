@@ -12,7 +12,7 @@
 //! | `counts` | count fields in `[counts]` | always |
 //! | `addons` | | an add-on is installed |
 //!
-//! A build with extras adds their views (see `extras`).
+//! A build with optional modules adds their views.
 //!
 //! The response shape is a contract with the web app:
 //! `{"views": {<view>: bool, ...}, "chat_label": string|null, "filters": [layer id], "mode": "local"|"proxy", "date_cutoff": year|null}`.
@@ -39,16 +39,10 @@ pub(crate) async fn views(state: &AppState) -> ApiResult<BTreeMap<&'static str, 
     let addons = has_addons(state);
     let data: BTreeMap<&'static str, bool> = blocking(move || {
         let mut out = BTreeMap::new();
-        #[cfg(feature = "extras")]
-        let extra = crate::extras::VIEW_DATA;
-        #[cfg(not(feature = "extras"))]
         let extra: &[(&str, &[&str])] = &[];
         for (view, collections) in DATA.iter().chain(extra) {
             out.insert(*view, store.any_records(collections)?);
         }
-        #[cfg(feature = "extras")]
-        out.insert("label", crate::extras::has_label_queue(&library));
-        #[cfg(not(feature = "extras"))]
         let _ = &library;
         Ok(out)
     })
@@ -63,9 +57,6 @@ pub(crate) async fn views(state: &AppState) -> ApiResult<BTreeMap<&'static str, 
             "counts" => counts,
             _ => true,
         };
-        #[cfg(feature = "extras")]
-        let hard = crate::extras::view_available(cfg, view).unwrap_or(generic);
-        #[cfg(not(feature = "extras"))]
         let hard = generic;
         let soft = match view {
             "addons" => addons,

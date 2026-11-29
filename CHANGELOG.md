@@ -4,6 +4,30 @@
 
 First public version.
 
+### Second pre-release audit fixes
+
+- Fonts are checked before they are stored or loaded, in both apps: header
+  lengths, a table directory inside the file with no overlapping or repeated
+  tables, at most 128 tables, 16 MB per table and 20 MB unpacked (WOFF is
+  unpacked into a capped buffer), then a parse with a character map, sane
+  metrics and glyph outlines that draw. Uploads that fail get `400` with the
+  reason; the native app checks fonts off the UI thread, skips one that fails
+  with the reason in the text pane, and skips at the next start a font that was
+  being loaded when the app stopped. A font can be removed (`DELETE
+  /api/manuscripts/{m}/font`, **Remove** in the text pane, `ws font remove`);
+  `ws font list|check|add`.
+- Filters: the two presets are rendered first and on their own; the layers
+  cache has a size limit (`[layers] max_cache_mb`, default 20 GB, least
+  recently viewed pages go first) and `ws layers usage|clear`. The browser's
+  filter picker always offers the presets and its menu stays on screen.
+- Smaller fixes: a line box needs a width and height; the native crop uses the
+  bounded image decoder; `GET /api/addons` reports a refused `approvals.toml`
+  instead of failing; findings show their free label as "batch" in both apps;
+  in a short native window the view toolbar docks above the page until moved;
+  the browser's Text and image panel no longer covers the transcription and
+  Escape turns the cone off; documentation of the font API, the script verbs
+  and the filter cache's disk use; picture credits corrected.
+
 ### Pre-release audit fixes
 
 - Security: the add-on sandbox runs on wasmtime 48.0.10 (RustSec fixes; Rust

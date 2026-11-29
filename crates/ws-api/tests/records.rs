@@ -139,14 +139,22 @@ async fn fonts_upload_and_serve() {
     let fx = Fixture::new();
     let u = format!("/api/manuscripts/{MS}/font");
     assert_eq!(browser_get(&fx, &u).await.status, StatusCode::NOT_FOUND);
-    let mut ttf = vec![0u8, 1, 0, 0];
-    ttf.extend(std::iter::repeat_n(7u8, 300_000)); // over the JSON body cap, under the font cap
+    // a real (generated) font with trailing padding: over the JSON body cap, under the font cap
+    let mut ttf = FONT.to_vec();
+    ttf.extend(std::iter::repeat_n(0u8, 300_000));
     let put = |bytes: Vec<u8>| {
         Request::builder().method(Method::PUT).uri(&u).header(header::HOST, DEFAULT_HOST)
             .header("Authorization", fx.bearer()).header(header::CONTENT_TYPE, "font/ttf").body(Body::from(bytes)).unwrap()
     };
     let r = send_request(fx.agent(), put(b"not a font".to_vec())).await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    // a valid magic is not enough: truncated or damaged fonts are refused and nothing is stored
+    for bad in [b"OTTO".to_vec(), vec![0, 1, 0, 0], FONT[..11].to_vec(), FONT[..FONT.len() / 2].to_vec(), b"wOFF".to_vec(), [&FONT[..4], &[7u8; 5000][..]].concat()] {
+        let r = send_request(fx.agent(), put(bad.clone())).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{} bytes: {}", bad.len(), String::from_utf8_lossy(&r.body));
+        assert!(String::from_utf8_lossy(&r.body).contains("not a usable font"));
+    }
+    assert_eq!(browser_get(&fx, &u).await.status, StatusCode::NOT_FOUND);
     let r = send_request(fx.agent(), put(ttf.clone())).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", String::from_utf8_lossy(&r.body));
     let r = browser_get(&fx, &u).await;
@@ -160,8 +168,8 @@ async fn fonts_upload_and_serve() {
         Request::builder().method(Method::PUT).uri(uri).header(header::HOST, DEFAULT_HOST)
             .header("Authorization", fx.bearer()).header(header::CONTENT_TYPE, "font/ttf").body(Body::from(bytes)).unwrap()
     };
-    let mut ttf2 = vec![0u8, 1, 0, 0];
-    ttf2.extend(std::iter::repeat_n(9u8, 5000));
+    let mut ttf2 = FONT.to_vec();
+    ttf2.extend(std::iter::repeat_n(0u8, 5000));
     let r = send_request(fx.agent(), put_to(format!("{u}?label=Workshop%20font%20v3%20(rc1)&family=SampleScript"), ttf.clone())).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", String::from_utf8_lossy(&r.body));
     let r = send_request(fx.agent(), put_to(format!("{u}?variant=hand_1&label=v3%20Hand%201&family=SampleScript-Hand1&hand=1&borrowed=%E2%82%AC%C3%A9"), ttf2.clone())).await;
@@ -187,7 +195,24 @@ async fn fonts_upload_and_serve() {
     };
     assert!(cc(format!("{u}?v={}", &sha[..8])).await.contains("immutable"));
     assert_eq!(cc(u.clone()).await, "private, no-cache");
+
+    // removing a font: the variant goes, the default stays; a second removal is a 404
+    let bearer = fx.bearer();
+    let auth = [("Authorization", bearer.as_str())];
+    for (uri, want) in [
+        (format!("{u}?variant=hand_1"), StatusCode::NO_CONTENT),
+        (format!("{u}?variant=hand_1"), StatusCode::NOT_FOUND),
+        (format!("{u}?variant=a.b"), StatusCode::BAD_REQUEST),
+    ] {
+        assert_eq!(send(fx.agent(), Method::DELETE, &uri, &auth, None).await.status, want, "{uri}");
+    }
+    assert_eq!(browser_get(&fx, &format!("{u}/variants")).await.json().as_array().unwrap().len(), 1);
+    assert_eq!(send(fx.agent(), Method::DELETE, &u, &auth, None).await.status, StatusCode::NO_CONTENT);
+    assert_eq!(browser_get(&fx, &u).await.status, StatusCode::NOT_FOUND);
 }
+
+/// A generated test font (`crates/ws-native/tests/fixtures/make_liga_font.py`).
+const FONT: &[u8] = include_bytes!("../../ws-native/tests/fixtures/liga-test.ttf");
 
 #[tokio::test]
 async fn tag_palette_is_manuscript_data() {

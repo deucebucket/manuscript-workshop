@@ -103,8 +103,6 @@ impl Fixture {
             backup: Default::default(),
             assistant: None,
             layers: None,
-            #[cfg(feature = "extras")]
-            kb: None,
             discover: ws_discover::DiscoverConfig { enabled: vec![], ..Default::default() },
             import: Default::default(),
             counts: ws_api::CountsConfig { fields: vec!["figures".into(), "initials".into(), "ornaments".into()], ..Default::default() },

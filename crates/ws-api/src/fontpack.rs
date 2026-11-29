@@ -15,15 +15,10 @@ pub fn font_dir(library_dir: &Path, m: &str) -> PathBuf {
     library_dir.join("manuscripts").join(m).join("font")
 }
 
-/// The font format by its magic bytes: (extension, media type).
+/// The font format by its magic bytes: (extension, media type). Only the magic: use
+/// [`crate::fontcheck::check`] before storing or loading a font.
 pub fn sniff(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
-    match bytes.get(..4)? {
-        [0, 1, 0, 0] | b"true" => Some(("ttf", "font/ttf")),
-        b"OTTO" => Some(("otf", "font/otf")),
-        b"wOFF" => Some(("woff", "font/woff")),
-        b"wOF2" => Some(("woff2", "font/woff2")),
-        _ => None,
-    }
+    crate::fontcheck::Kind::sniff(bytes).map(|k| (k.ext(), k.media_type()))
 }
 
 /// The record key of a variant (`default` or empty: the default font), or `None` when the name
@@ -78,12 +73,14 @@ pub fn list(store: &Store, m: &str) -> Result<Vec<FontEntry>, String> {
     Ok(v)
 }
 
-/// Store the file once under its hash; returns (file name, media type, sha256).
+/// Store the file once under its hash; returns (file name, media type, sha256). The bytes are
+/// checked first ([`crate::fontcheck::check`]): a damaged or hostile file is refused, never stored.
 pub fn write_file(dir: &Path, bytes: &[u8]) -> Result<(String, &'static str, String), String> {
     if bytes.len() > MAX_FONT_BYTES {
         return Err(format!("a font is at most {} MB", MAX_FONT_BYTES >> 20));
     }
-    let (ext, media) = sniff(bytes).ok_or("not a TTF, OTF, WOFF or WOFF2 font")?;
+    let checked = crate::fontcheck::check(bytes).map_err(|e| format!("not a usable font: {e}"))?;
+    let (ext, media) = (checked.kind.ext(), checked.kind.media_type());
     let sha = {
         use sha2::{Digest, Sha256};
         Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect::<String>()
@@ -120,6 +117,17 @@ pub fn save(store: &Store, library_dir: &Path, m: &str, variant: &str, label: Op
     FontEntry::from_record(&key, &b).ok_or_else(|| "bad font record".into())
 }
 
+/// Remove a font of manuscript `m` (the record; the file stays, since another variant may share
+/// it, and is dropped with the manuscript). Returns whether there was one.
+pub fn remove(store: &Store, m: &str, variant: &str, author: &Author) -> Result<bool, String> {
+    let key = variant_key(variant).ok_or("a variant is 1-40 of A-Z a-z 0-9 _ -")?;
+    if store.get_record(COLLECTION_FONT, m, &key).map_err(|e| e.to_string())?.is_none() {
+        return Ok(false);
+    }
+    store.delete_record(COLLECTION_FONT, m, &key, author).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -129,7 +137,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(&dir.path().join("w.db")).unwrap();
         let who: Author = "reader".parse().unwrap();
-        let ttf = [&[0u8, 1, 0, 0][..], &[7u8; 60][..]].concat();
+        let ttf = include_bytes!("../../ws-native/tests/fixtures/liga-test.ttf").to_vec();
         let a = save(&store, dir.path(), "m", "default", Some("Book hand"), &ttf, &who).unwrap();
         let b = save(&store, dir.path(), "m", "alpha_x", None, &ttf, &who).unwrap();
         assert_eq!(a.file, b.file, "one file per content");
@@ -140,6 +148,14 @@ mod tests {
         assert_eq!(all[1].name(), "alpha_x");
         assert!(save(&store, dir.path(), "m", "bad name", None, &ttf, &who).is_err());
         assert!(save(&store, dir.path(), "m", "x", None, b"not a font", &who).is_err());
+        // a valid magic is not enough: a truncated or garbled font is refused and not stored
+        assert!(save(&store, dir.path(), "m", "x", None, b"OTTO", &who).is_err());
+        assert!(save(&store, dir.path(), "m", "x", None, &ttf[..ttf.len() / 2], &who).is_err());
+        assert_eq!(list(&store, "m").unwrap().len(), 2);
+        // removing a font
+        assert!(remove(&store, "m", "alpha_x", &who).unwrap());
+        assert!(!remove(&store, "m", "alpha_x", &who).unwrap());
+        assert_eq!(list(&store, "m").unwrap().iter().map(|f| f.variant.as_str()).collect::<Vec<_>>(), ["default"]);
         assert_eq!(sniff(b"wOF2...."), Some(("woff2", "font/woff2")));
         assert_eq!(variant_key(""), Some("font".into()));
     }

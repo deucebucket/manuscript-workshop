@@ -17,7 +17,12 @@ Add dialogs use). The README pictures were made with
 
     tools/make_screenshots --demo-iiif https://collections.library.yale.edu/manifests/2002046 \\
         --demo-slug ms408 --demo-title "Beinecke MS 408" \\
-        --demo-pages 2r,1v,1r,4r,13r,25r,67r,75r,103r,105r
+        --demo-pages 2r,1v,1r,4r,13r,25r,67r,75r,103r,105r \\
+        --demo-text <text layer JSON> --demo-font <font file> --demo-font-label "<font name>"
+
+The text layer and the font are not in this repository (see the README's picture credits);
+without `--demo-text` and `--demo-font` the three font pictures show example lines in a freely
+licensed system font instead.
 
 For the text pane and font pictures, `--demo-text FILE` gives the first page a real text layer
 (JSON: `{label, font, note, lines: [{n, text, box}]}`, boxes as page fractions) and `--demo-font FILE`

@@ -6,10 +6,6 @@ use rmcp::{tool, tool_handler, tool_router, ServerHandler};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-// Tools of the extras build (cargo feature `extras`).
-#[cfg(feature = "extras")]
-#[path = "extras.rs"]
-pub mod extras;
 
 #[derive(Clone)]
 pub struct Workshop {
@@ -71,6 +67,7 @@ pub struct PutFindingParams {
     pub tags: Option<Vec<String>>,
     /// supported | not_supported | open_lead | mixed | info
     pub status: String,
+    /// Batch label (free text, up to 64 bytes) that groups findings written together; shown as "batch …".
     pub round: Option<String>,
 }
 
@@ -192,10 +189,7 @@ impl Workshop {
     pub fn new(client: AgentClient) -> Self {
         Self {
             client,
-            #[cfg(not(feature = "extras"))]
             tool_router: Self::tool_router(),
-            #[cfg(feature = "extras")]
-            tool_router: Self::tool_router() + Self::extra_tool_router(),
         }
     }
 

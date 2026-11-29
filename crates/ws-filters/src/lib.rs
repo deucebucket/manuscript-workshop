@@ -52,6 +52,10 @@ pub const INK_SHARPEN: (f32, f32) = (1.5, 0.6);
 /// The id of the recommended default preset (listed first).
 pub const RECOMMENDED: &str = "manuscript-ink";
 
+/// The two presets: rendered first on their own (a quick partial rendering), the other filters
+/// when one of them is asked for.
+pub const PRESETS: [&str; 2] = ["manuscript-ink", "clahe-2-5"];
+
 /// The filters, in the order viewers list them. The two presets come first: `manuscript-ink`
 /// (the recommended one) and `clahe-2-5`.
 pub const FILTERS: &[FilterInfo] = &[

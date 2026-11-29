@@ -219,6 +219,9 @@ pub(crate) struct Ready {
     /// Only the pre-rendered layers; the full set can still be rendered.
     #[serde(default)]
     pub partial: bool,
+    /// Bytes on disk of the rendering (tiles included), for the cache size limit.
+    #[serde(default)]
+    pub bytes: u64,
 }
 
 pub(crate) fn read_ready(key_dir: &FsPath) -> Option<Ready> {
@@ -321,7 +324,7 @@ pub(crate) fn tile_pool() -> &'static rayon::ThreadPool {
 
 /// The layers to render: the configured pre-render set (a partial rendering), or all (None).
 fn wanted(cfg: &LayersConfig, full: bool) -> Option<Vec<String>> {
-    let ids: Vec<String> = cfg.prerender.iter().filter(|x| valid_layer_id(x)).cloned().collect();
+    let ids: Vec<String> = cfg.prerender_ids().into_iter().filter(|x| valid_layer_id(x)).collect();
     (!full && !ids.is_empty()).then_some(ids)
 }
 
@@ -475,7 +478,8 @@ pub(crate) fn sweep_work(page_dir: &FsPath, older_than: Duration) {
 /// move it to `<page_dir>/<key>` (replacing a partial rendering by a full one) and remove older
 /// renderings of the page. Blocking.
 pub(crate) fn finish_rendering(work: &FsPath, page_dir: &FsPath, key: &str, version: String, layers: Vec<Layer>, partial: bool) -> Result<(), String> {
-    let ready = serde_json::to_vec(&Ready { version, layers, partial }).map_err(|e| e.to_string())?;
+    let bytes = dir_bytes(work);
+    let ready = serde_json::to_vec(&Ready { version, layers, partial, bytes }).map_err(|e| e.to_string())?;
     let tmp = work.join(".ready.tmp");
     std::fs::write(&tmp, ready).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp, work.join(READY_FILE)).map_err(|e| e.to_string())?;
@@ -508,6 +512,113 @@ pub(crate) fn finish_rendering(work: &FsPath, page_dir: &FsPath, key: &str, vers
     Ok(())
 }
 
+// ----------------------------------------------------------- cache limit
+
+/// Bytes of the regular files under `dir` (symlinks are not followed).
+pub(crate) fn dir_bytes(dir: &FsPath) -> u64 {
+    let mut total = 0u64;
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&d) else { continue };
+        for e in entries.flatten() {
+            match e.file_type() {
+                Ok(t) if t.is_dir() => stack.push(e.path()),
+                Ok(t) if t.is_file() => total += e.metadata().map_or(0, |m| m.len()),
+                _ => {}
+            }
+        }
+    }
+    total
+}
+
+/// One finished rendering in the layers cache.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CachedRendering {
+    pub manuscript: String,
+    pub page: String,
+    pub key: String,
+    pub bytes: u64,
+    /// When the rendering was last looked at (or made).
+    pub used: std::time::SystemTime,
+}
+
+fn is_cache_name(s: &str) -> bool {
+    !s.starts_with('.') && valid_name(s, 128)
+}
+
+/// Every finished rendering under `root` (`<root>/<m>/<p>/<key>/ready.json`). Cheap: one small
+/// file read per page; renderings made before sizes were recorded are measured once.
+pub fn cache_usage(root: &FsPath) -> Vec<CachedRendering> {
+    let mut out = Vec::new();
+    let dirs = |d: &FsPath| -> Vec<(String, PathBuf)> {
+        std::fs::read_dir(d)
+            .map(|it| it.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| (e.file_name().to_string_lossy().into_owned(), e.path())).collect())
+            .unwrap_or_default()
+    };
+    for (m, md) in dirs(root).into_iter().filter(|(n, _)| is_cache_name(n)) {
+        for (p, pd) in dirs(&md).into_iter().filter(|(n, _)| is_cache_name(n)) {
+            for (key, kd) in dirs(&pd).into_iter().filter(|(n, _)| valid_key(n)) {
+                let Some(r) = read_ready(&kd) else { continue };
+                let used = std::fs::metadata(kd.join(READY_FILE)).and_then(|x| x.modified()).unwrap_or(std::time::UNIX_EPOCH);
+                let bytes = if r.bytes > 0 { r.bytes } else { dir_bytes(&kd) };
+                out.push(CachedRendering { manuscript: m.clone(), page: p.clone(), key, bytes, used });
+            }
+        }
+    }
+    out
+}
+
+/// Note that a rendering was looked at (its `ready.json` time), so the size limit keeps it longest.
+pub fn touch_rendering(key_dir: &FsPath) {
+    if let Ok(f) = std::fs::OpenOptions::new().append(true).open(key_dir.join(READY_FILE)) {
+        let _ = f.set_modified(std::time::SystemTime::now());
+    }
+}
+
+/// Remove one page's renderings (or, `page` none, a whole manuscript's; both none: everything).
+/// Returns the bytes freed.
+pub fn clear_cache(root: &FsPath, manuscript: Option<&str>, page: Option<&str>) -> std::io::Result<u64> {
+    let mut freed = 0;
+    for r in cache_usage(root) {
+        if manuscript.is_some_and(|m| m != r.manuscript) || page.is_some_and(|p| p != r.page) {
+            continue;
+        }
+        let dir = root.join(&r.manuscript).join(&r.page).join(&r.key);
+        std::fs::remove_dir_all(&dir)?;
+        freed += r.bytes;
+    }
+    Ok(freed)
+}
+
+/// Keep the cache under `max_bytes`: remove the renderings looked at longest ago, never the one
+/// at `keep` (`(m, p)`, the page just rendered). Returns (renderings removed, bytes freed).
+pub fn enforce_cache_limit(root: &FsPath, max_bytes: u64, keep: Option<(&str, &str)>) -> (usize, u64) {
+    let mut all = cache_usage(root);
+    let mut total: u64 = all.iter().map(|r| r.bytes).sum();
+    if total <= max_bytes {
+        return (0, 0);
+    }
+    all.sort_by_key(|r| r.used);
+    let (mut n, mut freed) = (0, 0);
+    for r in all {
+        if total <= max_bytes {
+            break;
+        }
+        if keep.is_some_and(|(m, p)| m == r.manuscript && p == r.page) {
+            continue;
+        }
+        if std::fs::remove_dir_all(root.join(&r.manuscript).join(&r.page).join(&r.key)).is_ok() {
+            total = total.saturating_sub(r.bytes);
+            freed += r.bytes;
+            n += 1;
+        }
+    }
+    if n > 0 {
+        tracing::info!("layers cache: removed {n} renderings ({} MB) to stay under {} MB", freed >> 20, max_bytes >> 20);
+    }
+    (n, freed)
+}
+
 /// Run a job to the end, record the outcome, announce success.
 async fn run_job(state: AppState, cfg: LayersConfig, page: Page, version: String, key: String, full: bool) {
     let id = (page.manuscript.clone(), page.page.clone());
@@ -515,6 +626,10 @@ async fn run_job(state: AppState, cfg: LayersConfig, page: Page, version: String
     match outcome {
         Ok(()) => {
             state.layers.jobs.lock().unwrap().remove(&id);
+            if let Some(max) = cfg.max_cache_bytes() {
+                let (root, (m, p)) = (state.cfg.layers_cache_dir(), id.clone());
+                let _ = tokio::task::spawn_blocking(move || enforce_cache_limit(&root, max, Some((&m, &p)))).await;
+            }
             let store = state.store.clone();
             let payload = json!({ "manuscript": id.0, "page": id.1, "version": version, "key": key });
             let ev = tokio::task::spawn_blocking(move || store.append_event(&Author::Agent("layers".into()), "layers.ready", payload)).await;
@@ -540,7 +655,7 @@ pub enum Prerendered {
 /// current renderer version is already there (`ws layers prerender`; resumable by design).
 pub async fn prerender_page(state: &AppState, m: &str, p: &str) -> Result<Prerendered, String> {
     let cfg = state.layers_cfg().ok_or("image layers are turned off ([layers] builtin = false and no command)")?;
-    if cfg.prerender.is_empty() {
+    if cfg.prerender_ids().is_empty() {
         return Err("[layers] prerender is empty: nothing to pre-render".into());
     }
     let page = state.store.get_page(m, p).map_err(|e| e.to_string())?.ok_or("no such page")?;
@@ -610,6 +725,7 @@ pub(crate) async fn get_layers(
         })
     };
     if let Some(r) = read_ready(&key_dir) {
+        touch_rendering(&key_dir);
         if !(r.partial && want_full) {
             return Ok(ready(&key_dir, matches!(state.layers.jobs.lock().unwrap().get(&id), Some(Job::Running))).expect("ready"));
         }

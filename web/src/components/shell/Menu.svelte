@@ -9,6 +9,14 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import Icon from '../ui/Icon.svelte';
+  import { menuWidth, placeMenu } from '../../lib/menupos';
+
+  // The menu lives on <body>: a toolbar with a backdrop filter or transform would otherwise become the
+  // containing block of its fixed position and push the menu off screen.
+  function portal(node: HTMLElement) {
+    document.body.appendChild(node);
+    return { destroy() { node.remove(); } };
+  }
 
   // A menu button: arrow keys move, Enter or Space runs, Escape closes and returns focus.
   let { items, label, icon = 'dots-three', text = null, align = 'end', pressed = false }: {
@@ -18,17 +26,21 @@
   let open = $state(false);
   let btn: HTMLButtonElement;
   let list: HTMLDivElement | undefined = $state();
-  let pos = $state({ top: 0, left: 0, maxH: 400 });
+  let pos = $state({ top: 0, left: 0, maxH: 400, w: 280 });
   const uid = `m${Math.random().toString(36).slice(2, 8)}`;
 
+  async function place() {
+    if (!btn) return;
+    const vp = { w: innerWidth, h: innerHeight };
+    // Natural width of the labels (the list is `max-content` wide), then the clamp to the viewport.
+    const w = list ? menuWidth(list.scrollWidth, vp.w) : 280;
+    pos = { ...placeMenu(btn.getBoundingClientRect(), vp, w, align), w };
+  }
   async function show(focusLast = false) {
-    const r = btn.getBoundingClientRect();
-    const w = 280;
-    const left = align === 'end' ? Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) : Math.max(8, Math.min(innerWidth - w - 8, r.left));
-    const below = innerHeight - r.bottom - 12;
-    pos = below > 220 ? { top: r.bottom + 4, left, maxH: below } : { top: Math.max(8, r.top - Math.min(420, r.top - 16) - 4), left, maxH: Math.min(420, r.top - 16) };
+    await place();
     open = true;
     await tick();
+    await place();
     const els = entries();
     (focusLast ? els.at(-1) : els[0])?.focus();
   }
@@ -63,8 +75,8 @@
 </button>
 {#if open}
   <!-- svelte-ignore a11y_interactive_supports_focus -->
-  <div class="menu" id={uid} role="menu" aria-label={label} tabindex="-1" bind:this={list} onkeydown={keyOnList}
-       style:top={`${pos.top}px`} style:left={`${pos.left}px`} style:max-height={`${pos.maxH}px`}>
+  <div class="menu" id={uid} role="menu" aria-label={label} tabindex="-1" bind:this={list} onkeydown={keyOnList} use:portal
+       style:width={`${pos.w}px`} style:top={`${pos.top}px`} style:left={`${pos.left}px`} style:max-height={`${pos.maxH}px`}>
     {#each items as it, i (i)}
       {#if it.kind === 'sep'}<div class="sep" role="separator"></div>
       {:else if it.kind === 'heading'}<div class="heading" role="presentation">{it.label}</div>
@@ -85,7 +97,7 @@
 
 <style>
   .menu {
-    position: fixed; z-index: 90; width: 280px; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box;
+    position: fixed; z-index: 90; min-width: 220px; max-width: calc(100vw - 16px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box;
     padding: var(--ws-space-1); border-radius: var(--ws-radius-lg); border: 1px solid var(--ws-color-border);
     background: var(--ws-color-overlay); color: var(--ws-color-text); box-shadow: var(--ws-elevation-3);
     animation: pop var(--ws-motion-fast) var(--ws-easing-standard);

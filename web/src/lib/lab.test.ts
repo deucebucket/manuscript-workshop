@@ -136,7 +136,7 @@ describe('crop normalization and frame tools', () => {
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 3550"><path d="M-600 768 L2147 768 L2147 2553 L-600 2553 Z"/></svg>',
     bbox: null, anchors: [], tags: [], source: null,
   };
-  it('computes effectiveBBox and auto-scales bbox-less v3 glyphs on placement', () => {
+  it('computes effectiveBBox and auto-scales bbox-less glyphs on placement', () => {
     expect(effectiveBBox(v3a)).toEqual([574, 2233, 1025, 2547]);
     const thumb = thumbSvg(v3a);
     expect(thumb).not.toContain('0 0 1600 3550');
@@ -146,7 +146,7 @@ describe('crop normalization and frame tools', () => {
     expect(c.x).toBeCloseTo(500);
     expect(c.y).toBeCloseTo(500);
   });
-  it('expands viewBox when v3 paths hang out of the nominal 0 0 1600 3550 window', () => {
+  it('expands viewBox when glyph paths hang out of the nominal 0 0 1600 3550 window', () => {
     const safe = safeCanvasSvg(v3wide);
     const vb = viewBoxOf(safe)!;
     expect(vb[0]).toBeLessThanOrEqual(-600);

@@ -171,6 +171,8 @@ pointer), **−90°**, **+90°**, **180°** and **0°**, **Mirror**, **Flip V**,
 the same items in the same order, with the same names and tooltips; they come from one file,
 `design/viewer-toolbar.json`. Drag its grip to move it anywhere over the page, right-click the
 grip to dock it above or below the page instead, or let it hide itself while the pointer rests.
+In a short window the native app docks it above the page until you drag it, so it never covers
+the top lines.
 
 - **Cone** (context cone): lists the words above and to the left of the pointer inside a 45° cone,
   from text lines that have positions on the page.
@@ -275,8 +277,9 @@ layer in the transcription panel, and click a line to find it on the page.
 *Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).
 Text: the Zandbergen-Landini EVA transliteration, v3b, from the Hugging Face dataset Ched-ai/voynich-eva (CC BY 4.0).
 Font: Voynich Workshop v3, traced from the Beinecke's open-access images of MS 408 (SIL Open Font License 1.1).
-Line positions: the page's machine line detection. All of it is example content for the pictures; the workshop
-itself ships no manuscript, text or font.*
+It is not bundled with the workshop; it comes from the Voynich reproduction kit, published separately under the
+same licence. Line positions marked by hand on this image. All of it is example content for the pictures; the
+workshop itself ships no manuscript, text or font.*
 
 A manuscript can carry its own fonts: any TTF, OTF, WOFF or WOFF2 for its script (the browser UI
 reads all four; the native app reads TTF, OTF and WOFF). A text layer marked for the manuscript
@@ -291,7 +294,11 @@ is saved with the text.
 
 **How to use:** File › Add a font for this manuscript (or **Add font…** in the text pane), then
 pick the font, the alphabet and **Over image** in the pane. Scripts upload fonts with
-`PUT /api/manuscripts/{m}/font?variant=<name>&label=<text>`.
+`PUT /api/manuscripts/{m}/font?variant=<name>&label=<text>` and remove them with `DELETE` on the
+same address, or `ws font add|remove|list|check` (see [the HTTP API](docs/http-api.md#manuscript-fonts)).
+Every font is checked before it is stored or loaded: a damaged, truncated or oversized file is
+refused with the reason, and a stored font that does not load is skipped with a message in the
+text pane (**Remove** takes it out), so a bad font never stops either app.
 
 ### Notes and findings
 
@@ -504,8 +511,7 @@ More: [docs/getting-started.md](docs/getting-started.md) and
 
 The workshop is local-first out of the box: both listeners bind loopback only,
 a browser on the same computer needs no login (*local mode*), the agent API is
-off, and the assistant and knowledge-base panels stay hidden until you
-configure them. The built-in image filters are on (they run no program);
+off, and the assistant panel stays hidden until you configure it. The built-in image filters are on (they run no program);
 `[layers] builtin = false` turns them off.
 
 | | Linux and BSD | macOS | Windows |

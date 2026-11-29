@@ -5,7 +5,7 @@
 //! server then has it too); with an external renderer it shows what the server rendered.
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver};
-use ws_api::image_layers::{builtin_key, cached, render_builtin, LayerMeta, Rendering};
+use ws_api::image_layers::{builtin_key, cached, enforce_cache_limit, render_builtin, touch_rendering, LayerMeta, Rendering};
 use ws_core::Page;
 
 /// The page image itself, listed first.
@@ -27,6 +27,8 @@ pub struct Setup {
     pub mode: Mode,
     pub cache_root: PathBuf,
     pub library_dir: PathBuf,
+    /// The layers cache size limit (`[layers] max_cache_mb`), applied after each render.
+    pub max_cache: Option<u64>,
 }
 
 impl Setup {
@@ -36,7 +38,8 @@ impl Setup {
             Some(l) if l.is_builtin() => Mode::Builtin,
             Some(_) => Mode::External,
         };
-        Setup { mode, cache_root: cfg.layers_cache_dir(), library_dir: cfg.library_dir.clone() }
+        let max_cache = cfg.layers_effective().and_then(|l| l.max_cache_bytes());
+        Setup { mode, cache_root: cfg.layers_cache_dir(), library_dir: cfg.library_dir.clone(), max_cache }
     }
 }
 
@@ -180,11 +183,24 @@ impl Filters {
     }
 
     fn lookup(&self, page: &Page) -> Option<Rendering> {
-        match self.setup.mode {
+        let r = match self.setup.mode {
             Mode::Off => None,
             Mode::Builtin => cached(&self.setup.cache_root, &page.manuscript, &page.page, builtin_key(page).as_deref()),
             Mode::External => cached(&self.setup.cache_root, &page.manuscript, &page.page, None),
+        };
+        if let Some(r) = &r {
+            // looked at now: the cache size limit keeps it longest
+            touch_rendering(&self.setup.cache_root.join(&page.manuscript).join(&page.page).join(&r.key));
         }
+        r
+    }
+
+    /// What to render: the presets alone (quick) when only presets are wanted and nothing is
+    /// rendered yet, else every filter.
+    fn render_set(&self) -> Option<Vec<String>> {
+        let is_preset = |id: &str| id == ORIGINAL || ws_filters::PRESETS.contains(&id);
+        let only_presets = is_preset(&self.shown) && self.compare.as_deref().is_none_or(is_preset);
+        (only_presets && self.rendering.is_none()).then(|| ws_filters::PRESETS.iter().map(|s| s.to_string()).collect())
     }
 
     /// A wanted layer is not in the rendering.
@@ -197,8 +213,13 @@ impl Filters {
         let (tx, rx) = channel();
         let (root, library, page) = (self.setup.cache_root.clone(), self.setup.library_dir.clone(), page.clone());
         let id = (page.manuscript.clone(), page.page.clone());
+        let (only, max_cache) = (self.render_set(), self.setup.max_cache);
         let spawned = std::thread::Builder::new().name("ws-native-filters".into()).spawn(move || {
-            let _ = tx.send(render_builtin(&root, &library, &page, None, None));
+            let r = render_builtin(&root, &library, &page, only.as_deref(), None);
+            if let (Ok(_), Some(max)) = (&r, max_cache) {
+                enforce_cache_limit(&root, max, Some((&page.manuscript, &page.page)));
+            }
+            let _ = tx.send(r);
         });
         match spawned {
             Ok(_) => self.job = Some((id, rx)),
@@ -334,7 +355,7 @@ mod tests {
     use super::*;
 
     fn builtin(dir: &std::path::Path) -> Filters {
-        Filters::new(Setup { mode: Mode::Builtin, cache_root: dir.join("cache"), library_dir: dir.join("library") })
+        Filters::new(Setup { mode: Mode::Builtin, cache_root: dir.join("cache"), library_dir: dir.join("library"), max_cache: None })
     }
 
     #[test]

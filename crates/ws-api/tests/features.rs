@@ -19,7 +19,7 @@ async fn features(fx: &Fixture) -> Value {
     r.json()
 }
 
-/// The views of every build; a build with extras reports more (`extras_features.rs`).
+/// The views of every build; a build with optional modules reports more.
 const VIEWS: [&str; 7] = ["lab", "findings", "chat", "filters", "counts", "import", "addons"];
 
 fn assert_shape(f: &Value) {
@@ -30,7 +30,6 @@ fn assert_shape(f: &Value) {
     want.sort();
     assert_eq!(keys, want, "exactly the views of this build");
     assert!(VIEWS.iter().all(|v| views.contains_key(*v)), "the generic views are always reported");
-    #[cfg(not(feature = "extras"))]
     assert_eq!(views.len(), VIEWS.len(), "a generic build reports only the generic views");
     assert!(views.values().all(Value::is_boolean));
     assert_eq!(views["import"], true);
@@ -82,6 +81,7 @@ async fn configured_features_and_view_overrides() {
             nice: 0,
             env: Default::default(),
             prerender: vec!["contrast".into(), "bad id!".into(), "inverted".into()],
+            ..Default::default()
         });
         cfg.counts.fields.clear();
         cfg.views.set("lab", true);
@@ -123,7 +123,6 @@ async fn data_turns_views_on() {
     assert_eq!(features(&fx).await["views"]["lab"], true);
 }
 
-#[cfg(not(feature = "extras"))]
 #[tokio::test]
 async fn a_generic_build_has_no_other_views_or_routes() {
     let mut fx = Fixture::new();
@@ -217,6 +216,19 @@ async fn addons_are_listed_read_only() {
         assert!(matches!(r.status, StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED), "{method} {uri}: {}", r.status);
     }
     assert_eq!(std::fs::read(&approvals).unwrap(), before, "approvals untouched");
+
+    // A refused approvals file (group/other writable) approves nothing; the listing says so (no 500).
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&approvals, std::fs::Permissions::from_mode(0o666)).unwrap();
+        let r = browser_get(&fx, "/api/addons").await;
+        assert_eq!(r.status, StatusCode::OK);
+        let list = r.json();
+        let alpha = list.as_array().unwrap().iter().find(|x| x["id"] == "alpha").cloned().unwrap();
+        assert_eq!((alpha["status"].clone(), alpha["granted"].clone()), (json!("pending"), json!([])));
+        assert!(alpha["error"].as_str().unwrap().contains("approvals.toml was refused"));
+    }
 }
 
 #[tokio::test]

@@ -8,15 +8,11 @@ use ws_core::Author;
 
 mod access;
 mod file;
-#[cfg(feature = "legacy-defaults")]
-mod legacy;
 mod sections;
 
 pub use access::{view_names, ViewsConfig, DEFAULT_LOGIN_HEADER, VIEW_NAMES};
 pub use file::{FileTrust, LoadOptions};
 pub use sections::{AssistantConfig, BackupConfig, CountsConfig, ImportConfig, LayersConfig};
-#[cfg(feature = "extras")]
-pub use crate::extras::KbConfig;
 use file::read_config_file;
 
 #[derive(Debug, thiserror::Error)]
@@ -101,10 +97,6 @@ pub struct Config {
     /// Without it the built-in filter set is on; [`Config::layers_effective`] says what is used.
     #[serde(default)]
     pub layers: Option<LayersConfig>,
-    /// `[kb]` of the extras build (see `extras`).
-    #[cfg(feature = "extras")]
-    #[serde(default)]
-    pub kb: Option<KbConfig>,
     /// Search across open IIIF aggregators (`[discover]`); every field is optional.
     #[serde(default)]
     pub discover: ws_discover::DiscoverConfig,
@@ -116,10 +108,6 @@ pub struct Config {
 impl Config {
     /// Whether the config names programs to run (`[assistant]` or `[layers]` commands, a PDF renderer).
     pub fn names_programs(&self) -> bool {
-        #[cfg(feature = "extras")]
-        if self.kb.is_some() {
-            return true;
-        }
         self.assistant.is_some() || self.layers.as_ref().is_some_and(|l| !l.is_builtin()) || !self.import.pdf_renderer.is_empty()
     }
 
@@ -229,10 +217,6 @@ impl Config {
         cfg.web_dist = if cfg.web_dist.as_os_str().is_empty() { crate::paths::find_web_dist() } else { base.join(&cfg.web_dist) };
         cfg.cache_dir = cfg.cache_dir.as_ref().map(|c| base.join(c));
         cfg.backup.root = base.join(&cfg.backup.root);
-        #[cfg(feature = "extras")]
-        if let Some(k) = &mut cfg.kb {
-            k.workdir = base.join(&k.workdir);
-        }
         if let Some(l) = &mut cfg.layers {
             l.workdir = l.workdir.as_ref().map(|w| base.join(w));
             l.cache_dir = l.cache_dir.as_ref().map(|c| base.join(c));
@@ -311,12 +295,6 @@ impl Config {
         if let Some(a) = &self.assistant {
             a.validate()?;
         }
-        #[cfg(feature = "extras")]
-        if let Some(k) = &self.kb {
-            if k.command.first().is_none_or(|c| c.trim().is_empty()) {
-                return Err(ConfigError::Invalid("kb.command must name a program".to_string()));
-            }
-        }
         for (login, name) in &self.allow_logins {
             // An empty key would be matched by an empty identity header.
             if login.trim().is_empty() {
@@ -353,7 +331,7 @@ const KNOWN: &[(&str, Option<&[&str]>)] = &[
     ("backup", Some(&["remote", "paths", "root"])),
     ("assistant", Some(&["command", "args", "grounded_args", "root", "workdir", "sources", "label", "author"])),
     ("counts", Some(&["fields", "manuscripts"])),
-    ("layers", Some(&["command", "builtin", "workdir", "cache_dir", "max_concurrent", "timeout_s", "nice", "env", "prerender"])),
+    ("layers", Some(&["command", "builtin", "workdir", "cache_dir", "max_concurrent", "timeout_s", "nice", "env", "prerender", "max_cache_mb"])),
     ("import", Some(&["pdf_renderer", "pdf_renderer_timeout_s", "max_upload_mb", "max_upload_files", "max_inbox_mb"])),
     ("discover", Some(&["enabled", "europeana_key", "min_interval_ms", "max_concurrency", "request_timeout_secs"])),
 ];
@@ -365,8 +343,6 @@ pub fn unknown_keys(text: &str) -> Vec<String> {
     let views = access::known_view_keys();
     let mut known: Vec<(&str, Option<&[&str]>)> = KNOWN.to_vec();
     known.push(("views", Some(&views)));
-    #[cfg(feature = "extras")]
-    known.extend_from_slice(crate::extras::CONFIG_KEYS);
     let mut out = Vec::new();
     for (key, value) in &table {
         match known.iter().find(|(k, _)| k == key) {

@@ -1,17 +1,17 @@
 <script lang="ts">
   import OpenSeadragon from 'openseadragon';
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { glyphFlagClass, segments } from '../lib/glyphs';
   import { svgUrl } from '../lib/lab';
   import { api, type Annotation, type LineBox, type Page, type PageDetail, type Palette, type Region, type TextLayer, tilesBase } from '../lib/api';
-  import { parseLayers, type FilterLayer } from '../lib/layers';
+  import { layerWait, parseLayers, type FilterLayer } from '../lib/layers';
   import { assistantState } from '../lib/assistantcrop.svelte';
   import { extras, extraView } from '../lib/extras';
   import { viewEnabled } from '../lib/features';
   import { autogrow } from '../lib/autogrow';
   import { vt } from '../lib/viewtools.svelte';
   import { fitLine } from '../lib/fitline';
-  import { measure } from '../lib/viewerbar';
+  import { FILTER_PRESETS, measure } from '../lib/viewerbar';
   import { feat } from '../lib/featurestore.svelte';
   import { allowedLayers, chatLabel } from '../lib/features';
   import { fieldRows, templateFor } from '../lib/palette';
@@ -552,6 +552,41 @@
     }).catch(() => { serverLayers = []; });
   });
 
+  // Picking a server filter that is not rendered yet starts the server render (the same call the Filters
+  // screen makes) and polls until the layer exists, fails, or the pick changes. `vt.layerNote` carries the state.
+  let renderEpoch = 0;
+  $effect(() => {
+    const bf = vt.browseFilter, mm = detail.manuscript, pp = detail.page, on = feat.f.views.filters;
+    untrack(() => {
+      const my = ++renderEpoch;
+      if (!bf.startsWith('server:')) { vt.layerNote = null; return; }
+      const id = bf.slice(7);
+      if (!on) { vt.layerNote = { text: 'Image filters are turned off on this server.', error: true }; return; }
+      if (serverLayers.some((l) => l.id === id)) { vt.layerNote = null; return; }
+      vt.layerNote = { text: 'Rendering this filter on the server...', error: false };
+      let tries = 0;
+      // A preset comes with the quick partial render (the presets alone); any other filter needs the full set.
+      const full = !FILTER_PRESETS.some((p) => p.id === id);
+      const step = (first: boolean) => {
+        api.pageLayers(mm, pp, first, first && full).then((raw) => {
+          if (my !== renderEpoch) return;
+          const st = parseLayers(raw, mm, pp);
+          const layers = allowedLayers(feat.f, st.layers);
+          if (layers.length) serverLayers = layers;
+          const w = layerWait(st, layers.some((l) => l.id === id));
+          if (w.s === 'found') { vt.layerNote = null; return; }
+          vt.layerNote = { text: w.note, error: w.s === 'error' };
+          if (w.s === 'wait' && ++tries < 400) setTimeout(() => step(false), 1500);
+        }).catch((e) => {
+          if (my !== renderEpoch) return;
+          vt.layerNote = { text: `The filter could not be rendered: ${e instanceof Error ? e.message : String(e)}`, error: true };
+        });
+      };
+      step(true);
+    });
+  });
+  onDestroy(() => { renderEpoch++; vt.layerNote = null; });
+
   // Switch OpenSeadragon tileSource when the browse filter selects a server layer (e.g. server:erasure, server:clahe2.5, server:inkonly)
   $effect(() => {
     const v = viewer;
@@ -564,12 +599,9 @@
       const found = layers.find((l) => l.id === wantId);
       if (found) {
         targetTiles = `${found.base}/info.json`;
-      } else {
-        // Trigger background render on demand
-        api.pageLayers(detail.manuscript, detail.page, true).then((raw) => {
-          serverLayers = allowedLayers(feat.f, parseLayers(raw, detail.manuscript, detail.page).layers);
-        }).catch(() => {});
       }
+      // A layer that is not rendered yet: the page keeps showing the current image (no broken tiles);
+      // the render is started by the effect below, and the tiles switch when the layer arrives.
     }
     if (activeTileSource && activeTileSource !== targetTiles) {
       const bounds = v.viewport.getBounds();

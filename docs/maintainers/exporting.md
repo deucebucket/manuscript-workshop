@@ -24,8 +24,9 @@ source, not here, because it necessarily names what is left out.
 from the source too, so the published documentation always describes the
 published code; edit them in the source, not here. The screenshots in
 `docs/screenshots/` are regenerated with `tools/make_screenshots` from a build
-of this repository and the bundled sample, checked by eye, and carried back to
-the source with the next export.
+of this repository (in its demo mode for the README pictures; see the script's
+help and the README's picture credits), checked by eye, and carried back to the
+source with the next export.
 
 ## Running an export
 

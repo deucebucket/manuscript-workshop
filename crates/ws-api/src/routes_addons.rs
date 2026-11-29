@@ -51,10 +51,19 @@ pub(crate) fn addons_dir(state: &AppState) -> PathBuf {
 }
 
 fn list_blocking(state: &AppState) -> Result<Vec<AddonView>, String> {
-    let approvals = match &state.config_path {
-        Some(path) => Approvals::load(&ws_addon::approvals_path(path)).map_err(|e| e.to_string())?,
+    // A refused approvals file (wrong owner or mode, a symlink, unreadable) approves nothing: every
+    // add-on is listed as pending with the reason, which stays generic here (it names local paths;
+    // the details are in the server log and in `ws addon list`).
+    let (approvals, refused) = match &state.config_path {
+        Some(path) => match Approvals::load(&ws_addon::approvals_path(path)) {
+            Ok(a) => (a, None),
+            Err(e) => {
+                tracing::warn!("add-on approvals refused: {e}");
+                (Approvals::default(), Some("approvals.toml was refused (see `ws addon list` or the server log), so no add-on is approved".to_string()))
+            }
+        },
         // Without a config file there is nowhere approvals could have been written.
-        None => Approvals::default(),
+        None => (Approvals::default(), None),
     };
     let mut out = Vec::new();
     for (dir, found) in CANDIDATES.scan(&addons_dir(state)) {
@@ -91,7 +100,7 @@ fn list_blocking(state: &AppState) -> Result<Vec<AddonView>, String> {
             status,
             requested: perms(&m.granted()),
             granted: perms(&r.granted),
-            error: None,
+            error: refused.clone(),
         });
     }
     Ok(out)

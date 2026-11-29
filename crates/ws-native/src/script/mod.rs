@@ -26,6 +26,7 @@
 //! drag <x0> <y0> <x1> <y1>      a primary-button drag over the viewer (fractions), over frames
 //! select-line <n>               click line <n> in the text pane
 //! add-font <file>               add a font file to the open manuscript's font pack
+//! remove-font [<variant>]       remove a font of the open manuscript (default: the default font)
 //! assert-checked <id>           a toggle command is on
 //! assert-status <text>          the status line contains the text
 //! quit
@@ -63,6 +64,7 @@ pub enum Step {
     Drag([f32; 4]),
     SelectLine(String),
     AddFont(PathBuf),
+    RemoveFont(String),
     AssertChecked(String),
     AssertStatus(String),
     Quit,
@@ -135,6 +137,7 @@ pub fn parse(text: &str) -> Result<Script, String> {
             }
             "select-line" => Step::SelectLine(arg(rest, verb, n)?.to_string()),
             "add-font" => Step::AddFont(PathBuf::from(arg(rest, verb, n)?)),
+            "remove-font" => Step::RemoveFont(if rest.trim().is_empty() { "default".into() } else { rest.trim().to_string() }),
             "assert-checked" => Step::AssertChecked(arg(rest, verb, n)?.to_string()),
             "assert-status" => Step::AssertStatus(arg(rest, verb, n)?.to_string()),
             "quit" => Step::Quit,

@@ -152,9 +152,15 @@ pub struct LayersConfig {
     pub env: BTreeMap<String, String>,
     /// Layer ids rendered ahead of time for every page (`ws layers prerender`) and first on demand:
     /// a quick partial rendering that is served at once. The rest is rendered when a viewer asks for it.
-    /// Empty: every render is the full set.
+    /// Empty: with the built-in set, the two presets (`manuscript-ink`, `clahe-2-5`); with an
+    /// external renderer, every render is the full set.
     #[serde(default)]
     pub prerender: Vec<String>,
+    /// Size limit of the layers cache in MB (default 20480, 20 GB; 0: no limit). After each render
+    /// the renderings of the pages looked at longest ago are removed until the cache fits. A
+    /// 50-megapixel page through all 14 built-in filters takes about 600 MB.
+    #[serde(default = "default_layers_cache_mb")]
+    pub max_cache_mb: u64,
 }
 
 impl Default for LayersConfig {
@@ -170,6 +176,7 @@ impl Default for LayersConfig {
             nice: default_layers_nice(),
             env: BTreeMap::new(),
             prerender: Vec::new(),
+            max_cache_mb: default_layers_cache_mb(),
         }
     }
 }
@@ -186,11 +193,28 @@ fn default_layers_timeout() -> u64 {
 fn default_layers_nice() -> u8 {
     10
 }
+fn default_layers_cache_mb() -> u64 {
+    20 * 1024
+}
 
 impl LayersConfig {
     /// Rendered by the built-in filter set (no `command`).
     pub fn is_builtin(&self) -> bool {
         self.command.is_empty()
+    }
+
+    /// The layers rendered first (a partial rendering): the configured `prerender`, else for the
+    /// built-in set the two presets. Empty: every render is the full set.
+    pub fn prerender_ids(&self) -> Vec<String> {
+        if !self.prerender.is_empty() || !self.is_builtin() {
+            return self.prerender.clone();
+        }
+        ws_filters::PRESETS.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// The cache size limit in bytes (`None`: no limit).
+    pub fn max_cache_bytes(&self) -> Option<u64> {
+        (self.max_cache_mb > 0).then(|| self.max_cache_mb.saturating_mul(1 << 20))
     }
 
     pub(super) fn validate(&self) -> Result<(), ConfigError> {
@@ -295,13 +319,7 @@ pub const MESSAGES_PLACEHOLDER: &str = "{messages}";
 /// The argument of `[assistant] args` replaced by `grounded_args`.
 pub const GROUNDED_PLACEHOLDER: &str = "{grounded}";
 
-#[cfg(feature = "legacy-defaults")]
-fn default_args() -> (Vec<String>, Vec<String>) {
-    let own = |a: &[&str]| a.iter().map(|s| s.to_string()).collect();
-    (own(super::legacy::ASSISTANT_ARGS), own(super::legacy::ASSISTANT_GROUNDED_ARGS))
-}
 
-#[cfg(not(feature = "legacy-defaults"))]
 fn default_args() -> (Vec<String>, Vec<String>) {
     (vec![MESSAGES_PLACEHOLDER.to_string()], Vec::new())
 }

@@ -34,7 +34,8 @@ the platform config directory, see [configuration](configuration.md)).
   browser UI.
 - **View toolbar:** floats over the page (drag its grip; right-click it to dock
   above or below the page or to hide it automatically; Ctrl+Shift+V shows or
-  hides it). Loupe (L), rotate (`[`, `]`, 180°, 0°, any angle), mirror (M),
+  hides it). In a viewer under 720 points high it docks above the page until
+  you drag it, so it does not cover the top lines. Loupe (L), rotate (`[`, `]`, 180°, 0°, any angle), mirror (M),
   flip, invert (I), the filter picker, context cone, measure (R), text lines,
   crop item, reset; assistant tools only with an assistant configured. The
   items come from `design/viewer-toolbar.json`, shared with the browser UI.
@@ -97,10 +98,19 @@ assert-page p1
 filter local-contrast      # show the page through an image filter (`original`: none)
 compare original false-colour 0.5   # split view: A left, B right, divider at 50%
 assert-filter original
+hover 0.5 0.4              # the pointer over the page, at fractions of the viewer
+drag 0.1 0.2 0.6 0.7       # a primary-button drag over the viewer (fractions)
+select-line 3              # click line 3 in the text pane
+add-font /path/font.ttf    # add a font to the open manuscript (checked first)
+remove-font                # remove its default font (`remove-font <variant>`: a variant)
+assert-checked view.loupe  # a toggle command is on
+assert-status Saved        # the status bar starts with this text
+assert-focused inspector   # this panel has the keyboard focus
 quit
 ```
 
 Automation runs never write the remembered workspace. A script needs a
 display; on a Linux machine without one, run it inside a headless Wayland
 compositor such as `cage` with `WLR_BACKENDS=headless`. `tools/make_screenshots`
-uses exactly this to regenerate the README pictures from the bundled sample.
+uses exactly this to regenerate the README pictures (from the bundled sample, or from a public
+manuscript in its demo mode; see the script's help).

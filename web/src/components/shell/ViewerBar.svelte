@@ -2,9 +2,10 @@
   import { onMount } from 'svelte';
   import type { AppCtx } from '../../lib/appcommands';
   import { toMenuItem, useCommands } from '../../lib/cmdhost';
+  import { feat } from '../../lib/featurestore.svelte';
   import { fitCount } from '../../lib/overflow';
   import { LIVE_FILTERS, vt } from '../../lib/viewtools.svelte';
-  import { AUTO_HIDE_MS, barItems, clampBar, defaultBarPos, FILTER_PRESETS, loadPrefs, savePrefs, type BarPlace, type Pt } from '../../lib/viewerbar';
+  import { AUTO_HIDE_MS, barItems, clampBar, defaultBarPos, loadPrefs, otherLayers, presetEntries, savePrefs, type BarPlace, type Pt } from '../../lib/viewerbar';
   import Icon from '../ui/Icon.svelte';
   import Menu, { type MenuItem } from './Menu.svelte';
 
@@ -60,17 +61,24 @@
   // A filter that folded away stays reachable: its picker moves into the overflow as its own menu section.
   const filterFolded = $derived(folded.some((it) => it.kind === 'filter'));
 
-  const presets = $derived(FILTER_PRESETS.filter((p) => vt.serverLayers.some((l) => l.id === p.id)));
-  const rendered = $derived(vt.serverLayers.filter((l) => l.id !== 'original' && !presets.some((p) => p.id === l.id)));
-  const srv = (id: string, label: string): MenuItem => ({ kind: 'item', id: `server:${id}`, label, radio: true, checked: vt.browseFilter === `server:${id}`, run: () => (vt.browseFilter = `server:${id}`) });
+  const presets = $derived(presetEntries(vt.serverLayers));
+  const rendered = $derived(otherLayers(vt.serverLayers));
+  const filtersOn = $derived(feat.f.views.filters);
+  const pendingId = $derived(vt.layerNote && !vt.layerNote.error && vt.browseFilter.startsWith('server:') ? vt.browseFilter.slice(7) : null);
+  const srv = (id: string, label: string, note = '', disabled = false): MenuItem => ({ kind: 'item', id: `server:${id}`, label: note ? `${label} (${note})` : label, radio: true, checked: vt.browseFilter === `server:${id}`, disabled, run: () => (vt.browseFilter = `server:${id}`) });
   const filterItems = $derived<MenuItem[]>([
-    ...(presets.length ? [{ kind: 'heading', label: 'Presets' } as MenuItem, ...presets.map((p) => srv(p.id, p.recommended ? `${p.label} (recommended)` : p.label))] : []),
+    { kind: 'heading', label: 'Presets' } as MenuItem,
+    ...presets.map((p) => {
+      const base = p.recommended ? `${p.label} (recommended)` : p.label;
+      if (!filtersOn) return srv(p.id, base, 'filters are off on this server', true);
+      return srv(p.id, base, p.id === pendingId ? 'rendering...' : p.rendered ? '' : 'renders when picked');
+    }),
     { kind: 'heading', label: 'Live filter' },
     ...LIVE_FILTERS.map((f): MenuItem => ({ kind: 'item', id: f.id, label: f.label, radio: true, checked: vt.browseFilter === f.id, run: () => (vt.browseFilter = f.id) })),
     ...(rendered.length ? [{ kind: 'heading', label: 'Rendered layers' } as MenuItem, ...rendered.map((l) => srv(l.id, l.label))] : []),
   ]);
   const filterName = $derived(vt.browseFilter.startsWith('server:')
-    ? vt.serverLayers.find((l) => `server:${l.id}` === vt.browseFilter)?.label ?? 'Rendered layer'
+    ? (vt.serverLayers.find((l) => `server:${l.id}` === vt.browseFilter)?.label ?? presets.find((p) => `server:${p.id}` === vt.browseFilter)?.label ?? 'Rendered layer') + (vt.layerNote?.error ? ' (not available)' : vt.layerNote ? ' (rendering...)' : '')
     : LIVE_FILTERS.find((f) => f.id === vt.browseFilter)?.label ?? 'Original');
 
   const gripMenu = $derived<MenuItem[]>([
@@ -171,6 +179,9 @@
     {/if}
     {#if more.length}<Menu items={more} label={folded.length ? 'More tools' : 'More'} icon="dots-three" />{/if}
   </div>
+  {#if vt.layerNote}
+    <span class="fnote" class:err={vt.layerNote.error} role="status">{vt.layerNote.text}</span>
+  {/if}
   {#if vt.angleOpen}
     <label class="angle">
       <span>Angle</span>
@@ -201,6 +212,8 @@
   .dragging .grip { cursor: grabbing; }
   .items { display: flex; align-items: center; gap: var(--ws-space-1); min-width: 0; flex: 1; overflow: hidden; padding: 4px; margin: -4px; }
   .vbar.float .items { flex-wrap: wrap; overflow: visible; }
+  .fnote { flex: none; font-size: var(--ws-type-caption-size); color: var(--ws-color-text-muted); white-space: nowrap; }
+  .fnote.err { color: var(--ws-color-danger, var(--ws-color-text)); font-weight: 600; }
   .angle { display: flex; align-items: center; gap: var(--ws-space-2); flex: none; font-size: var(--ws-type-caption-size); color: var(--ws-color-text-muted); }
   .angle input { width: 120px; accent-color: var(--ws-color-accent); }
   .angle output { min-width: 4ch; text-align: right; color: var(--ws-color-text); font-variant-numeric: tabular-nums; }

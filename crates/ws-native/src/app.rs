@@ -131,7 +131,7 @@ impl NativeApp {
             script: opts.script.clone().map(crate::script::run::Runner::new),
             meta: MetaLoader::new(opts.library_dir.clone()),
             tools: crate::viewtools::ViewTools::new(ui_state.view_tools.clone()),
-            fonts: crate::fontpack::FontPacks::new(store.clone(), opts.library_dir.clone(), opts.author.clone()),
+            fonts: crate::fontpack::FontPacks::new(store.clone(), opts.library_dir.clone(), opts.author.clone(), opts.ui_dir.clone()),
             shelf: Default::default(),
             draft: Default::default(),
             note_focus: None,
