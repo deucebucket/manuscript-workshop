@@ -56,9 +56,8 @@ pub struct Config {
     pub browser_hosts: Vec<String>,
     /// Local mode: a browser on this machine, reaching the browser listener by a loopback name
     /// with no proxy headers, is the single local user [`Config::local_user`]; no login, no header.
-    /// Left out it is on in a local-first build (off with the `legacy-defaults` build feature, as
-    /// configs written before it existed expect); `ws init` writes `local_mode = true`. See `auth`
-    /// for the trust model.
+    /// Left out it is on (see `access::default_local_mode`); `ws init` writes `local_mode = true`.
+    /// See `auth` for the trust model.
     #[serde(default = "access::default_local_mode")]
     pub local_mode: bool,
     /// The name written on notes made in local mode.
@@ -76,9 +75,8 @@ pub struct Config {
     /// Proxy mode: login -> user name written as the author of that person's notes.
     #[serde(default)]
     pub allow_logins: BTreeMap<String, String>,
-    /// Whether the agent listener (bearer tokens: `ws-mcp`, scripts) runs. Left out it is off in a
-    /// local-first build (on with `legacy-defaults`, as before the key existed); `ws init` writes
-    /// `agent_api = false`.
+    /// Whether the agent listener (bearer tokens: `ws-mcp`, scripts) runs. Left out it is off (see
+    /// `access::default_agent_api`); `ws init` writes `agent_api = false`.
     #[serde(default = "access::default_agent_api")]
     pub agent_api: bool,
     /// Per-view overrides for what the web app offers (`[views]`); see [`ViewsConfig`].

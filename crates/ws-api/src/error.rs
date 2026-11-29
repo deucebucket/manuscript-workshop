@@ -25,6 +25,8 @@ pub enum ApiError {
     StaleImage { current: String },
     /// Details are logged where the error is made; the client gets a fixed message.
     Internal,
+    /// Too many requests of this kind are running; try again shortly (503).
+    Busy(String),
 }
 
 pub type ApiResult<T> = Result<T, ApiError>;
@@ -45,7 +47,7 @@ impl ApiError {
     /// The message a client is shown.
     pub(crate) fn message(&self) -> String {
         match self {
-            ApiError::NotFound(m) | ApiError::BadRequest(m) | ApiError::Forbidden(m) | ApiError::Conflict(m) => m.clone(),
+            ApiError::NotFound(m) | ApiError::BadRequest(m) | ApiError::Forbidden(m) | ApiError::Conflict(m) | ApiError::Busy(m) => m.clone(),
             ApiError::PayloadTooLarge => "request body too large".into(),
             other => format!("{other:?}"),
         }
@@ -71,6 +73,7 @@ impl IntoResponse for ApiError {
             ApiError::Forbidden(m) => (StatusCode::FORBIDDEN, m),
             ApiError::Conflict(m) => (StatusCode::CONFLICT, m),
             ApiError::Internal => (StatusCode::INTERNAL_SERVER_ERROR, "internal error".to_string()),
+            ApiError::Busy(m) => (StatusCode::SERVICE_UNAVAILABLE, m),
         };
         (status, Json(json!({ "error": message }))).into_response()
     }

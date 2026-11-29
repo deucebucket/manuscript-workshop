@@ -33,6 +33,7 @@ mod importer_ops;
 mod inbox;
 pub mod addon_import;
 pub mod fontcheck;
+pub mod fontguard;
 pub mod fontpack;
 mod routes_library;
 mod routes_records;
@@ -95,7 +96,14 @@ pub struct AppState {
     pub(crate) live: Arc<RwLock<Live>>,
     /// The config file loaded, when known: add-on approvals live beside it.
     pub(crate) config_path: Option<Arc<PathBuf>>,
+    /// Font checks, each in a separate worker process with hard limits (see [`fontguard`]).
+    pub fonts: Arc<fontguard::FontChecker>,
+    /// How many font checks may run at once.
+    pub(crate) font_slots: Arc<tokio::sync::Semaphore>,
 }
+
+/// Font checks that may run at once on the server (each in its own worker process).
+pub const FONT_CHECKS_AT_ONCE: usize = 2;
 
 impl AppState {
     pub fn new(store: Store, cfg: Config, bus: broadcast::Sender<Event>) -> AppState {
@@ -103,6 +111,7 @@ impl AppState {
         let (cfg_library, cfg_layers, cfg_overlays) = (cfg.library_dir.clone(), cfg.layers_cache_dir(), cfg.cache_dir().join("overlays"));
         let tiles = ws_tiles::TileCache::new(&cfg_library, cfg_layers, ws_tiles::DEFAULT_MEMORY_BUDGET);
         let importer = Arc::new(build_importer(&store, &cfg, &tiles, &bus));
+        let fonts = Arc::new(fontguard::FontChecker::core().with_cache_dir(cfg.cache_dir().join("font-verdicts")));
         AppState {
             store,
             bus,
@@ -115,7 +124,15 @@ impl AppState {
             live: Arc::new(RwLock::new(Live::from_config(&cfg))),
             cfg: Arc::new(cfg),
             config_path: None,
+            fonts,
+            font_slots: Arc::new(tokio::sync::Semaphore::new(FONT_CHECKS_AT_ONCE)),
         }
+    }
+
+    /// Use another font checker (tests point it at the `ws-font-worker` program).
+    pub fn with_font_checker(mut self, checker: fontguard::FontChecker) -> AppState {
+        self.fonts = Arc::new(checker);
+        self
     }
 
     /// Name the config file the state was loaded from (for add-on approvals and SIGHUP reload).

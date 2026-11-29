@@ -27,6 +27,12 @@ Force one with `--format`.
 Limits: XML with a document type definition (DTD) is refused, and very large
 inputs are rejected rather than loaded into memory.
 
+IVTFF is kept as one of the generic formats on purpose: it is a published,
+documented interchange format for locus-tagged transliterations (page headers
+and `<page.line>` locators), used for more than one manuscript and read by other
+tools, so the importer treats it like TEI or PAGE-XML rather than as
+project-specific code.
+
 ## How pages are matched
 
 Each page of the text is matched to a page of the manuscript, trying in order:

@@ -47,7 +47,19 @@ the platform config directory, see [configuration](configuration.md)).
 - **Text pane and fonts:** the transcription in the manuscript's own font
   (File › Add a font for this manuscript; TTF, OTF or WOFF), alphabet and font
   pickers, click a line to see it on the page or to mark its position, and the
-  text over the image in each line's box.
+  text over the image in each line's box. Every font is checked off the UI
+  thread in a worker process (`ws-native --font-check-worker`, an internal
+  mode) with hard limits (1 GiB of address space, 10 s of CPU, 12 s of wall
+  clock): the checks of the HTTP API plus a trial layout of the font in egui
+  itself, so a font that would crash or freeze the app stops only the worker
+  and is refused. Adding a font shows its progress with a **Cancel** button.
+  Text in a manuscript font is never drawn so large that its largest glyph
+  passes 1,024 pixels, and the font's hinting code is not run. A font that was
+  in use when the app stopped is set aside at the next start with a message;
+  File › **Manage fonts…** lists the manuscript's fonts with their state, a
+  **Remove** button, and **Allow again** for a set-aside one (that window draws
+  nothing in the manuscript font). Verdicts are cached by the font's SHA-256
+  in the UI state folder (`font-verdicts/`).
 - **Notes, tags and items:** note pins on the page, N then click to add a note,
   the Tag palette panel to stamp preset tags, and the Items shelf of crops.
 - **One app per data directory:** a second app started on the same data

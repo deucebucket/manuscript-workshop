@@ -173,6 +173,11 @@ fn native_section(path: &std::path::Path) -> NativeSection {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // `ws-native --font-check-worker`: the font-check worker (see `fontpack`), started by this app
+    // for every font it loads. Handled before anything else (no window, no config).
+    if std::env::args_os().nth(1).is_some_and(|a| a == fontpack::WORKER_ARG) {
+        std::process::exit(ws_api::fontguard::worker_main(Some(&fontpack::egui_trial)));
+    }
     let cli = Cli::parse();
     let script = match &cli.script {
         Some(path) => {

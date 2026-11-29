@@ -64,11 +64,34 @@ scribe the font was made for, which lets the browser's text pane offer **Read as
 `borrowed` (up to 2,000) the characters that font has only as shapes taken from another hand,
 which the text pane tints, with a note, so they are not mistaken for that scribe's own.
 
-Every upload is checked before it is stored (`ws font check FILE` runs the same check): the
-format by its first bytes (TTF, OTF, WOFF or WOFF2), a table directory inside the file with no
-overlapping or repeated tables (at most 128), every table at most 16 MB and the unpacked font at
-most 20 MB (a WOFF is unpacked to check it), then a parse with a character map, sane metrics and
-glyph outlines that draw. A file that fails is refused with `400` and the reason. WOFF2 is
-checked at its header only; the browser's own font check does the rest, and the native app does
-not load WOFF2. Fonts stored before these checks existed are checked again when they are loaded,
-and one that fails is skipped with a message, never installed.
+Every upload is checked before it is stored (`ws font check FILE` runs the same check), and
+never inside the server process: `ws` starts itself as a font-check worker (`ws font-check-worker`,
+an internal command) with an empty environment and hard limits (512 MiB of address space, 6 s of
+CPU, 8 s of wall-clock time, no core dumps, no file writes) and reads back one verdict line. At most
+two checks run at once (a third waits up to 20 s, then gets `503`), and when the client goes away
+its worker is killed. A worker that crashes or runs out of its limits means the font is refused;
+the server is not affected. Verdicts are cached by the file's SHA-256 under the cache directory
+(`font-verdicts/`), so a file is checked once.
+
+The worker checks, each on a budget:
+
+- the format by its first bytes (TTF, OTF, WOFF or WOFF2), a table directory inside the file with
+  no overlapping or repeated tables (at most 128), every table at most 16 MB and the unpacked font
+  at most 20 MB (a WOFF is unpacked into a buffer whose size is fixed before anything is inflated);
+- the parse egui does, with a character map, units per em from 16 to 16,384, and ascent, descent
+  and line gap within 4 em;
+- composite glyphs, walked before anything is drawn: at most 8 levels deep, 1,024 components and
+  20,000 points per glyph with every component expanded, no cycles;
+- `GSUB` and `GPOS`: at most 4,096 lookups, 32,768 subtables and 4,096 features, then a shaping
+  trial over the mapped characters;
+- every glyph id, including those only a substitution reaches: drawn with a pen that stops the draw
+  the moment the glyph passes 20,000 path commands (or the font 8 million), its box within 16 em of
+  its origin and its advance within 16 em, then rasterised with the same rasteriser egui uses at a
+  text size, and the largest glyph once at 1,024 pixels across;
+- a total time budget of 4 s, tested while drawing.
+
+A file that fails is refused with `400` and the reason. WOFF2 is checked at its header only; the
+browser's own font check does the rest, and the native app does not load WOFF2. Fonts stored before
+these checks existed are checked again when they are loaded, and one that fails is skipped with a
+message, never installed. Removing a font also deletes its file when no other font of the
+manuscript uses it.

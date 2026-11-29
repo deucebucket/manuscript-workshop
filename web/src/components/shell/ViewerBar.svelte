@@ -30,10 +30,15 @@
   let coarse = $state(typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches);
   let narrow = $state(typeof matchMedia !== 'undefined' && matchMedia('(max-width: 899px)').matches);
   const floating = $derived(place === 'float');
+  // While the Text and image panel is open (top right of the page, 340 px wide) a floating bar keeps
+  // out of its way: it is laid out and clamped in the page width less the panel's.
+  const PANEL_ROOM = 340 + 16;
+  const reserve = $derived(floating && ctx.textToolsOpen && !narrow && area.w > PANEL_ROOM + 200 ? PANEL_ROOM : 0);
+  const room = $derived({ w: Math.max(0, area.w - reserve), h: area.h });
 
   // How many items fit; with room to spare each also shows its short label.
   // Room for the items: the page width less the grip when floating (the bar then shrinks to its items).
-  const avail = $derived(floating ? Math.max(0, area.w - 16 - 52) : itemsW);
+  const avail = $derived(floating ? Math.max(0, room.w - 16 - 52) : itemsW);
   const btn = $derived(coarse || narrow ? 44 : 36);
   const GAP = 4;
   const iconW = $derived(items.map(() => btn));
@@ -90,7 +95,7 @@
   ]);
 
   // Position: kept inside the page area, also after a resize.
-  const spot = $derived(clampBar(pos ?? defaultBarPos({ w: barW, h: barH }, area), { w: barW, h: barH }, area));
+  const spot = $derived(clampBar(pos ?? defaultBarPos({ w: barW, h: barH }, room), { w: barW, h: barH }, room));
 
   let dragging = $state(false);
   let moved = false;
@@ -105,7 +110,7 @@
     if (!grab || e.pointerId !== grab.id) return;
     if (!moved && Math.hypot(e.clientX - grab.x0, e.clientY - grab.y0) < 4) return;
     moved = dragging = true;
-    pos = clampBar({ x: e.clientX - grab.dx, y: e.clientY - grab.dy }, { w: barW, h: barH }, area);
+    pos = clampBar({ x: e.clientX - grab.dx, y: e.clientY - grab.dy }, { w: barW, h: barH }, room);
   }
   function gripUp(e: PointerEvent) { if (grab && e.pointerId === grab.id) { grab = null; dragging = false; } }
   // A drag must not also open the grip menu.
@@ -114,7 +119,7 @@
     const d = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[e.key as 'ArrowLeft'];
     if (!floating || !d || !e.altKey) return;
     e.preventDefault(); e.stopPropagation();
-    pos = clampBar({ x: spot.x + d[0], y: spot.y + d[1] }, { w: barW, h: barH }, area);
+    pos = clampBar({ x: spot.x + d[0], y: spot.y + d[1] }, { w: barW, h: barH }, room);
   }
 
   // Auto-hide: floating only, after AUTO_HIDE_MS without pointer movement over the viewer.
@@ -155,7 +160,7 @@
 <div class="vbar" class:float={floating} class:above={place === 'above'} class:below={place === 'below'} class:faded={floating && faded} class:dragging
      bind:this={root} data-place={place} role="toolbar" aria-label="Image tools"
      style:left={floating ? `${spot.x}px` : null} style:top={floating ? `${spot.y}px` : null}
-     style:max-width={floating && area.w ? `${Math.max(120, area.w - 16)}px` : null}
+     style:max-width={floating && room.w ? `${Math.max(120, room.w - 16)}px` : null}
      onpointerenter={() => { over = true; }} onpointerleave={() => { over = false; arm(); }}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="grip" class:movable={floating} onpointerdown={gripDown} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp} onclickcapture={gripClick} onkeydowncapture={gripKey}>

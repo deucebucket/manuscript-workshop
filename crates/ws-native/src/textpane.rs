@@ -221,8 +221,19 @@ impl NativeApp {
             } else if let Some(f) = font.as_ref().filter(|_| want_font) {
                 ui.label(RichText::new(format!("{}  {}", ic::TEXT_AA, f.name())).size(t.typ.caption.size).color(p.text_muted.color()));
             }
-            if ui.button(format!("{}  Add font…", ic::PLUS)).on_hover_text("Load a TTF, OTF or WOFF font for this manuscript's script").clicked() {
-                self.fonts.pick(&m);
+            match self.fonts.adding().map(|a| (a.name.clone(), a.started.elapsed().as_secs())) {
+                Some((name, secs)) => {
+                    ui.spinner();
+                    ui.label(RichText::new(format!("Checking {name}… {secs} s")).size(t.typ.caption.size).color(p.text_muted.color()));
+                    if ui.button("Cancel").on_hover_text("Stop checking this font; nothing is added").clicked() {
+                        self.fonts.cancel_add();
+                    }
+                }
+                None => {
+                    if ui.button(format!("{}  Add font…", ic::PLUS)).on_hover_text("Load a TTF, OTF or WOFF font for this manuscript's script").clicked() {
+                        self.fonts.pick(&m);
+                    }
+                }
             }
             if let Some(f) = font.as_ref().filter(|_| want_font) {
                 let broken = self.fonts.problem(&m, f).is_some();
@@ -293,7 +304,7 @@ impl NativeApp {
                 let muted = egui::TextFormat { font_id: egui::FontId::proportional(t.typ.caption.size), color: p.text_muted.color(), valign: egui::Align::Center, ..Default::default() };
                 job.append(&format!("{}  ", line.n), 0.0, muted);
                 let font_id = match &family {
-                    Some(fam) => egui::FontId::new(conf.size, fam.clone()),
+                    Some(fam) => egui::FontId::new(self.fonts.clamp_size(fam, conf.size.clamp(12.0, 48.0), ui.ctx().pixels_per_point()), fam.clone()),
                     None => egui::FontId::monospace(t.typ.body.size),
                 };
                 job.append(&line.text, 0.0, egui::TextFormat { font_id, color: p.text.color(), italics: line.r#box.is_none(), ..Default::default() });

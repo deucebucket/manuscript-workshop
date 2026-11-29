@@ -194,6 +194,8 @@ impl NativeApp {
             None => {}
         }
         shortcut_sheet(ctx, &mut self.sheet_open, &self.registry);
+        let m = self.manuscripts.get(self.ms).map(|m| m.slug.clone());
+        self.fonts.windows(ctx, m.as_deref());
         if self.other_instance && crate::dialogs::other_instance(ctx) {
             self.other_instance = false;
         }

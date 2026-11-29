@@ -1,7 +1,7 @@
 {
  "format": 1,
- "shipped": 589,
- "identical": 561,
+ "shipped": 608,
+ "identical": 580,
  "adapted": 28,
  "excluded_by_category": {
   "deployment": 5,
@@ -12,7 +12,7 @@
  "files": [
   {
    "path": "Cargo.lock",
-   "sha256": "3ccfcbe62b3ede5d59733d2aa19ea8f05401fa61ca6d44c1115f95da6f635e87",
+   "sha256": "7401532e2f68fee4cfdef4842e106fc8d06ed37beacedb31494f6546e4515b99",
    "status": "identical"
   },
   {
@@ -22,7 +22,7 @@
   },
   {
    "path": "README.md",
-   "sha256": "97f4633ac668d8b0b9e8dce5d714392904b01e003c0356c1ff4dabf11e84680a",
+   "sha256": "ca005da70e523595b1fb4c5316b98a3963f5117f6d056d0637e57890fe63d489",
    "status": "adapted"
   },
   {
@@ -152,7 +152,7 @@
   },
   {
    "path": "crates/ws-api/Cargo.toml",
-   "sha256": "708e1a2174cb49215465750ab90a99bf92560ed031553eaee06ff652d4cbd76b",
+   "sha256": "dabf0dfed2116f14ad912777700d4a2388fc4b642b90649bb9c178de7c717a24",
    "status": "adapted"
   },
   {
@@ -181,6 +181,11 @@
    "status": "identical"
   },
   {
+   "path": "crates/ws-api/src/bin/ws-font-worker.rs",
+   "sha256": "b9ba791b2ec400249a87b0aef481c37675594c762bf724759b0dd2138c930455",
+   "status": "identical"
+  },
+  {
    "path": "crates/ws-api/src/config/access.rs",
    "sha256": "765e2d9f7915df50399607666a24760782f67bf9d2d6c75e21729a834c699b55",
    "status": "adapted"
@@ -192,7 +197,7 @@
   },
   {
    "path": "crates/ws-api/src/config/mod.rs",
-   "sha256": "804a59044a9baf9d36961b211ebc9aa4e2cee08147bc8c728fa968f810b46b84",
+   "sha256": "a219d2f8afe30949f2293561499ccf5c76bd0d54829045fecaae9463ff25786b",
    "status": "adapted"
   },
   {
@@ -207,17 +212,22 @@
   },
   {
    "path": "crates/ws-api/src/error.rs",
-   "sha256": "e0c88e76387d4f3b7254570c39ff7b2b146512f2031616cbff6a625507eaa011",
+   "sha256": "501c9945c806ada0eb5c3fdd234bedfce0285d17a456312243ae775adc1783a8",
    "status": "identical"
   },
   {
    "path": "crates/ws-api/src/fontcheck.rs",
-   "sha256": "267b0185cf9efc20e330ca9eb36e31b857ef72f78de5d3a4bcb9876746b602ca",
+   "sha256": "49b7e78cd4aace7ee98d141c98b04fb2fbb5345935daac0f32cc3f1373ecd793",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/src/fontguard.rs",
+   "sha256": "cb7f93ffce45e63c79158b6f26e3c5c56f6a57c9e961b3037fdf199cd594da2f",
    "status": "identical"
   },
   {
    "path": "crates/ws-api/src/fontpack.rs",
-   "sha256": "e40557bf8fc76379fd44baefc0a5f896906ca4364df169a0427a9fab713cc9bb",
+   "sha256": "5776ca81bed0214df5669f38f14a89e84af52a757c75e2ad1d57007b123b8748",
    "status": "identical"
   },
   {
@@ -252,7 +262,7 @@
   },
   {
    "path": "crates/ws-api/src/lib.rs",
-   "sha256": "da08ed06bd3110dfb591c678d1f6eeef173f9617756055baf851348142578679",
+   "sha256": "b2cac6c158cda925dae13759fc08b2d3bc385b9b6f1160befa34ba9ee8978d2d",
    "status": "adapted"
   },
   {
@@ -332,7 +342,7 @@
   },
   {
    "path": "crates/ws-api/src/routes_records.rs",
-   "sha256": "7e7488c2e613d49453d568982991280e0bab7cf60a0f5c8e6370d354f248eeca",
+   "sha256": "d0ca2d12a29542bed1d9c2cbfd9fdd9208b7842cbb61064cc5505ec3b9157bfc",
    "status": "identical"
   },
   {
@@ -412,7 +422,7 @@
   },
   {
    "path": "crates/ws-api/tests/common/mod.rs",
-   "sha256": "b2194e6a88585581aa14330216e0cead5f5cd353d6bce7a0e2370ac12df9a7ee",
+   "sha256": "e31e2ea5724704f31ab7ee2c734de479ee328bd1be6ee27bfb268313a2953b26",
    "status": "adapted"
   },
   {
@@ -441,6 +451,76 @@
    "status": "adapted"
   },
   {
+   "path": "crates/ws-api/tests/fixtures/hostile-fonts/control.ttf",
+   "sha256": "4d96d4d6f560725e4ad1fbe1e9a8115075bdf592a2b652c13091b64ffbd050c2",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/fixtures/hostile-fonts/huge_advance.ttf",
+   "sha256": "12bf32786984895c4240aa759b6ae5bce68915c59d743ded2aaa0631b7d9e4d3",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/fixtures/hostile-fonts/m1_gsub_only.ttf",
+   "sha256": "d3d649c9d518f1c5072141fe6f3aa8f0b7940932e35e047682aef68c2e690a32",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/fixtures/hostile-fonts/m1_panic.ttf",
+   "sha256": "7c250a4c377ec5156d006ffeb8fa78a8bc9d4baa8a1fd58e9754b94417d9470a",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/fixtures/hostile-fonts/m1_tall.ttf",
+   "sha256": "c1d1ab6a0b81ef4116051f722e0169114ed20ed011e99b58356a0b08b7f629cc",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/fixtures/hostile-fonts/m2_freeze.ttf",
+   "sha256": "113bfcbbd26ede7e113dde1d116f077eb1564757fe8a8760420bd70ca0c8e5c9",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/fixtures/hostile-fonts/m2_memory.ttf",
+   "sha256": "cadc194975a886abb9bc8ef27c6ff548f8cda77eb7c046d4d1cf77f37a025339",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/fixtures/hostile-fonts/m3_endless_check.ttf",
+   "sha256": "09eb3cce63c93693a7d289a179f8d67ceef6b1a2c46d50d7477e27a15fce307f",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/fixtures/hostile-fonts/m3_slow_check.ttf",
+   "sha256": "b5bd1be676dd8cff9d4b6e52d783eff3035ccd4a6d1423a467af41ec6a35c85b",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/fixtures/hostile-fonts/m3_wide_composite.ttf",
+   "sha256": "3fe9613d9adf4dd1844bfe8848d670e374208fa091a8f0e997364108508cd6cd",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/fixtures/hostile-fonts/make_hostile_fonts.py",
+   "sha256": "b4e08a1d2a72479637671fe27c0615f24efbd533621225dd6fa4126a9fc710bb",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/fixtures/hostile-fonts/tall_glyph.ttf",
+   "sha256": "cde0adf7ec07d94a17d535e3716e03b7b2479c468115793cff18aa2bd63774a8",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/fixtures/hostile-fonts/wide_glyph.ttf",
+   "sha256": "bf8b2c00f5ee88e4d5e131ca98293af70416264b2397064c64c49e647cd0b284",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/fixtures/hostile-fonts/wide_gsub_only.ttf",
+   "sha256": "905b3dce9d726b61305c44b4262a2ae1c11cfd3fdc388c33888850d560c0fc7d",
+   "status": "identical"
+  },
+  {
    "path": "crates/ws-api/tests/fixtures/stub_renderer.py",
    "sha256": "aa6cb31a4d80adfd21ba8b3b7ef4458d5ce5351a9b325d9c00f2d09c433c0ca9",
    "status": "identical"
@@ -448,6 +528,16 @@
   {
    "path": "crates/ws-api/tests/fixtures/trace-set-seed.json",
    "sha256": "a0e5619a7ffe83bbfa283905f7d7c8994ca955b2248f8956aacddf6547fadc2f",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/font_isolation.rs",
+   "sha256": "514fcb193d19c4bce4d465c0857d3d21a4d7adb906218712ced8260e2a5e3c5f",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-api/tests/font_proptest.rs",
+   "sha256": "8a3adadc1ef6ada74bb785a46450acd723d9479ef8a48103c6ec75eebcefb075",
    "status": "identical"
   },
   {
@@ -557,7 +647,7 @@
   },
   {
    "path": "crates/ws-cli/src/cmd_font.rs",
-   "sha256": "7be4fb739b5d0a5f0f3167095b84c63f4df98f69109237ba797a1b9ce6c3b972",
+   "sha256": "ced8f81200c2ca3c6d935f49052d618d694a8622612653ca47342fbb84a74a04",
    "status": "identical"
   },
   {
@@ -597,12 +687,12 @@
   },
   {
    "path": "crates/ws-cli/src/main.rs",
-   "sha256": "069fbe235624d38afe9303561a44c51cf28646b6f0a1268467f2c45b1b84e368",
+   "sha256": "f8b2891262681965f66b320c4e2630fdbee5b379d3a24297368fd8ec890655fb",
    "status": "identical"
   },
   {
    "path": "crates/ws-cli/tests/cli.rs",
-   "sha256": "a5bee6e388abc4971f8eaee16b644cd71a9a47048a81955b1a000873b5b521a2",
+   "sha256": "12181ee95aa7d42c389fe4e82abee15e40149005b3d82f32b2c641753d38ba44",
    "status": "identical"
   },
   {
@@ -1192,7 +1282,7 @@
   },
   {
    "path": "crates/ws-native/src/commands/core.rs",
-   "sha256": "13b3830568fbd2a9341200d91dc8e629cb277553eead46f5d835fc767349e6f8",
+   "sha256": "54a9fff4ec8b13b433ea49efca82f3c6ee51e6c786f4514771bfdce5f2d28492",
    "status": "identical"
   },
   {
@@ -1207,7 +1297,7 @@
   },
   {
    "path": "crates/ws-native/src/commands/run.rs",
-   "sha256": "8306115bf22df7b619fa1c3fd33bf359096b339ddec9bcffe8fb9a92558b2ccc",
+   "sha256": "4fc9d8dbee6f388ecc3bb6f4ba3831a6fd24f582e7b6c09f816209217f04e3a1",
    "status": "identical"
   },
   {
@@ -1242,12 +1332,12 @@
   },
   {
    "path": "crates/ws-native/src/fontpack.rs",
-   "sha256": "183c9e94444fec5f149f513587222d1d3ee0ed6452f6045891cd33ec8c75fba9",
+   "sha256": "48d05322c75796c2a60ca55929cc6d0b8abd47e8e832e494c43556ee81700850",
    "status": "identical"
   },
   {
    "path": "crates/ws-native/src/frame.rs",
-   "sha256": "12de3d7ee6c289e0ed8b33b9e8f0bc954053b416ae218917d262f75fb7aa979c",
+   "sha256": "ee4f020f3564c51f4ef6042c62f13efdb99b7549f4f3a74a48890e0256c3191d",
    "status": "identical"
   },
   {
@@ -1327,7 +1417,7 @@
   },
   {
    "path": "crates/ws-native/src/main.rs",
-   "sha256": "466b6aeee3750530852e00163c8cff7c03045600013b86ed9fa9803b9f57b037",
+   "sha256": "791204b86a31c7adb1a636b9ed8de27d2514c34a657f09d643eabfbf5d229574",
    "status": "identical"
   },
   {
@@ -1352,7 +1442,7 @@
   },
   {
    "path": "crates/ws-native/src/pagetools.rs",
-   "sha256": "6892d286e8db7ed9b12eae737e70c3fa9160b917a098eb0f826a431b9403bf81",
+   "sha256": "1d7e521bade69e777e07a70794b74e4c32c6d32f6ffb71c9c0b9a81ad695b549",
    "status": "identical"
   },
   {
@@ -1407,7 +1497,7 @@
   },
   {
    "path": "crates/ws-native/src/textpane.rs",
-   "sha256": "afbc1df27af8ff4008d92b0333474471f0711dab7c5d929cacd05e2c2e418e3c",
+   "sha256": "56a408581a141ce1242b7e6a90c390242258c7a4a04d12228c72bc9c84ff8c30",
    "status": "identical"
   },
   {
@@ -1513,6 +1603,11 @@
   {
    "path": "crates/ws-native/tests/fixtures/make_liga_font.py",
    "sha256": "c9c11b299ccfd196a4e1eecff9ce0dbfb96c7cdd005095d5f0fb2f2a4eccf47f",
+   "status": "identical"
+  },
+  {
+   "path": "crates/ws-native/tests/font_worker.rs",
+   "sha256": "eb70777761a318f4dab33f69206fda81ab7696a60d673587134d948fe00cc431",
    "status": "identical"
   },
   {
@@ -1907,7 +2002,7 @@
   },
   {
    "path": "docs/http-api.md",
-   "sha256": "544993329fe3084d5cc07c5632c7f362d1b80922042fb18394a62b3798fccc60",
+   "sha256": "51a3bd1a7876c31491007761523b99045de11de3ee3f343c5436a843133e7ccf",
    "status": "identical"
   },
   {
@@ -1927,7 +2022,7 @@
   },
   {
    "path": "docs/importing/texts.md",
-   "sha256": "524734b421b2cdff0824fa07bf70286e2611ce2d6bf7df56c6be04b5abb16f9c",
+   "sha256": "f090028d6a6edb98eaf637b04421392a6540f5d7552c3373511b302879e275e7",
    "status": "identical"
   },
   {
@@ -1937,7 +2032,7 @@
   },
   {
    "path": "docs/native.md",
-   "sha256": "3ba949ee80922b2c8e0f83b820a78bf40a9415a3ed95f6bca66780800a9da5bb",
+   "sha256": "6f776e7a9e7cd2ecbd4a4b08e2a670d6a7c36104f2ec30f2314ec5490d94f206",
    "status": "identical"
   },
   {
@@ -2387,7 +2482,7 @@
   },
   {
    "path": "web/src/components/shell/ViewerBar.svelte",
-   "sha256": "8318d13f3aa429e518b4484ce395f88e9d6752979a3d2c87085c8ab6128097e4",
+   "sha256": "f5603b5323124e4dd710bb15c8b9e6ef356f891b560922d92809f0268da9318f",
    "status": "identical"
   },
   {

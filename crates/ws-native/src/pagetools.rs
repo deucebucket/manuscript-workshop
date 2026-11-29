@@ -114,9 +114,11 @@ impl NativeApp {
                     // the box's width (within limits), "natural" only shrinks a line that is too wide
                     let room = (q[0].distance(q[1]) - 4.0).max(1.0);
                     let color = p.text.color().gamma_multiply(a);
-                    let probe = 20.0;
+                    let ppp = ui.ctx().pixels_per_point();
+                    let probe = self.fonts.clamp_size(&fam, 20.0, ppp);
                     let per_pt = painter.layout_no_wrap(line.text.clone(), egui::FontId::new(probe, fam.clone()), color).size().x / probe;
                     let (size, sx) = crate::textpane::fit_line(per_pt, room, h, self.ui_state.text.fit);
+                    let size = self.fonts.clamp_size(&fam, size, ppp);
                     let g = painter.layout_no_wrap(line.text.clone(), egui::FontId::new(size, fam.clone()), color);
                     let at = pos2(bb.min.x + 2.0, bb.center().y - g.size().y / 2.0);
                     draw_scaled(&painter.with_clip_rect(bb), at, g, color, sx);

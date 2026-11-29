@@ -308,19 +308,17 @@ pub(crate) async fn put_font(
     let key = font_key(&q.variant)?;
     let (label, family, hand) = (meta_text("label", &q.label, 120)?, meta_text("family", &q.family, 80)?, meta_text("hand", &q.hand, 20)?);
     let borrowed = meta_text("borrowed", &q.borrowed, 2000)?;
-    // Check the font before it is stored: a damaged or hostile file (truncated, tables outside the
-    // file or overlapping, a WOFF that would unpack past the caps) is refused with the reason.
-    let check_bytes = bytes.clone();
-    let checked = tokio::task::spawn_blocking(move || crate::fontcheck::check(&check_bytes))
+    // Check the font before it is stored, in a worker process with hard memory, CPU and time
+    // limits (see `fontguard`): a damaged or hostile file is refused with the reason. At most
+    // FONT_CHECKS_AT_ONCE run at once; when the client goes away the worker is killed.
+    let permit = tokio::time::timeout(std::time::Duration::from_secs(20), state.font_slots.clone().acquire_owned())
         .await
-        .map_err(|e| ApiError::internal("font check", e))?
-        .map_err(|e| ApiError::BadRequest(format!("not a usable font: {e}")))?;
+        .map_err(|_| ApiError::Busy("other fonts are being checked; try again shortly".into()))?
+        .map_err(|e| ApiError::internal("font slots", e))?;
+    let checked = crate::fontguard::check_async(state.fonts.clone(), bytes.to_vec()).await.map_err(|e| ApiError::BadRequest(format!("not a usable font: {e}")))?;
+    drop(permit);
     let (ext, media) = (checked.kind.ext(), checked.kind.media_type());
-    let sha = {
-        use sha2::{Digest, Sha256};
-        let d = Sha256::digest(&bytes);
-        d.iter().map(|b| format!("{b:02x}")).collect::<String>()
-    };
+    let sha = crate::fontguard::sha256_hex(&bytes);
     let file = format!("{sha}.{ext}");
     let dir = font_dir(&state, &m);
     let path = dir.join(&file);
@@ -354,10 +352,16 @@ pub(crate) async fn delete_font(
     let key = font_key(&q.variant)?;
     require_manuscript(&state.store, &m).await?;
     let (store, mm, kk) = (state.store.clone(), m.clone(), key.clone());
-    if blocking(move || store.get_record(COLLECTION_FONT, &mm, &kk)).await?.is_none() {
+    let Some(rec) = blocking(move || store.get_record(COLLECTION_FONT, &mm, &kk)).await? else {
         return Err(ApiError::not_found("no such font for this manuscript"));
+    };
+    let r = delete_in(&state, author, COLLECTION_FONT, m.clone(), key).await?;
+    // the file goes too when no other font of the manuscript uses it
+    if let Some(file) = rec.body["file"].as_str().map(str::to_string) {
+        let (store, lib) = (state.store.clone(), state.cfg.library_dir.clone());
+        let _ = tokio::task::spawn_blocking(move || crate::fontpack::drop_unused_file(&store, &lib, &m, &file)).await;
     }
-    delete_in(&state, author, COLLECTION_FONT, m, key).await
+    Ok(r)
 }
 
 pub(crate) async fn get_font(

@@ -4,6 +4,36 @@
 
 First public version.
 
+### Third pre-release audit fixes
+
+- Font checks run in a separate worker process (`ws font-check-worker`,
+  `ws-native --font-check-worker`) with hard limits on memory, CPU and
+  wall-clock time, an empty environment, no core dumps and no file writes. A
+  font that crashes the worker or runs it out of its limits is refused; the
+  server and the apps are not affected. The server runs at most two checks at
+  once (`503` after 20 s of waiting) and kills the worker when the client goes
+  away; the native app checks off the UI thread and shows **Cancel** while a
+  font is added. Verdicts are cached by SHA-256.
+- The check now covers every glyph id (also those only a substitution
+  reaches): composite glyphs are walked before drawing (depth 8, 1,024
+  components, 20,000 points per glyph, no cycles), outlines are drawn with a
+  pen that stops at its command budget, glyph boxes and advances are limited to
+  16 em, ascent, descent and line gap to 4 em, `GSUB`/`GPOS` lookup counts are
+  capped and a shaping trial runs, every glyph is rasterised the way egui does,
+  and the whole check has a time budget. The native worker also lays the font
+  out in egui itself.
+- The native app never draws a manuscript font so large that its largest glyph
+  passes 1,024 pixels, turns the font's hinting off, keeps the crash guard
+  until two frames after text was drawn in a new font, sets aside the fonts in
+  use when egui's text code panics, and lists fonts with their state, **Remove**
+  and **Allow again** under File › Manage fonts… (reachable when the text pane
+  is not).
+- Removing a font deletes its file when no other font of the manuscript uses it.
+- The browser's floating view toolbar keeps clear of the Text and image panel.
+- The demo font credit says the reproduction kit is not yet published; IVTFF is documented as a
+  generic, published transliteration format; test fonts for every audited
+  failure and a property-test target for the check.
+
 ### Second pre-release audit fixes
 
 - Fonts are checked before they are stored or loaded, in both apps: header

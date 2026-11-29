@@ -204,6 +204,11 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn main() {
+    // `ws font-check-worker`: the font-check worker (see `ws_api::fontguard`), started by `ws`
+    // itself for every font check. Handled before anything else (no config, no logging).
+    if std::env::args_os().nth(1).is_some_and(|a| a == ws_api::fontguard::CORE_WORKER_ARG) {
+        std::process::exit(ws_api::fontguard::worker_main(None));
+    }
     if let Err(e) = run(Cli::parse()) {
         eprintln!("ws: {e}");
         std::process::exit(1);

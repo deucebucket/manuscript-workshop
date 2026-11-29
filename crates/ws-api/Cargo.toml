@@ -37,11 +37,15 @@ tracing.workspace = true
 flate2 = "1"
 # Font checks before a font is stored or loaded: the parser egui itself uses (same version).
 skrifa = { version = "=0.42.1", default-features = false, features = ["std"] }
+# the shaper and rasteriser egui uses, for the font check's trials (same versions as epaint)
+harfrust = "=0.7.0"
+vello_cpu = { version = "=0.0.9", default-features = false, features = ["std", "u8_pipeline", "f32_pipeline"] }
 image.workspace = true
 directories = "6"
 libc = "0.2"
 
 [dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
 zip = { version = "9.9", default-features = false, features = ["deflate"] }
 async-trait = "0.1"
 ws-overlay = { path = "../ws-overlay" }

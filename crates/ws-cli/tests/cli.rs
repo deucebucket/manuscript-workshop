@@ -411,3 +411,38 @@ fn import_accepts_one_image_file_and_lists_no_interrupted_imports() {
     let help = out(&env.ws(&["import", "--help"]));
     assert!(help.contains("Short name for the manuscript's folder") && help.contains("--pick") && help.contains("--resume"), "{help}");
 }
+
+/// `ws font check` runs the check in `ws font-check-worker` (a separate process with limits):
+/// the audit's hostile fonts are refused in seconds, the control passes, and verdicts are cached.
+#[test]
+fn font_check_refuses_the_audit_fonts_in_a_worker() {
+    let env = Env::new();
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ws-api/tests/fixtures/hostile-fonts");
+    let mut n = 0;
+    for e in std::fs::read_dir(&fixtures).unwrap() {
+        let p = e.unwrap().path();
+        if p.extension().is_none_or(|x| x != "ttf") {
+            continue;
+        }
+        let t = Instant::now();
+        let o = env.ws(&["font", "check", p.to_str().unwrap()]);
+        let name = p.file_name().unwrap().to_string_lossy().into_owned();
+        if name.starts_with("control") {
+            assert!(o.status.success(), "{name}: {}", String::from_utf8_lossy(&o.stderr));
+            assert!(out(&o).contains("TTF ok"), "{}", out(&o));
+        } else {
+            assert_eq!(o.status.code(), Some(1), "{name}: {}", out(&o));
+            assert!(String::from_utf8_lossy(&o.stderr).contains("not a usable font"), "{name}: {}", String::from_utf8_lossy(&o.stderr));
+            n += 1;
+        }
+        assert!(t.elapsed() < Duration::from_secs(10), "{name} took {:?}", t.elapsed());
+    }
+    assert!(n >= 12);
+    // the worker program answers on its own too, one JSON verdict line
+    let mut w = Command::new(env!("CARGO_BIN_EXE_ws")).arg("font-check-worker").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    w.stdin.take().unwrap().write_all(&std::fs::read(fixtures.join("m3_endless_check.ttf")).unwrap()).unwrap();
+    let o = w.wait_with_output().unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(v["ok"], false);
+    assert!(v["reason"].as_str().unwrap().contains("nest"), "{v}");
+}

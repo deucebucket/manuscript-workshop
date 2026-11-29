@@ -118,6 +118,7 @@ impl NativeApp {
                 }
             }
             "text.over_image" => self.ui_state.text.over_image = !self.ui_state.text.over_image,
+            "fonts.manage" => self.fonts.manager_open = true,
             "fonts.add" => {
                 if let Some(m) = self.manuscripts.get(self.ms).map(|m| m.slug.clone()) {
                     self.fonts.pick(&m);

@@ -277,8 +277,8 @@ layer in the transcription panel, and click a line to find it on the page.
 *Image: Beinecke Rare Book and Manuscript Library, Yale University, MS 408 (public domain; Yale open access).
 Text: the Zandbergen-Landini EVA transliteration, v3b, from the Hugging Face dataset Ched-ai/voynich-eva (CC BY 4.0).
 Font: Voynich Workshop v3, traced from the Beinecke's open-access images of MS 408 (SIL Open Font License 1.1).
-It is not bundled with the workshop; it comes from the Voynich reproduction kit, published separately under the
-same licence. Line positions marked by hand on this image. All of it is example content for the pictures; the
+It is not bundled with the workshop: it is part of the Voynich reproduction kit, which is not yet published
+(it will be released under the same licence). Line positions marked by hand on this image. All of it is example content for the pictures; the
 workshop itself ships no manuscript, text or font.*
 
 A manuscript can carry its own fonts: any TTF, OTF, WOFF or WOFF2 for its script (the browser UI
@@ -296,9 +296,14 @@ is saved with the text.
 pick the font, the alphabet and **Over image** in the pane. Scripts upload fonts with
 `PUT /api/manuscripts/{m}/font?variant=<name>&label=<text>` and remove them with `DELETE` on the
 same address, or `ws font add|remove|list|check` (see [the HTTP API](docs/http-api.md#manuscript-fonts)).
-Every font is checked before it is stored or loaded: a damaged, truncated or oversized file is
-refused with the reason, and a stored font that does not load is skipped with a message in the
-text pane (**Remove** takes it out), so a bad font never stops either app.
+Every font is checked before it is stored or loaded, in a separate worker process with hard memory,
+CPU and time limits: every glyph is drawn, measured and rasterised on a budget, and the native app
+also lays the font out in egui inside the worker. A damaged, truncated, oversized or too costly file
+is refused with the reason; if a check crashes or runs out of its limits, only the worker stops and
+the font is refused. A stored font that does not load is skipped with a message in the text pane.
+As a last line of defence the native app sets aside a font that was in use when it stopped, says so
+at the next start, and lists it under File › Manage fonts… with **Remove** (or `ws font remove`).
+Details: [the HTTP API](docs/http-api.md#manuscript-fonts) and [the native app](docs/native.md).
 
 ### Notes and findings
 

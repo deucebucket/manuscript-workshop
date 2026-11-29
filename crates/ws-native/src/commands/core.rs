@@ -169,6 +169,7 @@ pub fn core() -> Vec<Command> {
         Command::new("chat.send_view", "Ask about this view", ic::PAPER_PLANE_TILT, Group::Tools).words("assistant send screen").context(When::Test(assistant_page)).places(place::VIEWER),
         Command::new("text.over_image", "Show the text over the image", ic::TEXT_AA, Group::Tools).words("transcription overlay font lines boxes").enabled(When::Test(lined_page)).checked(When::Test(text_over)),
         Command::new("fonts.add", "Add a font for this manuscript…", ic::TEXT_AA, Group::File).words("font pack ttf otf woff script overlay").enabled(ms.clone()),
+        Command::new("fonts.manage", "Manage fonts…", ic::TEXT_AA, Group::File).words("font pack remove broken set aside quarantine"),
         Command::new("filter.next", "Next filter", ic::CARET_CIRCLE_RIGHT, Group::Filters).keys(&[S::key(Key::Period)]).words("image filter layer enhance contrast flip").enabled(When::Test(filters)).places(place::VIEWER),
         Command::new("filter.prev", "Previous filter", ic::CARET_CIRCLE_LEFT, Group::Filters).keys(&[S::key(Key::Comma)]).words("image filter layer enhance contrast flip back").enabled(When::Test(filters)).places(place::VIEWER),
         Command::new("filter.original", "Show original", ic::IMAGE_SQUARE, Group::Filters).keys(&[S::key(Key::Num0)]).words("image filter none plain reset").enabled(When::Test(filtered)).places(place::VIEWER),

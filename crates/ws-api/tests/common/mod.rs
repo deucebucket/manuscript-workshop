@@ -109,7 +109,14 @@ impl Fixture {
         };
         // Large enough that an import's progress events never push the ones a test waits for out.
         let (bus, bus_rx) = broadcast::channel(1024);
-        Fixture { dir, state: AppState::new(store, cfg, bus), token, bus_rx }
+        // font checks run in the real worker program (built with this crate), as `ws` runs its own
+        let fonts = ws_api::fontguard::FontChecker::new(
+            ws_api::fontguard::WorkerCmd { program: env!("CARGO_BIN_EXE_ws-font-worker").into(), args: vec![] },
+            "core",
+            ws_api::fontguard::WorkerLimits::CORE,
+        )
+        .with_cache_dir(dir.path().join("cache/font-verdicts"));
+        Fixture { dir, state: AppState::new(store, cfg, bus).with_font_checker(fonts), token, bus_rx }
     }
 
     pub fn library(&self) -> PathBuf {
