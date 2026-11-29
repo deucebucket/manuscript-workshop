@@ -294,14 +294,15 @@ def install(files: dict[str, bytes], out: Path, public: list[re.Pattern]) -> int
     return removed
 
 
-def manifest(commit: str, files: dict[str, bytes], source: dict[str, bytes], excluded: dict[str, int]) -> dict:
+def manifest(files: dict[str, bytes], source: dict[str, bytes], excluded: dict[str, int]) -> dict:
+    """The published manifest. It names no source commit or other private hash: only the shipped
+    files, their sha256, and how many source files were left out per category."""
     rows = []
     for path in sorted(files):
         same = source.get(path) == files[path]
         rows.append({"path": path, "sha256": sha256(files[path]), "status": "identical" if same else "adapted"})
     return {
         "format": FORMAT,
-        "source_commit": commit,
         "shipped": len(rows),
         "identical": sum(r["status"] == "identical" for r in rows),
         "adapted": sum(r["status"] == "adapted" for r in rows),
@@ -375,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
             for f in found:
                 print(f.as_text())
             raise ExportError(f"privacy scan of the staged export: {len(found)} findings; nothing was written")
-        mf = manifest(commit, files, {p: source[p] for p in files if p in source}, excluded)
+        mf = manifest(files, {p: source[p] for p in files if p in source}, excluded)
         print(f"export: {mf['shipped']} files ({mf['identical']} identical, {mf['adapted']} adapted, "
               f"{stripped} images stripped); excluded {sum(excluded.values())}: "
               + ", ".join(f"{k} {v}" for k, v in mf["excluded_by_category"].items()))

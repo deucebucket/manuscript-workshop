@@ -96,6 +96,7 @@ impl Fixture {
             allow_logins: [(LOGIN.to_string(), "alice".to_string())].into(),
             local_mode: false,
             local_user: "me".into(),
+            date_cutoff: Some(1300),
             proxy_login_header: Some(LOGIN_HEADER.to_string()),
             agent_api: true,
             views: Default::default(),

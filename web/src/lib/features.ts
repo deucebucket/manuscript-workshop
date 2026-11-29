@@ -16,6 +16,8 @@ export interface Features {
   /** Filter layer ids the server renders; empty means "whatever the page's layer list says". */
   filters: string[];
   mode: 'local' | 'proxy';
+  /** The year symbol records may be dated against ("Before <year>"), from the config; null when unset. */
+  date_cutoff: number | null;
   /** `fallback` when the server is too old to answer (no /api/features). */
   source: 'server' | 'fallback' | 'cache';
 }
@@ -25,7 +27,7 @@ const all = (on: boolean) => Object.fromEntries(VIEW_KEYS.map((k) => [k, on])) a
 /** Without /api/features only the generic reading tools are shown; specialised views stay hidden. */
 export const FALLBACK: Features = {
   views: { ...all(false), findings: true, counts: true, import: true, filters: true },
-  chat_label: null, filters: [], mode: 'proxy', source: 'fallback',
+  chat_label: null, filters: [], mode: 'proxy', date_cutoff: null, source: 'fallback',
 };
 
 /** Read a features answer leniently: unknown keys are ignored, missing ones are off. */
@@ -36,7 +38,8 @@ export function parseFeatures(raw: unknown): Features {
   for (const [k, on] of Object.entries(v)) if (/^[a-z][a-z0-9-]{0,39}$/.test(k)) views[k] = on === true;
   const label = typeof r.chat_label === 'string' && r.chat_label.trim() ? r.chat_label.trim() : null;
   const filters = Array.isArray(r.filters) ? r.filters.filter((x): x is string => typeof x === 'string') : [];
-  return { views, chat_label: label, filters, mode: r.mode === 'local' ? 'local' : 'proxy', source: 'server' };
+  const cutoff = typeof r.date_cutoff === 'number' && Number.isInteger(r.date_cutoff) ? r.date_cutoff : null;
+  return { views, chat_label: label, filters, mode: r.mode === 'local' ? 'local' : 'proxy', date_cutoff: cutoff, source: 'server' };
 }
 
 /** Views the generic app has its own screen for. Any other view needs the extra that adds it (see extras.ts). */

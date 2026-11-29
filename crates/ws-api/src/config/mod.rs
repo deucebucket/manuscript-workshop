@@ -68,6 +68,10 @@ pub struct Config {
     /// The name written on notes made in local mode.
     #[serde(default = "access::default_local_user")]
     pub local_user: String,
+    /// A year that symbol provenance records may be dated against ("Before <year>": yes, no or
+    /// unknown). Shown in the symbol details; unset, only records that name their own year show it.
+    #[serde(default = "access::default_date_cutoff")]
+    pub date_cutoff: Option<i32>,
     /// Proxy mode: the request header an authenticating reverse proxy sets to the login of the
     /// person it let through (default [`DEFAULT_LOGIN_HEADER`], if the build has one). Only read
     /// when `local_mode` is off.
@@ -341,6 +345,7 @@ const KNOWN: &[(&str, Option<&[&str]>)] = &[
     ("allow_logins", None),
     ("local_mode", None),
     ("local_user", None),
+    ("date_cutoff", None),
     ("proxy_login_header", None),
     ("agent_api", None),
     // Read by the native app, not by `ws`: known, so a shared config file does not warn.

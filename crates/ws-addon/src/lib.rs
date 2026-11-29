@@ -24,6 +24,7 @@
 //! A trap, timeout, out-of-fuel or panic marks the add-on `Failed` and never
 //! takes the host down.
 mod approvals;
+mod cache;
 mod host;
 mod hostapi;
 mod import;
@@ -31,6 +32,7 @@ mod manifest;
 mod paths;
 mod wasm;
 
+pub use cache::CandidateCache;
 pub use approvals::{describe_permission, resolve, Approval, ApprovalError, Approvals, Resolved};
 pub use host::{AddonError, AddonHost, AddonStatus, Candidate, Origin, Status};
 pub use paths::{addons_dir, approvals_path};

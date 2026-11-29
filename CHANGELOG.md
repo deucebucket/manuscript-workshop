@@ -21,6 +21,10 @@ First public version.
   grayscale, false colour, red-free, single channels) in both apps, with no
   external program; see `docs/filters.md`.
 - Dark is the default theme in both apps.
+- Symbol provenance uses a configurable date cutoff (`date_cutoff`; records
+  answer `before_cutoff`), and `GET /api/addons` re-reads an add-on only when
+  its files change.
+- `EXPORT_MANIFEST.json` no longer names a source commit.
 - A generic Findings view; project-specific views are not part of this tree.
   The assistant program's arguments come from the config (`args`,
   `grounded_args`).

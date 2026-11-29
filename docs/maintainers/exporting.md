@@ -14,7 +14,7 @@ carried back by the maintainers.
 | `tools/imgmeta.py` | Finds and strips image metadata. |
 | `tools/export/public_paths.txt` | Paths owned by this repository that an export may never write or delete. |
 | `tools/privacy_allowlist.tsv` | Reviewed lines that a *soft* scanner rule flags (for example IP addresses used as test vectors). |
-| `EXPORT_MANIFEST.json` | Written by each export: every shipped file with its sha256 and whether it is identical to the source or adapted, the source commit, and how many files were excluded per category. Never the excluded paths. |
+| `EXPORT_MANIFEST.json` | Written by each export: every shipped file with its sha256 and whether it is identical to the source or adapted, and how many files were excluded per category. Never the source commit id or the excluded paths. |
 
 The export *policy* (which source files to publish, which to leave out and
 why, text rewrites and patches) is a rules file the maintainer keeps with the

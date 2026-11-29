@@ -9,7 +9,10 @@ export interface Provenance {
   citation?: string | null; url?: string | null;
   date_start?: number | null; date_end?: number | null;
   date_basis?: string | null; date_confidence?: 'high' | 'medium' | 'low' | 'none' | string | null; date_source?: string | null;
-  pre1450?: 'yes' | 'no' | 'unknown' | string | null;
+  /** Whether the symbol is dated before `date_cutoff` (or the configured cutoff year): yes, no or unknown. */
+  before_cutoff?: 'yes' | 'no' | 'unknown' | string | null;
+  /** The year `before_cutoff` refers to; left out, the configured `date_cutoff` applies. */
+  date_cutoff?: number | null;
   licence?: string | null; produced?: string | null;
   verified?: boolean | null; verified_note?: string | null;
   meaning?: string | null; meaning_source?: string | null;
@@ -34,6 +37,22 @@ export function spanOf(p: Provenance | null | undefined): Span | null {
   if (a === null && b === null) return null;
   const s = a ?? b!, e = b ?? a!;
   return { start: Math.min(s, e), end: Math.max(s, e) };
+}
+
+/** The cutoff answer of a record: its year and yes / no / unknown. Older records that store the
+ * answer under a key naming the year (`pre<year>`) are read the same way. Null when the record
+ * says nothing and no year is known. */
+export function cutoffOf(p: Provenance | null | undefined, configured: number | null): { year: number; value: string } | null {
+  const rec = (p ?? {}) as Record<string, unknown>;
+  if (rec.before_cutoff != null) {
+    const y = num(rec.date_cutoff) ?? configured;
+    return y === null ? null : { year: y, value: String(rec.before_cutoff) };
+  }
+  for (const [k, v] of Object.entries(rec)) {
+    const m = /^pre[-_]?(\d{3,4})$/.exec(k);
+    if (m && v != null) return { year: Number(m[1]), value: String(v) };
+  }
+  return configured === null ? null : { year: configured, value: 'unknown' };
 }
 
 const year = (y: number) => (y < 0 ? `${-y} BCE` : String(y));

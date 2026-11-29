@@ -80,6 +80,14 @@ pub(super) fn default_local_mode() -> bool {
     !cfg!(feature = "legacy-defaults")
 }
 
+/// `date_cutoff` when the key is left out: none in a generic build.
+pub(super) fn default_date_cutoff() -> Option<i32> {
+    #[cfg(feature = "legacy-defaults")]
+    return Some(super::legacy::DATE_CUTOFF);
+    #[cfg(not(feature = "legacy-defaults"))]
+    None
+}
+
 /// `agent_api` when the key is left out: on with `legacy-defaults`, off in a local-first build.
 pub(super) fn default_agent_api() -> bool {
     cfg!(feature = "legacy-defaults")

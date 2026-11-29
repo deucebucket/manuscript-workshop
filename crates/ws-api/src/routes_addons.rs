@@ -9,7 +9,10 @@ use axum::extract::State;
 use axum::Json;
 use serde::Serialize;
 use std::path::PathBuf;
-use ws_addon::{describe_permission, resolve, Approvals, Candidate};
+use ws_addon::{describe_permission, resolve, Approvals, CandidateCache};
+
+/// Manifests and wasm hashes, re-read only when the files change (see [`CandidateCache`]).
+static CANDIDATES: std::sync::LazyLock<CandidateCache> = std::sync::LazyLock::new(CandidateCache::new);
 
 /// One add-on as the web app lists it.
 #[derive(Debug, Serialize)]
@@ -54,7 +57,7 @@ fn list_blocking(state: &AppState) -> Result<Vec<AddonView>, String> {
         None => Approvals::default(),
     };
     let mut out = Vec::new();
-    for (dir, found) in Candidate::scan(&addons_dir(state)) {
+    for (dir, found) in CANDIDATES.scan(&addons_dir(state)) {
         let c = match found {
             Ok(c) => c,
             Err(e) => {

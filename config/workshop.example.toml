@@ -37,6 +37,10 @@ local_mode = true
 # The name written on your notes.
 local_user = "me"
 
+# Optional: a year symbol records may be dated against; the symbol details then
+# show "Before <year>: yes / no / unknown" from each record's `before_cutoff`.
+# date_cutoff = 1500
+
 # Proxy mode, for advanced setups only: put an authenticating reverse proxy in
 # front, set local_mode = false, name the header the proxy sets to the signed-in
 # login, and list who may use the workshop in [allow_logins] below. The proxy

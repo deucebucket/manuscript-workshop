@@ -49,6 +49,7 @@ others can write to. Fix it with `chmod go-w` on the file and its directory.
 | `browser_bind` | `127.0.0.1:8460` | The browser listener; loopback addresses only |
 | `local_mode` | `true` | A browser on this computer is the local user, no login; `false` is proxy mode, which needs `proxy_login_header` |
 | `local_user` | `"me"` | The name written on notes made in local mode |
+| `date_cutoff` | unset | A year symbol records may be dated against: the symbol details show "Before <year>: yes / no / unknown" from the record's `before_cutoff` (records that name their own `date_cutoff`, or older ones with a `pre<year>` key, use that year) |
 | `proxy_login_header`, `allow_logins`, `browser_hosts` | unset | Proxy mode, see [security model](security-model.md#proxy-mode) |
 | `agent_api` | `false` | Turn on the agent listener (tokens, MCP, scripts) |
 | `agent_bind` | `127.0.0.1:8461` | The agent listener; loopback addresses only |

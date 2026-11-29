@@ -15,7 +15,7 @@
 //! A build with extras adds their views (see `extras`).
 //!
 //! The response shape is a contract with the web app:
-//! `{"views": {<view>: bool, ...}, "chat_label": string|null, "filters": [layer id], "mode": "local"|"proxy"}`.
+//! `{"views": {<view>: bool, ...}, "chat_label": string|null, "filters": [layer id], "mode": "local"|"proxy", "date_cutoff": year|null}`.
 use crate::config::view_names;
 use crate::error::{blocking, ApiResult};
 use crate::AppState;
@@ -96,5 +96,6 @@ pub(crate) async fn features(State(state): State<AppState>) -> ApiResult<Json<Va
         "chat_label": chat_label,
         "filters": filters,
         "mode": state.cfg.mode_name(),
+        "date_cutoff": state.cfg.date_cutoff,
     })))
 }

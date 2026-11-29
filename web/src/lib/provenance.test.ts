@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareByDate, dateBadge, isFaulty, passesFilter, rangeOf, safeUrl, spanOf, yearsOf, type DateFilter, type Provenance } from './provenance';
+import { compareByDate, cutoffOf, dateBadge, isFaulty, passesFilter, rangeOf, safeUrl, spanOf, yearsOf, type DateFilter, type Provenance } from './provenance';
 
 const f = (o: Partial<DateFilter> = {}): DateFilter => ({ from: null, to: null, includeUndated: false, verifiedOnly: false, ...o });
 const d = (s: number | null, e: number | null, extra: Provenance = {}): Provenance => ({ date_start: s, date_end: e, ...extra });
@@ -65,5 +65,13 @@ describe('faulty tracings', () => {
     expect(passesFilter(bad, { ...base, showFaulty: true })).toBe(true);
     expect(passesFilter(ok, base)).toBe(true);
     expect(passesFilter(bad, { ...base, from: 1360, to: 1450, showFaulty: true })).toBe(true);
+  });
+  it('reads the cutoff answer, also from older records that name the year in the key', () => {
+    expect(cutoffOf({ before_cutoff: 'yes', date_cutoff: 1300 }, null)).toEqual({ year: 1300, value: 'yes' });
+    expect(cutoffOf({ before_cutoff: 'no' }, 1500)).toEqual({ year: 1500, value: 'no' });
+    expect(cutoffOf({ before_cutoff: 'no' }, null)).toBeNull();
+    expect(cutoffOf({ pre1200: 'yes' } as never, 1500)).toEqual({ year: 1200, value: 'yes' });
+    expect(cutoffOf({}, 1500)).toEqual({ year: 1500, value: 'unknown' });
+    expect(cutoffOf(null, null)).toBeNull();
   });
 });

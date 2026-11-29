@@ -110,7 +110,7 @@ pub struct PutSymbolParams {
     pub tags: Option<Vec<String>>,
     pub source: Option<String>,
     /// Optional provenance object: {citation, url, date_start, date_end, date_basis, date_confidence,
-    /// date_source, pre1450, licence, produced, verified, verified_note, meaning, meaning_source, flags}.
+    /// date_source, before_cutoff, date_cutoff (the year; older records use `pre<year>`), licence, produced, verified, verified_note, meaning, meaning_source, flags}.
     /// At most 16 KB, strings at most 2000 bytes, at most 20 flags.
     pub provenance: Option<Value>,
 }

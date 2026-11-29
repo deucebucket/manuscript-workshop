@@ -6,7 +6,8 @@
   import { LazyMap, svgUrl, thumbSvg, type SymbolItem, type SymbolSet } from '../lib/lab';
   import { extras } from '../lib/extras';
   import { gridWindow } from '../lib/virtual';
-  import { DATE_MAX, DATE_MIN, compareByDate, dateBadge, isFaulty, passesFilter, rangeOf, safeUrl } from '../lib/provenance';
+  import { DATE_MAX, DATE_MIN, compareByDate, cutoffOf, dateBadge, isFaulty, passesFilter, rangeOf, safeUrl } from '../lib/provenance';
+  import { feat } from '../lib/featurestore.svelte';
   import { matchSymbolScore } from '../lib/symbol-picker';
 
   let { m, sets, loading = false, error = null, onRetry = () => {}, onPick, onClose = () => {}, onSearchFocus = () => {},
@@ -203,7 +204,7 @@
       <dt>Date</dt><dd>{badges.get(info.key) ?? 'undated'}{pv?.date_basis ? ` · ${pv.date_basis}` : ''}</dd>
       <dt>Confidence</dt><dd>{pv?.date_confidence ?? 'none'}</dd>
       {#if pv?.date_source}<dt>Date source</dt><dd>{pv.date_source}</dd>{/if}
-      <dt>Before 1450</dt><dd>{pv?.pre1450 ?? 'unknown'}</dd>
+      {#if cutoffOf(pv, feat.f.date_cutoff)}{@const c = cutoffOf(pv, feat.f.date_cutoff)!}<dt>Before {c.year}</dt><dd>{c.value}</dd>{/if}
       <dt>Licence</dt><dd>{pv?.licence ?? '—'}</dd>
       <dt>How produced</dt><dd>{pv?.produced ?? '—'}</dd>
       <dt>Verified</dt><dd class:bad={pv?.verified !== true}>{pv?.verified === true ? 'yes' : 'no'}{pv?.verified_note ? ` · ${pv.verified_note}` : ''}</dd>

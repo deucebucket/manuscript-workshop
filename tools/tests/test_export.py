@@ -82,6 +82,11 @@ class ExportTest(unittest.TestCase):
         text = (self.out / ex.MANIFEST).read_text()
         self.assertNotIn("extra.rs", text)
         self.assertNotIn("deploy", text.replace('"deployment"', ""))
+        # No source commit id (or any other private hash) is published.
+        head = subprocess.run(["git", "-C", str(self.src), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        self.assertNotIn("source_commit", mf)
+        self.assertNotIn(head, text)
+        self.assertNotIn(head[:12], text)
         self.assertEqual(ex.verify(self.out), 0)
 
     def test_unclassified_files_stop_the_export(self):

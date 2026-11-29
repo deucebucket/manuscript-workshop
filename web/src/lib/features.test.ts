@@ -12,6 +12,9 @@ describe('feature gating', () => {
     expect(f.views.board).toBe(true);
     expect(f.views['Bad Key']).toBeUndefined();
     expect(f.chat_label).toBe('Helper');
+    expect(f.date_cutoff).toBeNull();
+    expect(parseFeatures({ date_cutoff: 1300 }).date_cutoff).toBe(1300);
+    expect(parseFeatures({ date_cutoff: '1300' }).date_cutoff).toBeNull();
     expect(f.filters).toEqual(['clahe']);
     expect(f.mode).toBe('local');
     expect(parseFeatures(null).views.lab).toBe(false);

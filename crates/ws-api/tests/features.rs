@@ -37,7 +37,8 @@ fn assert_shape(f: &Value) {
     assert!(f["chat_label"].is_null() || f["chat_label"].is_string());
     assert!(f["filters"].as_array().unwrap().iter().all(Value::is_string));
     assert!(matches!(f["mode"].as_str(), Some("local" | "proxy")));
-    assert_eq!(f.as_object().unwrap().len(), 4, "views, chat_label, filters, mode and nothing else");
+    assert!(f["date_cutoff"].is_null() || f["date_cutoff"].is_i64());
+    assert_eq!(f.as_object().unwrap().len(), 5, "views, chat_label, filters, mode, date_cutoff and nothing else");
 }
 
 #[tokio::test]
@@ -216,4 +217,12 @@ async fn addons_are_listed_read_only() {
         assert!(matches!(r.status, StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED), "{method} {uri}: {}", r.status);
     }
     assert_eq!(std::fs::read(&approvals).unwrap(), before, "approvals untouched");
+}
+
+#[tokio::test]
+async fn date_cutoff_comes_from_the_config() {
+    let mut fx = Fixture::new();
+    assert_eq!(features(&fx).await["date_cutoff"], 1300);
+    reconfigure(&mut fx, |cfg| cfg.date_cutoff = None);
+    assert_eq!(features(&fx).await["date_cutoff"], Value::Null);
 }
